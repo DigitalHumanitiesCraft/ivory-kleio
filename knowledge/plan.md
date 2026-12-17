@@ -13,7 +13,7 @@ template:
 status: active
 language: en
 created: 2026-09-05
-updated: 2026-10-15
+updated: 2026-12-17
 related: [requirements-integration, specification, temporal-specification, research-methodology, testing, journal]
 ---
 
@@ -29,7 +29,7 @@ The dissertation-backed foundation and example locators are integrated. The theo
 
 ## Open work
 
-- With the expert, develop one existing dissertation example into a declared research operation. Establish its precise source location, transcription and reuse conditions, select the relevant R/H links, and state expected results and counterexamples independently of an implementation.
+- With the expert, develop one existing dissertation example into a declared research operation. The [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) is the prepared candidate. Establish its precise source location, transcription and reuse conditions, select the relevant R/H links, and state expected results and counterexamples independently of an implementation.
 - Resolve the existing distinctions between simultaneous perspectives, exclusive alternatives and shared assumptions. Connect source form and normalization, and distinguish historical time roles from revision/decision time as the case requires.
 - Evaluate the primitive reconstruction by its additional explanatory or practical contribution. A complete axiom system is not a prerequisite for the existing operational work.
 - Review the temporal contract for scholarly adequacy within its synthetic scope before proposing a historical extension. General persistence, transactions, revision history and the agent case retain their own unimplemented requirements.

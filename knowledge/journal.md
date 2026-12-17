@@ -13,7 +13,7 @@ template:
 status: active
 language: en
 created: 2026-09-05
-updated: 2026-11-14
+updated: 2026-12-17
 related: [project, specification, plan]
 ---
 
@@ -23,9 +23,14 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 ## Open
 
-- The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The public address currently serves `main` through the legacy branch build and renders the journal and `CLAUDE.md` as pages (see the 2026-11-10 entry). The Pages configuration has not been changed.
+- The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
+- This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-17 showed no conflicts. Before the merge the exclusion list needs the Rust sources, tests and Cargo files, because the branch build would otherwise publish them.
 
 ## Entries
+
+### 2026-12-17 published pages checked
+
+Requests to the public address returned 404 for `CLAUDE.md`, `AGENTS.md`, the journal and the index. The exposure recorded on 2026-11-10 is closed. A candidate case on a real source is prepared in hist-info-model as [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) and awaits the owner's decision.
 
 ### 2026-11-14 handoff inbox dissolved into the journal
 
