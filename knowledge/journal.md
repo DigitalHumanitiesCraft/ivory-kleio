@@ -30,7 +30,7 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 ### 2026-12-17 published pages checked
 
-Requests to the public address returned 404 for `CLAUDE.md`, `AGENTS.md`, the journal and the index. The exposure recorded on 2026-11-10 is closed. A candidate case on a real source is prepared in hist-info-model as [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) and awaits the owner's decision.
+Requests to the public address returned 404 for `CLAUDE.md`, `AGENTS.md`, the journal and the index. The exposure recorded on 2026-11-10 is closed. The first case on a real source is prepared in hist-info-model as [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md). The owner adopted it on the same day. The undertaking is dormant, and the merge is taken up when work resumes.
 
 ### 2026-11-14 handoff inbox dissolved into the journal
 
