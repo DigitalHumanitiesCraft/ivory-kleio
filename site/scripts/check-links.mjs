@@ -19,13 +19,16 @@ const pages = new Map();
 for (const file of files.filter((name) => name.endsWith('.html'))) {
   const html = await readFile(file, 'utf8');
   const page = { ids: new Set(), links: [], h1: 0, title: false, main: false };
+  // GitHub Pages serves 404.html at any missing address, so its canonical link names no built page.
+  const isErrorPage = path.relative(dist, file) === '404.html';
   function visit(node) {
     const attrs = Object.fromEntries((node.attrs || []).map(({ name, value }) => [name, value]));
     if (attrs.id) page.ids.add(attrs.id);
     if (node.tagName === 'h1') page.h1++;
     if (node.tagName === 'title') page.title = true;
     if (node.tagName === 'main') page.main = true;
-    for (const attr of ['href', 'src']) if (attrs[attr]) page.links.push(attrs[attr]);
+    const ownAddress = isErrorPage && node.tagName === 'link' && attrs.rel === 'canonical';
+    for (const attr of ['href', 'src']) if (attrs[attr] && !ownAddress) page.links.push(attrs[attr]);
     for (const child of node.childNodes || []) visit(child);
   }
   visit(parse(html));
