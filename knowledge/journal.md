@@ -13,7 +13,7 @@ template:
 status: active
 language: en
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 related: [project, specification, plan, handoff]
 ---
 
@@ -22,6 +22,12 @@ related: [project, specification, plan, handoff]
 Entries record substantive transitions and the evidence behind them. Future work is maintained in [Plan](plan.md), and incoming deltas are processed through [Handoff](handoff.md).
 
 ## Entries
+
+### 2026-12-25 integrated epics and user stories
+
+The project owner ordered epics and user stories in Scholar-Centred Design for every specification. An agent turned the three user workflows of the [specification](specification.md#epics-and-user-stories) into US-01, US-04 and US-06 and added stories for requirement candidates that had none. The requirement that the interpretation of a natural-language request be visible in the proposed operation moved unchanged to the operation requirements.
+
+All stories are proposals and unmet, because no kernel exists. The two personas are inferred from the application context and the objectives, since the repository records no conversation with a historian. Requirement candidates, minimum prototype and reading states are unchanged. The website build was not run.
 
 ### 2026-09-05 integrated website source and session close
 

@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 related: [project, research-methodology, architecture, testing]
 ---
 
@@ -47,15 +47,132 @@ Source references and selected interpretations must remain available through sup
 
 The research interface must support keyboard-accessible inspection of sources, alternatives and decisions. Review state must be understandable in text as well as through visual presentation.
 
-The agent-facing contract must distinguish a generated proposal, formal validation and scholarly adoption. Retain actual model outputs and invocation records. A fresh invocation is a new activity and may produce a different proposal.
+The agent-facing contract must distinguish a generated proposal, formal validation and scholarly adoption. Retain actual model outputs and invocation records. A fresh invocation is a new activity and may produce a different proposal. The interpretation of a natural-language request must be visible in the proposed executable operation.
 
-## User workflows
+## Epics and user stories
 
-A researcher compares competing temporal interpretations without losing their source connection. The [temporal case](../research-artefacts/cases/temporal-alternatives.md) defines the first synthetic example.
+The stories were written by an agent on 2026-12-25 from the user workflows this section held before, the requirement candidates and the [research questions](project.md#research-questions). No researcher has adopted a wording, and no occasion for adoption is documented. The repository records no conversation with a historian about the project. A historical collection remains to be selected ([Project](project.md#material-basis)), so no story can yet name a real source. The examples in the stories are synthetic or generic.
 
-A researcher revises a contextual assumption and identifies which results depended on it. H03, H06 and H07 govern this later workflow.
+"Today" gives the state on 2026-12-25. The kernel and the agent harness are not implemented, and the repository contains no executable operation. Every story is therefore unmet, and its entry says how far the matter is specified.
 
-A researcher asks an agent to propose an interpretation, inspects its evidence and changes its assumptions. The [agent case](../research-artefacts/cases/agent-interpretation.md) defines a later H09–H11 evaluation target. The interpretation of a natural-language request must be visible in the proposed executable operation.
+Historian of financial sources. This scholar works with dated and valued entries, wants to order and sum them, and has to decide what an imprecise date or a historical unit means. Evidence: first application context in [Project](project.md#material-basis). The persona is inferred from this context.
+
+Researcher who examines an interpretation. This scholar did not make the interpretation, or made it long ago, and has to judge what a result rests on. Evidence: objectives 5 and 6 in [Project](project.md#research-purpose), H07 on competing scholarly perspectives. The persona is inferred from these objectives.
+
+### What an imprecise date permits one to say
+
+The question is which statements about the order of events hold although the source leaves the date open.
+
+#### US-01 A year that competing dates allow or exclude
+
+*As a historian of financial sources, I want to ask whether an event could have happened in a given year when the source leaves several dates open, so that I do not order events more precisely than the source allows.*
+
+Acceptance criterion: for an event dated to one of two years and for an event dated to the span between them, the researcher asks about a year in between, receives different answers, and can lead each answer back to the wording of the source.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. Behavior and expected answers are specified for synthetic records ([temporal case](../research-artefacts/cases/temporal-alternatives.md)).
+
+Derivation:
+- H01, H02, H05
+- [Minimum prototype](#minimum-prototype)
+
+#### US-02 Missing, open and inapplicable information
+
+*As a historian of financial sources, I want to tell whether a value is missing in the source, left open by it or not applicable at all, so that I do not count silence as evidence.*
+
+Acceptance criterion: in a result over several records the researcher recognises which records gave no answer and for which of these reasons.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. The distinction is a requirement candidate, and unknown values lie outside the minimum prototype.
+
+Derivation:
+- H02
+- [Research methodology](research-methodology.md#phenomena-and-their-treatment)
+
+### What an amount is worth in its context
+
+The question is which amounts may be compared or summed when units and their relations depend on place and time.
+
+#### US-03 A sum over historical units
+
+*As a historian of financial sources, I want to sum amounts recorded in different units under a conversion I have chosen, so that I can compare payments and still see what the comparison assumes.*
+
+Acceptance criterion: the researcher reads from a sum which entries went into it, which conversion was applied to each, and which entries could not be converted.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. Aggregation is a research objective without an acceptance case.
+
+Derivation:
+- H03, H05
+- Objective 3 in [Project](project.md#research-purpose)
+
+### What follows when an interpretation changes
+
+The question is which results still stand after a researcher has read a source differently.
+
+#### US-04 Results that rest on a revised assumption
+
+*As a historian of financial sources, I want to change an assumption and learn which of my results rested on it, so that I can correct my argument where it is affected.*
+
+Acceptance criterion: after changing one assumption, for instance the calendar, the researcher sees a list of the affected results and can compare each before and after the change.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. The workflow has requirement candidates and no acceptance case.
+
+Derivation:
+- H03, H06, H07
+
+#### US-05 Two readings of the same source
+
+*As a researcher who examines an interpretation, I want to set two scholars' readings of one passage against each other with their consequences, so that I can see where they really disagree.*
+
+Acceptance criterion: for one passage the researcher sees both readings with author and grounds, asks both the same question, and returns to the state of either.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. The minimum prototype keeps interpretations apart by identifier and holds no revision history.
+
+Derivation:
+- H04, H06, H07, H08
+
+### How far a machine's proposal can be relied on
+
+The question is what a scholar can take over from an interpretation that an LLM has proposed.
+
+#### US-06 A proposed interpretation examined and changed
+
+*As a historian of financial sources, I want to have an interpretation of a vague passage proposed, examine its grounds and change it, so that the decision on the source remains mine.*
+
+Acceptance criterion: for a passage such as "about 1700" the researcher sees the wording, the proposed span and the reason for its bounds, changes the span, and finds proposal and own decision recorded apart.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. The expected behavior is described for one synthetic passage ([agent case](../research-artefacts/cases/agent-interpretation.md)).
+
+Derivation:
+- H09, H10, H11
+- Agent-facing contract in [Operation requirements](#operation-requirements)
+
+#### US-07 A doubtful reading and a doubtful fact
+
+*As a researcher who examines an interpretation, I want to tell whether a figure is doubtful because the machine may have misread it or because the source itself is unclear, so that I know whether to check the image or the history.*
+
+Acceptance criterion: for two doubtful values, one from an extraction and one from an ambiguous source, the researcher names the kind of doubt of each, and no confidence of an LLM appears as historical probability.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. The distinction is a requirement candidate.
+
+Derivation:
+- H10
+
+### What the epics leave out
+
+Comparison with relational or graph implementations and the documentation website serve the research on the system. No story is derived from them.
 
 ## Minimum prototype
 

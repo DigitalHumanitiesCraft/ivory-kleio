@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-25
 version: "0.1"
 related: [project, specification, architecture, website-specification, design, research-methodology, testing, plan, journal, handoff]
 ---
@@ -27,7 +27,7 @@ Ivory KLEIO connects historical information modelling with an agentic research e
 | Document | Function and routing question | Update trigger |
 |---|---|---|
 | [Project](project.md) | What are the scientific purpose and product boundaries? | Scope or contribution changes |
-| [Specification](specification.md) | What behavior is required and on what grounds? | A sourced requirement or acceptance case changes |
+| [Specification](specification.md) | What behavior is required, for which scholarly work and on what grounds? | A sourced requirement, user story or acceptance case changes |
 | [Architecture](architecture.md) | How do the proposed components interact? | A technical decision gains evidence |
 | [Website specification](website-specification.md) | What should visitors learn and which pages can be published? | A learning path or publication criterion changes |
 | [Design](design.md) | How should the website present research and interactions? | A visual or interaction choice gains evidence |
