@@ -1493,6 +1493,11 @@ ask "any number" at "all \"in\" one"
 #[test]
 fn what_could_be_misread_is_refused() {
     let sum = |terms: usize| vec!["1"; terms].join(" + ");
+    // Each kind of nesting stays within its own limit, and together they go too deep.
+    let (times, plus) = (" * 1".repeat(60), " + 1".repeat(60));
+    let deepest = (0..60).fold("1".to_string(), |inner, _| {
+        format!("({inner}{times}{plus})")
+    });
     for (claims, reason) in [
         (
             "?x p ?n if ?x q ?n, ?n := count ?y of (?y q 1)",
@@ -1503,6 +1508,11 @@ fn what_could_be_misread_is_refused() {
         ("a dated 1415..1412 | 1420 @modern", "ends before it begins"),
         (&format!("?x p {} if ?x q ?n", sum(40)), "nested too deeply"),
         (&format!("?x p {} if ?x q ?n", sum(4000)), "too many steps"),
+        (&format!("?x p {deepest} if ?x q ?n"), "nested too deeply"),
+        (
+            &format!("?x p 1 if ?x q ?n, ?n < {deepest}"),
+            "nested too deeply",
+        ),
         (
             &format!("a p {}1{}", "(".repeat(20_000), ")".repeat(20_000)),
             "nested too deeply",

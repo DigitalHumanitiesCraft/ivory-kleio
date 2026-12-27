@@ -451,7 +451,17 @@ impl Reader {
         Ok(())
     }
 
+    /// Brackets, sums and products each have a limit. Together they could still go
+    /// deeper than the program can follow, so every bracket is measured as well.
     fn expression(&mut self) -> Read<Expression> {
+        let found = self.sum()?;
+        if found.depth() > MAX_NESTED {
+            return Err("this is nested too deeply".into());
+        }
+        Ok(found)
+    }
+
+    fn sum(&mut self) -> Read<Expression> {
         let mut left = self.product()?;
         for _ in 0..MAX_NESTED {
             let function = if self.sign("+") {

@@ -379,7 +379,7 @@ macro_rules! kinds {
         $number:literal $kind:ident
         $({ $($field:ident $(: $how:ident)?),* })?
         $(( $($part:ident $(: $what:ident)?),* ))?
-    ,)* }) => {
+    ,)* } $(only answers contain $other:pat)?) => {
         impl Coded for $type {
             fn write(&self, to: &mut Writer) {
                 match self {
@@ -388,8 +388,7 @@ macro_rules! kinds {
                         $($(write!(to, $field $(, $how)?);)*)?
                         $($(write!(to, $part $(, $what)?);)*)?
                     })*
-                    #[allow(unreachable_patterns)]
-                    _ => unreachable!("only answers contain this"),
+                    $($other => unreachable!("only answers contain this"),)?
                 }
             }
 
@@ -510,7 +509,7 @@ kinds!(Value {
     3 Quantity { number, unit },
     4 Dates { possible, style },
     5 Absent(reason),
-});
+} only answers contain Value::Days { .. } | Value::Unknown);
 fields!(Interval { low, high });
 fields!(Span { first, last });
 fields!(Label { year, month, day });

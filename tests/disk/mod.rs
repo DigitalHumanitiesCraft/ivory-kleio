@@ -27,7 +27,8 @@ pub struct Platter {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     None,
-    PowerCutBefore(usize),
+    /// The program ends. The power stays on or is cut.
+    EndsBefore(usize),
     Fails(usize),
 }
 
@@ -93,6 +94,8 @@ impl Platter {
             }
             found.push(kept);
         }
+        found.sort();
+        found.dedup();
         found
     }
 
@@ -127,9 +130,6 @@ impl Drive {
     /// on or cut afterwards.
     pub fn outcomes(&self) -> Vec<Platter> {
         let platter = self.platter.borrow().clone();
-        if matches!(self.fault, Fault::PowerCutBefore(_)) {
-            return platter.after_power_cut();
-        }
         let running = if self.synchronising_failed.get() {
             platter.after_failed_sync()
         } else if let Some(sectors) = &*self.failed.borrow() {
@@ -156,8 +156,8 @@ impl Drive {
         let at = self.done.get();
         self.done.set(at + 1);
         match self.fault {
-            Fault::PowerCutBefore(limit) if at >= limit => {
-                Err(io::Error::other("the power was cut"))
+            Fault::EndsBefore(limit) if at >= limit => {
+                Err(io::Error::other("the program has ended"))
             }
             Fault::Fails(one) if at > one => panic!("the log went on after a failure"),
             Fault::Fails(one) => Ok(at == one),

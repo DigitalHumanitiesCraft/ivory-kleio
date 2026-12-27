@@ -67,9 +67,18 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                 );
             }
         }
-        // Opening reads and checks everything, so there is nothing left to do here.
+        // Opening checks everything but the notation. Another program can have stored
+        // what the notation cannot express.
         ["verify", database] => {
             let store = open(database)?;
+            let read = script::parse(&script::write(store.commits()))?.commits;
+            let stored = store.commits().iter();
+            if !stored
+                .map(|one| (&one.note, &one.records))
+                .eq(read.iter().map(|(a, b)| (a, b)))
+            {
+                return Err("the records cannot be exported without a change".into());
+            }
             let records: usize = store.commits().iter().map(|one| one.records.len()).sum();
             println!("intact: {} revisions, {records} records", store.revision());
         }

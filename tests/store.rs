@@ -198,6 +198,22 @@ fn foreign_and_newer_files_are_left_alone() {
 }
 
 #[test]
+fn the_state_is_what_the_commits_say_after_every_commit_and_refusal() {
+    for entry in fs::read_dir("cases").unwrap() {
+        let case = entry.unwrap().path();
+        let mut store = Store::in_memory();
+        for commit in commits(&fs::read_to_string(&case).unwrap()) {
+            store.commit(&commit.note, commit.records.clone()).unwrap();
+            assert!(store.at(store.revision()).as_ref() == Some(store.state()));
+            let known = store.commits()[0].records.clone();
+            let mixed = [records("fresh"), known].concat();
+            assert!(store.commit("", mixed).is_err());
+            assert!(store.at(store.revision()).as_ref() == Some(store.state()));
+        }
+    }
+}
+
+#[test]
 fn a_rejected_commit_leaves_the_file_unchanged() {
     let folder = tempdir().unwrap();
     let path = folder.path().join("db");

@@ -37,6 +37,15 @@ class Fault(NamedTuple):
 FAULTS = [
     # What follows from the records
     Fault(
+        "refused commit leaves its first record behind",
+        "src/store.rs",
+        "        let state = self.checked(&records)?;",
+        "        let state = self.checked(&records).inspect_err(|_| {\n"
+        "            let _ = records.first().map(|one| self.state.apply(one.clone()));\n"
+        "        })?;",
+        "store",
+    ),
+    Fault(
         "ignored contradiction",
         "src/answer.rs",
         "    if let Some(conflict) = model.conflicts.first() {\n        *steps",
@@ -104,15 +113,29 @@ FAULTS = [
     Fault(
         "header is not synchronised",
         "src/log.rs",
-        "&mark.header())?;\n        self.disk.sync()",
-        "&mark.header())",
+        "&next.header())?;\n        self.disk.sync()?;",
+        "&next.header())?;",
         "log",
     ),
     Fault(
         "newest header is not written again",
         "src/log.rs",
-        "        if !self.settled {",
-        "        if false {",
+        "            disk.write_at(at.slot() * BLOCK, &at.header())?;",
+        "            {}",
+        "log",
+    ),
+    Fault(
+        "headers of a new file are not written again",
+        "src/log.rs",
+        "            disk.write_at(0, &[at.header(), at.header()].concat())?;\n        } else {",
+        "        } else {",
+        "log",
+    ),
+    Fault(
+        "newest header is written again but not synchronised",
+        "src/log.rs",
+        "        disk.sync()?;\n        Ok(Self {\n            disk,\n            newest: at,",
+        "        Ok(Self {\n            disk,\n            newest: at,",
         "log",
     ),
     Fault(
@@ -120,10 +143,11 @@ FAULTS = [
         "src/log.rs",
         "        let (bytes, last) = self.newest.frame(frame);\n",
         "        let (bytes, last) = self.newest.frame(frame);\n"
-        "        self.write_header(Mark {\n"
+        "        let early = Mark {\n"
         "            revision: self.newest.revision + 1,\n"
         "            end: self.newest.end + bytes.len() as u64,\n"
-        "            last,\n        })?;\n",
+        "            last,\n        };\n"
+        "        self.disk.write_at(early.slot() * BLOCK, &early.header())?;\n",
         "log",
     ),
     Fault(

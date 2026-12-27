@@ -153,6 +153,17 @@ pub enum Expression {
     InUnit(Box<Expression>, Term),
 }
 
+impl Expression {
+    /// How many calculations lie within each other.
+    pub fn depth(&self) -> usize {
+        match self {
+            Self::Term(_) => 0,
+            Self::InUnit(number, _) => 1 + number.depth(),
+            Self::Apply(_, arguments) => 1 + arguments.iter().map(Self::depth).max().unwrap_or(0),
+        }
+    }
+}
+
 /// What a rule requires or a question asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Condition {

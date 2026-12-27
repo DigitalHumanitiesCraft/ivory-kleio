@@ -4,9 +4,10 @@
 mod disk;
 
 use std::collections::BTreeSet;
+use std::io;
 
 use disk::{Drive, Fault, Platter};
-use ivory_kleio::log::{Frame, Log, checksum};
+use ivory_kleio::log::{Disk, Frame, Log, checksum};
 use ivory_kleio::store::StoreError;
 
 const BLOCK: usize = 4096;
@@ -59,64 +60,69 @@ fn file(bodies: &[Vec<u8>]) -> Platter {
 /// Numbers of the commits a file may contain.
 type History = Vec<u8>;
 
+/// Stands for a file that is no database, because creating it was interrupted.
+const NO_DATABASE: [u8; 1] = [255];
+
 /// A disk together with everything it may contain according to what was promised.
 type World = (Platter, BTreeSet<History>);
 
 /// Opens the file, adds a commit with each possible fault, and returns all disks that
-/// can result. Without `faults`, only the power is cut afterwards.
+/// can result. Without `faults`, the program only ends afterwards.
 fn worlds_after(world: &World, commit: u8, length: usize, faults: bool) -> BTreeSet<World> {
     let (platter, allowed) = world;
     let mut found = BTreeSet::new();
+    if let Err(StoreError::NotADatabase | StoreError::Unfinished) = open(platter) {
+        assert!(allowed.contains(&NO_DATABASE[..]));
+        return found;
+    }
     let mut run = |fault: Fault| {
         let drive = Drive::new(platter.clone(), fault);
-        let opened = read(drive.clone());
-        let (before, mut log) =
-            opened.unwrap_or_else(|error| panic!("{error}, although only a crash happened"));
-        let mut history: History = before.iter().map(|body| body[0]).collect();
-        assert!(
-            allowed.contains(&history),
-            "{history:?} is not in {allowed:?}"
-        );
-        let result = append(&mut log, &body(commit, length));
-        history.push(commit);
-        let allowed = match &result {
-            Ok(()) => [history].into(),
-            Err(StoreError::Uncertain(_)) => {
-                assert!(matches!(append(&mut log, &[0]), Err(StoreError::Reopen)));
-                let mut allowed = allowed.clone();
-                allowed.insert(history);
-                allowed
+        let (stored, allowed) = match read(drive.clone()) {
+            Ok((before, mut log)) => {
+                let history: History = before.iter().map(|body| body[0]).collect();
+                assert!(
+                    allowed.contains(&history),
+                    "{history:?} is not in {allowed:?}"
+                );
+                // What opening has shown must stay, whatever was possible before.
+                let longer = [&history[..], &[commit]].concat();
+                match append(&mut log, &body(commit, length)) {
+                    Ok(()) => (true, [longer].into()),
+                    Err(StoreError::Uncertain(_)) => {
+                        assert!(matches!(append(&mut log, &[0]), Err(StoreError::Reopen)));
+                        (false, [history, longer].into())
+                    }
+                    Err(other) => panic!("{other}"),
+                }
             }
-            Err(other) => panic!("{other}"),
+            Err(StoreError::Io(_)) if fault != Fault::None => (false, allowed.clone()),
+            Err(error) => panic!("{error}, although only a crash happened"),
         };
-        drop(log);
         for platter in drive.outcomes() {
             found.insert((platter, allowed.clone()));
         }
-        (result.is_ok(), drive.done.get())
+        (stored, drive.done.get())
     };
     let (stored, steps) = run(Fault::None);
     assert!(stored);
-    assert!(run(Fault::PowerCutBefore(steps)).0);
     if faults {
         for step in 0..steps {
-            assert!(!run(Fault::PowerCutBefore(step)).0);
+            assert!(!run(Fault::EndsBefore(step)).0);
             assert!(!run(Fault::Fails(step)).0);
         }
     }
     found
 }
 
-/// Two faults in a row at every possible step, and then a commit that succeeds.
-fn survives(stored: u8, lengths: [usize; 3]) {
-    let bodies: Vec<Vec<u8>> = (0..stored).map(|at| body(at, 300)).collect();
-    let mut worlds = BTreeSet::from([(file(&bodies), [(0..stored).collect()].into())]);
+/// Adds commits of these lengths, some with every possible fault, and checks what is
+/// left at the end. The last one has to succeed.
+fn survives(mut worlds: BTreeSet<World>, rounds: &[(usize, bool)]) {
     let mut looked_at = 0;
-    for (round, length) in lengths.into_iter().enumerate() {
-        let commit = stored + round as u8;
+    for (round, (length, faults)) in rounds.iter().enumerate() {
+        let commit = 100 + round as u8;
         let next = worlds
             .iter()
-            .flat_map(|world| worlds_after(world, commit, length, round < 2))
+            .flat_map(|world| worlds_after(world, commit, *length, *faults))
             .collect();
         worlds = next;
         looked_at += worlds.len();
@@ -129,24 +135,48 @@ fn survives(stored: u8, lengths: [usize; 3]) {
     assert!(looked_at > 300, "only {looked_at} disks");
 }
 
+fn holding(stored: u8) -> BTreeSet<World> {
+    let bodies: Vec<Vec<u8>> = (0..stored).map(|at| body(at, 300)).collect();
+    [(file(&bodies), [(0..stored).collect()].into())].into()
+}
+
 #[test]
 fn a_confirmed_commit_survives_every_crash_in_a_new_file() {
-    survives(0, [700, 1300, 10]);
+    survives(holding(0), &[(700, true), (1300, true), (10, false)]);
 }
 
 #[test]
 fn a_confirmed_commit_survives_every_crash_after_one() {
-    survives(1, [1300, 700, 10]);
+    survives(holding(1), &[(1300, true), (700, true), (10, false)]);
 }
 
 #[test]
 fn a_confirmed_commit_survives_every_crash_after_two() {
-    survives(2, [10, 1300, 700]);
+    survives(holding(2), &[(10, true), (1300, true), (700, false)]);
 }
 
+/// The rest of a long commit that was never confirmed lies behind shorter ones.
 #[test]
-fn a_confirmed_commit_survives_every_crash_with_a_longer_one() {
-    survives(1, [2300, 300, 700]);
+fn a_confirmed_commit_survives_the_rest_of_a_longer_one() {
+    survives(holding(1), &[(4200, true), (300, false), (700, false)]);
+}
+
+/// A file whose creation was interrupted, but that can be opened nevertheless.
+#[test]
+fn a_confirmed_commit_survives_an_interrupted_creation() {
+    let mut worlds = BTreeSet::new();
+    for step in 0..=2 {
+        for fault in [Fault::EndsBefore(step), Fault::Fails(step)] {
+            let drive = Drive::new(Platter::default(), fault);
+            let mut allowed = BTreeSet::from([vec![]]);
+            if Log::create(Box::new(drive.clone())).is_err() {
+                allowed.insert(NO_DATABASE.into());
+            }
+            let outcomes = drive.outcomes().into_iter();
+            worlds.extend(outcomes.map(|platter| (platter, allowed.clone())));
+        }
+    }
+    survives(worlds, &[(700, true), (300, true), (10, false)]);
 }
 
 /// Content is compared as a whole, not only by its first byte.
@@ -163,7 +193,7 @@ fn a_commit_is_never_there_in_part() {
 #[test]
 fn an_interrupted_creation_holds_nothing() {
     for step in 0..=2 {
-        for fault in [Fault::PowerCutBefore(step), Fault::Fails(step)] {
+        for fault in [Fault::EndsBefore(step), Fault::Fails(step)] {
             let drive = Drive::new(Platter::default(), fault);
             let created = Log::create(Box::new(drive.clone())).is_ok();
             assert_eq!(created, step == 2);
@@ -205,7 +235,9 @@ fn every_changed_byte_is_noticed() {
                 Err(StoreError::Io(error)) => panic!("byte {at}: {error}"),
                 Err(_) => {}
             }
-            assert_eq!(drive.platter.borrow().bytes(), bytes);
+            // Damage is left as it is. Only a header that a commit explains is replaced.
+            let left = drive.platter.borrow().bytes().to_vec();
+            assert!(left == bytes || at / BLOCK == 1 && left == intact);
         }
     }
     assert!(recovered > 0);
@@ -264,6 +296,36 @@ fn false_numbers_with_a_right_checksum_are_refused() {
         changed(0, 8, BLOCK - 8, 5),
         Some(Err(StoreError::UnsupportedVersion(5)))
     ));
+}
+
+/// A file can claim to be long without holding anything.
+#[test]
+fn a_commit_that_claims_to_be_huge_reserves_no_memory() {
+    struct Sparse(Vec<u8>);
+    impl Disk for Sparse {
+        fn length(&self) -> io::Result<u64> {
+            Ok(1 << 50)
+        }
+        fn read_at(&self, at: u64, into: &mut [u8]) -> io::Result<()> {
+            let start = self.0.len().min(at as usize);
+            let end = self.0.len().min(start + into.len());
+            into[..end - start].copy_from_slice(&self.0[start..end]);
+            Ok(())
+        }
+        fn write_at(&mut self, _: u64, _: &[u8]) -> io::Result<()> {
+            unreachable!()
+        }
+        fn sync(&mut self) -> io::Result<()> {
+            unreachable!()
+        }
+    }
+    let (_, mut bytes) = sample();
+    let head = 2 * BLOCK;
+    bytes[head + 16..head + 24].copy_from_slice(&(1u64 << 49).to_le_bytes());
+    let right = checksum(&bytes[head..head + 40]).to_le_bytes();
+    bytes[head + 40..head + 48].copy_from_slice(&right);
+    let opened = Log::open(Box::new(Sparse(bytes)), |_| Ok(()));
+    assert!(matches!(opened, Err(StoreError::Damaged(reason)) if reason.contains("too long")));
 }
 
 /// The published value for this kind of checksum.

@@ -284,11 +284,7 @@ impl State {
         if let Some(old) = &new.supersedes {
             known(&self.interpretations, old, "interpretation")?;
             self.may_end(&new.agent, &self.interpretations[old].agent)?;
-            if new
-                .premises
-                .iter()
-                .any(|premise| self.closure(premise).contains(old))
-            {
+            if self.closures(&new.premises).contains(old) {
                 return Err(Invalid::ReplacesItsPremise(new.id.clone()));
             }
         }
@@ -296,6 +292,10 @@ impl State {
     }
 
     fn check_rule(&self, rule: &Rule) -> Result<(), Invalid> {
+        // First, because the other checks go down as deep as the value does.
+        if rule.value.depth() > MAX_DEPTH {
+            return Err(Invalid::TooDeep);
+        }
         let mut bound = BTreeSet::new();
         self.check_conditions(&rule.conditions, &mut bound)?;
         text(&rule.property, "property")?;
@@ -303,9 +303,6 @@ impl State {
         self.check_term(&rule.subject, &bound)?;
         self.check_expression(&rule.value, &bound)?;
         identity(&rule.property, &rule.within)?;
-        if depth(&rule.value) > MAX_DEPTH {
-            return Err(Invalid::TooDeep);
-        }
         for context in &rule.within {
             known(&self.contexts, context, "context")?;
         }
@@ -556,8 +553,12 @@ impl State {
 
     /// The interpretation together with everything it presupposes.
     pub fn closure(&self, id: &Id) -> BTreeSet<Id> {
+        self.closures([id])
+    }
+
+    fn closures<'a>(&'a self, ids: impl IntoIterator<Item = &'a Id>) -> BTreeSet<Id> {
         let mut found = BTreeSet::new();
-        let mut open = vec![id];
+        let mut open: Vec<&Id> = ids.into_iter().collect();
         while let Some(next) = open.pop() {
             if let Some(interpretation) = self.interpretations.get(next)
                 && found.insert(next.clone())
@@ -590,18 +591,10 @@ impl State {
 /// Keeps a commit within what the reader of the file accepts.
 const MAX_DEPTH: usize = 32;
 
-fn depth(expression: &Expression) -> usize {
-    match expression {
-        Expression::Term(_) => 0,
-        Expression::InUnit(number, _) => 1 + depth(number),
-        Expression::Apply(_, arguments) => 1 + arguments.iter().map(depth).max().unwrap_or(0),
-    }
-}
-
 fn depth_of(conditions: &[Condition]) -> usize {
     let deepest = conditions.iter().map(|condition| match condition {
-        Condition::Stated { value, .. } | Condition::Named(_, value) => depth(value),
-        Condition::Compared(left, _, right) => depth(left).max(depth(right)),
+        Condition::Stated { value, .. } | Condition::Named(_, value) => value.depth(),
+        Condition::Compared(left, _, right) => left.depth().max(right.depth()),
         Condition::Count { of, .. } | Condition::Sum { of, .. } => 1 + depth_of(of),
     });
     deepest.max().unwrap_or(0)

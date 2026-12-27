@@ -48,8 +48,8 @@ impl fmt::Display for StoreError {
             Self::NotADatabase => write!(f, "the file is not an Ivory KLEIO database"),
             Self::Unfinished => write!(
                 f,
-                "creating the database was interrupted, so it holds no records and has to be \
-                 created again"
+                "the file ends before its first commit. Either creating it was interrupted, or \
+                 it was cut off"
             ),
             Self::UnsupportedVersion(version) => write!(
                 f,
@@ -68,7 +68,7 @@ impl fmt::Display for StoreError {
                  again first"
             ),
             Self::EmptyCommit => write!(f, "a commit needs at least one record"),
-            Self::TooLarge => write!(f, "a commit cannot hold so many records"),
+            Self::TooLarge => write!(f, "the commit is too large"),
             Self::Rejected { position, reason } => write!(f, "record {position}: {reason}"),
         }
     }
@@ -107,7 +107,12 @@ impl Store {
     }
 
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        Self::open_on(Box::new(log::locked(path, false)?))
+        let store = Self::open_on(Box::new(log::locked(path, false)?))?;
+        // Creating it may have been interrupted before its name was durable.
+        if store.revision() == 0 {
+            log::sync_folder(path)?;
+        }
+        Ok(store)
     }
 
     pub fn create_on(disk: Box<dyn Disk>) -> Result<Self, StoreError> {
@@ -181,7 +186,7 @@ impl Store {
         &self.commits
     }
 
-    /// Whether the last commit was found although the header that names it could
+    /// Whether opening found the last commit although the header that names it could
     /// not be read. That is what a crash while a commit was being confirmed leaves.
     pub fn recovered(&self) -> bool {
         self.log.as_ref().is_some_and(Log::recovered)

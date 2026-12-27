@@ -52,6 +52,9 @@ const HEADER_MARK: &[u8; 8] = b"IVORYKLE";
 const FRAME_MARK: &[u8; 8] = b"IVRYFRAM";
 const FRAME_HEAD: usize = 48;
 const CHECKSUM: usize = 8;
+/// The longest frame. A file can claim any length without having the content, so a
+/// limit keeps opening it from filling the memory.
+const LONGEST: u64 = 1 << 30;
 
 /// One commit as it is stored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,8 +76,6 @@ struct Mark {
 pub struct Log {
     disk: Box<dyn Disk>,
     newest: Mark,
-    /// The newest header is known to be durable.
-    settled: bool,
     /// A write failed, so nobody knows what the file contains.
     uncertain: bool,
     recovered: bool,
@@ -92,8 +93,8 @@ pub fn locked(path: &Path, new: bool) -> Result<File, StoreError> {
     }
 }
 
-/// Makes the name of a new file durable. Windows does that together with the file
-/// and cannot synchronise a folder.
+/// Makes the name of a new file durable. Windows offers no way to synchronise a
+/// folder, so there the name is taken to become durable together with the file.
 pub fn sync_folder(path: &Path) -> io::Result<()> {
     if cfg!(unix) {
         let folder = path.parent().filter(|one| !one.as_os_str().is_empty());
@@ -114,16 +115,19 @@ impl Log {
         Ok(Self {
             disk,
             newest: empty,
-            settled: true,
             uncertain: false,
             recovered: false,
         })
     }
 
-    /// Reads all frames in order and changes nothing. Whatever contradicts the
-    /// order of writing cannot come from a crash and is reported as damage.
+    /// Reads all frames in order. Whatever contradicts the order of writing cannot
+    /// come from a crash and is reported as damage, and the file stays as it is.
+    ///
+    /// After a failed synchronisation, a system can show a header that never reached
+    /// the disk. The newest header is therefore written again before the log says
+    /// which commits there are, so that none of them can disappear afterwards.
     pub fn open(
-        disk: Box<dyn Disk>,
+        mut disk: Box<dyn Disk>,
         mut take: impl FnMut(Frame) -> Result<(), String>,
     ) -> Result<Self, StoreError> {
         let [first, second] = [read_header(&*disk, 0)?, read_header(&*disk, 1)?];
@@ -164,15 +168,23 @@ impl Log {
                 Ok(next) => next,
                 Err(Unread::Io(error)) => return Err(error.into()),
                 Err(_) if disk.length()? <= START => return Err(StoreError::Unfinished),
-                Err(Unread::Invalid(_)) => {
-                    return damaged("a header cannot be read, and no commit explains it".into());
+                Err(Unread::Invalid(reason)) => {
+                    return damaged(format!(
+                        "a header cannot be read, and no commit explains it: {reason}"
+                    ));
                 }
             };
         }
+        if at.revision == 0 {
+            // Creating the file may have been interrupted, so neither is certain.
+            disk.write_at(0, &[at.header(), at.header()].concat())?;
+        } else {
+            disk.write_at(at.slot() * BLOCK, &at.header())?;
+        }
+        disk.sync()?;
         Ok(Self {
             disk,
             newest: at,
-            settled: false,
             uncertain: false,
             recovered: older.is_none(),
         })
@@ -184,6 +196,9 @@ impl Log {
         if self.uncertain {
             return Err(StoreError::Reopen);
         }
+        if (frame.body.len() + FRAME_HEAD + CHECKSUM) as u64 > LONGEST {
+            return Err(StoreError::TooLarge);
+        }
         self.uncertain = true;
         self.write(frame).map_err(StoreError::Uncertain)?;
         self.uncertain = false;
@@ -191,12 +206,6 @@ impl Log {
     }
 
     fn write(&mut self, frame: Frame) -> io::Result<()> {
-        // After a failed synchronisation, a system can show a header that never
-        // reached the disk. No commit may rest on it before it has been written again.
-        if !self.settled {
-            self.write_header(self.newest)?;
-            self.settled = true;
-        }
         let (bytes, last) = self.newest.frame(frame);
         self.disk.write_at(self.newest.end, &bytes)?;
         self.disk.sync()?;
@@ -205,21 +214,17 @@ impl Log {
             end: self.newest.end + bytes.len() as u64,
             last,
         };
-        self.write_header(next)?;
+        self.disk.write_at(next.slot() * BLOCK, &next.header())?;
+        self.disk.sync()?;
         self.newest = next;
         Ok(())
-    }
-
-    fn write_header(&mut self, mark: Mark) -> io::Result<()> {
-        self.disk.write_at(mark.slot() * BLOCK, &mark.header())?;
-        self.disk.sync()
     }
 
     pub fn revision(&self) -> u64 {
         self.newest.revision
     }
 
-    /// Whether the last commit was found although its header could not be read.
+    /// Whether opening found the last commit although its header could not be read.
     pub fn recovered(&self) -> bool {
         self.recovered
     }
@@ -338,7 +343,7 @@ fn read_frame(
     if head[..8] != *FRAME_MARK || number(&head, 40) != checksum(&head[..40]) {
         return invalid("no commit begins here");
     }
-    // The length is compared with the file before memory is reserved for it.
+    // The length is checked before memory is reserved for it.
     let length = number(&head, 16);
     let filled = length.checked_next_multiple_of(BLOCK);
     let Some(filled) = filled.filter(|filled| *filled <= left) else {
@@ -346,6 +351,9 @@ fn read_frame(
     };
     if length < (FRAME_HEAD + CHECKSUM) as u64 {
         return invalid("the commit is too short");
+    }
+    if length > LONGEST {
+        return invalid("the commit is too long");
     }
     let size = usize::try_from(filled).map_err(|_| Unread::Invalid("it is too large".into()))?;
     let mut bytes = vec![0; size];
