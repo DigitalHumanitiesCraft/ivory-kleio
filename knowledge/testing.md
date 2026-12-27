@@ -49,7 +49,30 @@ cargo run --locked --offline --bin ivory-temporal -- research-artefacts/cases/te
 
 The three arguments are an input snapshot, an integer query year and a new output path. The program saves, reopens and compares complete records and results. Its JSON report gives `false` for record A and `true` for B at 1705, with `round_trip_verified: true`. For another manual run choose a new output filename. Existing destinations are refused. Invalid input produces a nonzero exit status and an error on standard error. File writes have no transaction or recovery guarantee.
 
-## Test layers
+## Prototype acceptance
+
+[Core model](core-model.md#acceptance-cases) states the cases and their expected answers. The same Cargo commands run their tests.
+
+| Layer | Independent basis and assertion | Executable source |
+|---|---|---|
+| Acceptance cases | Expected answers written by hand. Those on money come from the source page and the Stagville contract. | [cases.rs](../tests/cases.rs) |
+| Kernel rules | A minimal kind of value, and all small premise graphs compared with a bit-mask reference | [kernel.rs](../tests/kernel.rs) |
+| Kinds of value | Day numbers against a day-by-day count, conversion chains, refusals and malformed input | [values.rs](../tests/values.rs) |
+| Durability | A file cut after every byte of its last commits, damage, foreign files and locking | [store.rs](../tests/store.rs) |
+| Process | The built `ivory` program | [ivory_cli.rs](../tests/ivory_cli.rs) |
+
+A database with all cases can be written and questioned by hand:
+
+```sh
+cargo run --locked --bin ivory -- demo target/demo.ivory
+cargo run --locked --bin ivory -- claims target/demo.ivory entity:johann-meier died
+cargo run --locked --bin ivory -- claims target/demo.ivory entity:johann-meier died --at 11
+cargo run --locked --bin ivory -- why target/demo.ivory workshop-closed
+```
+
+Cutting a file simulates an interrupted write. A power failure on real hardware has not been tested.
+
+## Test layers of the temporal model
 
 | Layer | Independent basis and assertion | Executable source |
 |---|---|---|
@@ -78,7 +101,7 @@ cargo install cargo-mutants --version 27.1.0 --locked
 cargo mutants --no-shuffle --no-times --output target/mutation-audit
 ```
 
-[The configuration](../.cargo/mutants.toml) scopes automatic mutations to `src/lib.rs` and passes `--locked --offline` to Cargo. The standard error-source chaining method is excluded because it has no declared historical-semantic guarantee. Error display remains in scope because CLI tests depend on reported error categories. The tool mutates scratch copies; never run this audit with `--in-place`.
+[The configuration](../.cargo/mutants.toml) scopes automatic mutations to `src/temporal.rs`, `src/kernel/` and `src/values/` and passes `--locked --offline` to Cargo. The standard error-source chaining method is excluded because it has no declared historical-semantic guarantee. Error display remains in scope because CLI tests depend on reported error categories. The tool mutates scratch copies; never run this audit with `--in-place`.
 
 A caught mutant must compile and then fail a test. An unviable mutant that fails compilation supplies no detection evidence. A timeout is inconclusive and requires inspection. For a surviving mutation, determine whether it changes a promised behavior; add an independently grounded test for a real gap, or document why the mutation is equivalent or outside the contract. Do not assert a universal coverage percentage from this audit. Its generated mutation set does not cover every conceivable semantic defect.
 
@@ -88,7 +111,7 @@ Before implementation, extend the relevant operation specification with its requ
 
 Add bounded model comparison where finite enumeration is informative, fixed compatibility data when persistence changes, and process checks when the external interface changes. A discovered defect becomes a minimized permanent regression case. Update this document only when the procedure or evidence boundary changes; record observed results and unresolved findings in the journal. Future agent integration replays recorded proposals as test inputs. Fresh LLM responses cannot serve as deterministic expectations.
 
-## Requirement coverage and limits
+## Requirement coverage and limits of the temporal model
 
 | Requirement | Current evidence | Open scope |
 |---|---|---|

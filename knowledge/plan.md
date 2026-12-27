@@ -13,7 +13,7 @@ template:
 status: active
 language: en
 created: 2026-09-05
-updated: 2026-12-17
+updated: 2026-12-27
 related: [requirements-integration, specification, temporal-specification, research-methodology, testing, journal]
 ---
 
@@ -27,12 +27,17 @@ The dissertation-backed foundation and example locators are integrated. The theo
 
 [Testing](testing.md) supplies repeatable procedures. The [September journal entry](journal.md#2026-09-17-integrated-deterministic-testing-and-knowledge-refactor) records the previously observed Rust and website checks and their limits. The consolidation adds documentation evidence rather than a new historical validation or agent implementation.
 
+The owner commissioned a tested prototype of a general model on 2026-12-27. It is described in [Core model](core-model.md). This replaces the earlier order, in which the kernel waited for the historical cases.
+
 ## Open work
 
-- With the expert, develop one existing dissertation example into a declared research operation. The [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) is the first one, by the owner's decision of 2026-12-17. Kernel, agent environment and funding proposal wait for the cases. Establish its precise source location, transcription and reuse conditions, select the relevant R/H links, and state expected results and counterexamples independently of an implementation.
+- Review the five parts of the core model and the ten cases with the owner. The next useful cases are those that might break the model, such as an event with several participants, a place with changing borders or a text with internal structure.
+- Compare the prototype with PostgreSQL, plain and with ProvSQL, on the same cases before claiming an advantage.
+
+- With the expert, develop one existing dissertation example into a declared research operation. The [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) is the first one, by the owner's decision of 2026-12-17. Agent environment and funding proposal wait for the cases. Establish its precise source location, transcription and reuse conditions, select the relevant R/H links, and state expected results and counterexamples independently of an implementation.
 - Resolve the existing distinctions between simultaneous perspectives, exclusive alternatives and shared assumptions. Connect source form and normalization, and distinguish historical time roles from revision/decision time as the case requires.
 - Evaluate the primitive reconstruction by its additional explanatory or practical contribution. A complete axiom system is not a prerequisite for the existing operational work.
-- Review the temporal contract for scholarly adequacy within its synthetic scope before proposing a historical extension. General persistence, transactions, revision history and the agent case retain their own unimplemented requirements.
+- Review the temporal contract for scholarly adequacy within its synthetic scope before proposing a historical extension. The agent case retains its own unimplemented requirements.
 - Complete source-specific Ivory and Kleio reading where an attributed claim depends on it. The dissertation's chapter-level mapping is complete for the present scope; its bibliography has not been independently revalidated.
 - Check a chosen comparison against equivalent information and operations before reporting a limitation or advantage. The theoretical repository's exploratory ratings remain unvalidated.
 - Review website layout, navigation, search and keyboard use on narrow and wide screens after the content integration. Publication follows the website acceptance criteria and the owner's authorization.

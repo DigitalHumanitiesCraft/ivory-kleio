@@ -19,15 +19,16 @@ related: [specification, temporal-specification, research-methodology, testing]
 
 # Architecture
 
-The Rust reference model implements the bounded temporal experiment. The general historical kernel, database persistence model and agent harness remain proposed components. The documentation website is implemented with Astro and Starlight.
+The Rust library contains a prototype of the general historical kernel with durable storage and the earlier temporal experiment. A query language, storage for large collections and the agent harness remain proposed components. The documentation website is implemented with Astro and Starlight.
 
 ## Components
 
 | Component | Responsibility | State |
 |---|---|---|
 | Temporal reference model | Synthetic year interpretations, validated possibility queries and JSON snapshots | Implemented |
-| General historical kernel | Historical values, explicit contexts, operations and derivations | Proposed |
-| Persistence and query execution | Durable collections, revisions and query evaluation | Proposed |
+| General historical kernel | Traces, statements, interpretations, contexts and relations, with exchangeable kinds of value | Prototype |
+| Persistence | Append-only file with atomic commits, revisions and recovery | Prototype |
+| Query language and indexes | Questions as text and efficient access to large collections | Proposed |
 | Agent harness | Context selection, typed tool calls, workflow state and recorded feedback | Proposed |
 | LLM | Candidate interpretations, query plans and explanations | Proposed integration |
 | Research interface | Source inspection, alternatives and scholarly decisions | Proposed |
@@ -43,11 +44,30 @@ Invalid input, unsupported or undefined operations, absent evidence and valid re
 
 The relationships between token, interpretation, assertion and entity remain research questions. A versioned assertion graph is a candidate structure. A graph does not by itself define uncertainty semantics.
 
-## Reference model and persistence
+## Kernel prototype
+
+[Core model](core-model.md) owns the meaning of records and answers. The code separates four concerns.
+
+| Module | Responsibility |
+|---|---|
+| `kernel::model` | Record types and the trait `ValueKind` |
+| `kernel::state` | Content at one revision and the rules a record must meet |
+| `kernel::view` | Reading under a perspective, consistency and supports |
+| `kernel::store` | Commits, revisions and the file |
+| `values` | Kinds of value and their operations, built on the public kernel interface |
+
+The kernel depends on no kind of value. A test instantiates it with a minimal one. Adding a kind means a new module under `values` and a variant in `Value`.
+
+The file is text. Its first line names format and version, and each further line is one commit in JSON, written and synchronised before the commit is acknowledged. An unfinished last line is removed on opening, and any other damage is reported without repair. The file is locked while it is open. An embedded storage engine such as redb was considered and set aside, because the prototype reads everything into memory and needs only an ordered, atomic append. It becomes useful with indexes and collections that exceed memory.
+
+Amounts use exact fractions from `num-rational`, because sums of pence and dollars are not exact in floating point.
+
+## Temporal reference model
+
 
 The [temporal contract](temporal-specification.md) is implemented as one Rust library and a command-line binary. Tagged temporal values retain their declared form. The only runtime dependencies are Serde and serde_json. A pinned toolchain and dependency lockfile define the build inputs. Tempfile is a development dependency for isolated process tests.
 
-`src/lib.rs` owns raw input types, semantic validation, snapshot encoding and `could_occur_in_year`. The temporal specification owns their meanings and supported validation boundaries. `src/bin/ivory-temporal.rs` handles arguments, file I/O and the JSON report, including reopening and comparing the saved data. Keeping this as a Cargo binary lets integration tests invoke the built program directly without recursively invoking Cargo.
+`src/temporal.rs` owns raw input types, semantic validation, snapshot encoding and `could_occur_in_year`. The temporal specification owns their meanings and supported validation boundaries. `src/bin/ivory-temporal.rs` handles arguments, file I/O and the JSON report, including reopening and comparing the saved data. Keeping this as a Cargo binary lets integration tests invoke the built program directly without recursively invoking Cargo.
 
 Tests use independent expected data, bitmasks or materialized sets and actual child processes. Test oracles and filesystem concerns remain outside the semantic library. [Testing](testing.md) defines the procedures and [the mutation configuration](../.cargo/mutants.toml) scopes the separately installed audit tool.
 

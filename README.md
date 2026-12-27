@@ -8,7 +8,7 @@ Ivory KLEIO investigates how source evidence, historical context and uncertainty
 
 ## Current status
 
-This repository contains a runnable Rust experiment for synthetic temporal interpretations, the research foundation and the source of its documentation website. The experiment preserves source wording and distinguishes exclusive year alternatives from inclusive intervals. The general database engine and agent harness remain unimplemented. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
+This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and how such claims depend on or exclude each other. Ten cases on dating, money, identity, contradiction, absence, changing terms, transmission, material evidence, linked hypotheses and revision test it. All but one are invented. A query language, storage for large collections and the agent harness remain unimplemented. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
 
 Start with the [scientific one-pager](research-artefacts/ivory-kleio-proposal.md) for the argument, the [knowledge index](knowledge/INDEX.md) for maintained documentation, or the [work plan](knowledge/plan.md) for next work.
 
@@ -48,11 +48,21 @@ Model confidence does not directly quantify historical certainty. Retained model
 
 The [architecture](knowledge/architecture.md) describes these boundaries. The general information model, storage technology and harness runtime remain open.
 
-## First prototype and website
+## Prototype and website
 
-The [minimum prototype](knowledge/temporal-specification.md) is a Rust reference model for the temporal example. It retains source wording and interpretation, answers one year-membership query with a structured explanation, and preserves the result through JSON save and reload.
+[Core model](knowledge/core-model.md) describes the prototype. From a checkout with rustup installed, write the ten cases into a database and ask it a question:
 
-From a checkout with rustup installed, run:
+```sh
+cargo run --locked --bin ivory -- demo target/demo.ivory
+cargo run --locked --bin ivory -- claims target/demo.ivory entity:johann-meier died
+cargo run --locked --bin ivory -- why target/demo.ivory workshop-closed
+```
+
+The answer names the interpretations it rests on, and `why` shows their grounds, their traces and what depends on them.
+
+An [earlier experiment](knowledge/temporal-specification.md) is a Rust reference model for the temporal example. It retains source wording and interpretation, answers one year-membership query with a structured explanation, and preserves the result through JSON save and reload.
+
+It runs with:
 
 ```sh
 cargo run --locked --bin ivory-temporal -- research-artefacts/cases/temporal-alternatives.json 1705 target/temporal-roundtrip.json
@@ -62,8 +72,6 @@ The repository selects Rust 1.98.1. The program loads the synthetic records, que
 
 Run `cargo test --locked --all-targets` for repeatable contract, finite-model, reference-file and actual process tests. The process tests create their own temporary directories. [Testing](knowledge/testing.md) owns the deterministic strategy, offline commands and bounded mutation audit. [The knowledge index](knowledge/INDEX.md#core-knowledge) identifies the core documents and their distinct responsibilities.
 
-This is the first semantic experiment. A database engine requires further persistence, query and revision behavior.
-
 The website presents the project as a research specification, with precise statements of scope, implementation status, requirements and sources. [Website specification](knowledge/website-specification.md) defines its contents, and [Design](knowledge/design.md) records the neutral document format. A later executable browser demonstration should reuse the Rust operation through WebAssembly.
 
 ## Repository structure
@@ -72,7 +80,8 @@ The website presents the project as a research specification, with precise state
 |---|---|
 | [knowledge/](knowledge/INDEX.md) | Maintained purpose, requirements, architecture, website brief, design, method and work continuity |
 | [research-artefacts/](research-artefacts/) | Scientific proposal, source inventory, reading notes and acceptance cases |
-| [src/](src/) | Rust temporal types, validation and possibility query |
+| [src/](src/) | Rust kernel, kinds of value, acceptance cases and the earlier temporal model |
+| [src/bin/ivory.rs](src/bin/ivory.rs) | Command line access to a database file |
 | [src/bin/ivory-temporal.rs](src/bin/ivory-temporal.rs) | Executable save, reopen and query program |
 | [tests/](tests/) | Deterministic contract, model-space, reference-file and process tests |
 | [source-material/](source-material/README.md) | Acquisition and reuse conventions for research inputs |

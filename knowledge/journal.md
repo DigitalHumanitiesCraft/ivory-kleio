@@ -25,9 +25,19 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 - The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
 - This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-27 conflicts in the index, the journal and the specification, because `main` gained epics and user stories on 2026-12-25. Before the merge the exclusion list needs the Rust sources, tests and Cargo files, because the branch build would otherwise publish them.
+- The [core model](core-model.md) awaits the owner's review. No scholar has adopted the model or the readings in its cases.
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review. The comparison with PostgreSQL and ProvSQL follows its acceptance.
 
 ## Entries
+
+### 2026-12-27 general kernel prototyped
+
+The owner widened the scope from currencies to historical information in general and commissioned a tested, cleanly modelled prototype. [Core model](core-model.md) proposes five parts, namely trace, statement, interpretation, context and relation, and keeps kinds of value outside the kernel. The earlier decision to let the kernel wait for the historical cases is thereby superseded. The Stagville figures serve as the expected answers of the money case, and the other nine cases are invented.
+
+An independent LLM reviewer without the author's reasoning read contract, code and tests. It found among other things that a second replacement brought the first version back into force, that premises from other sources counted as witnesses, that a replacement escaped the exclusion of what it replaced, and that a doubt about a unit removed the figure as well. These were corrected with tests. Two behaviours were kept and stated in the contract. A replacement that falls with a premise still replaces, and all directly cited traces count as witnesses.
+
+Faults inserted by hand into kernel and values before the review were noticed by the tests, after three missing tests had been added. The complete automatic mutation audit has not been run on the new modules. The local run used a stand-in for the test dependency `tempfile`, because the temporary toolchain on this machine could not link it. The hosted workflow runs the unmodified project.
+
 
 ### 2026-12-27 first contract on a historical source drafted
 

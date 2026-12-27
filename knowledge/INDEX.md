@@ -13,9 +13,9 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-10-15
+updated: 2026-12-27
 version: "0.1"
-related: [project, research-methodology, requirements-integration, specification, temporal-specification, architecture, testing, website-specification, design, plan, journal]
+related: [project, research-methodology, requirements-integration, specification, core-model, temporal-specification, architecture, testing, website-specification, design, plan, journal]
 ---
 
 # Index
@@ -30,7 +30,8 @@ Ivory KLEIO connects historical information modelling with an agentic research e
 | [Research methodology](research-methodology.md) | How are sources read and concepts formalized? | A research procedure or source criterion changes |
 | [Requirements integration](requirements-integration.md) | How do dissertation findings, R representation needs, H operations and existing examples connect? | A mapped requirement, source passage, example or evidence boundary changes |
 | [Specification](specification.md) | Which research requirements and adoption criteria apply? | A sourced requirement, product boundary or adoption decision changes |
-| [Temporal specification](temporal-specification.md) | What exactly do the implemented data, operation and versions mean? | A temporal field, rule, error, equivalence or acceptance criterion changes |
+| [Core model](core-model.md) | How does the prototype represent historical information, and what do its answers mean? | A record, rule, kind of value, operation or acceptance case changes |
+| [Temporal specification](temporal-specification.md) | What do the data, operation and versions of the earlier year experiment mean? | A temporal field, rule, error, equivalence or acceptance criterion changes |
 | [Architecture](architecture.md) | How is the implementation organized and what remains proposed? | A component, dependency or technical choice changes |
 | [Testing](testing.md) | How is each promised behavior checked and what does that establish? | A test procedure or evidence boundary changes |
 
@@ -51,13 +52,13 @@ The general specification retains provisional research requirements. The tempora
 
 `site/` contains the website source. Its preparation script renders selected canonical documents and the corpus into ignored generated Markdown. [Build this website](../site/src/content/docs/contributing/website.md) describes maintenance.
 
-`src/` contains the bounded Rust temporal experiment. `src/bin/ivory-temporal.rs` supplies its command-line execution path. `tests/` checks the contract, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`; mutation reports also live there. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
+`src/kernel/` contains the general model, `src/values/` the kinds of value and `src/cases.rs` the acceptance cases of the prototype, which `src/bin/ivory.rs` makes available on the command line. `src/temporal.rs` and `src/bin/ivory-temporal.rs` contain the earlier year experiment. `tests/` checks both contracts, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`; mutation reports also live there. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
 
 The root [AGENTS.md](../AGENTS.md) provides the shared action layer. [CLAUDE.md](../CLAUDE.md) routes to it for runtimes that load that filename.
 
 ## Reading paths
 
-Start a session with this index, then the Open section at the beginning of the journal. For orientation, continue with project, requirements integration and specification. For source work, use research methodology and the corpus inventory. For temporal implementation, read temporal specification, architecture and testing; consult the general specification for its requirement rationale. For website work, use website specification and design. Consult the journal for observed evidence or the reason for a transition, and plan for open work.
+Start a session with this index, then the Open section at the beginning of the journal. For orientation, continue with project, requirements integration and specification. For source work, use research methodology and the corpus inventory. For the prototype, read core model, architecture and testing. For the year experiment, read temporal specification; consult the general specification for its requirement rationale. For website work, use website specification and design. Consult the journal for observed evidence or the reason for a transition, and plan for open work.
 
 ## Document boundaries
 
@@ -81,7 +82,7 @@ This repository owns the current project purpose, requirements, architecture and
 - Ivory: the historical-information research programme studied by this project.
 - Kleio: the source-oriented historical computing system referenced by the project name. Compatibility with its formats would require a separately specified feature.
 - Kernel: the reusable implementation of declared historical semantics and, as the engine develops, persistence and query behavior.
-- Prototype: the first bounded semantic experiment. Its success does not establish a general database system.
+- Prototype: the general kernel described in the core model. The year experiment preceded it.
 - LLM: large language model.
 - Reference model: an executable, inspectable implementation of specified behavior used to assess alternatives.
 - Deterministic operation: equal validated input and declared context produce equal structured output under the same rule version. Its output can retain uncertainty about the represented event.
