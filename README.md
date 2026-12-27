@@ -40,7 +40,7 @@ The [dissertation](https://unipub.uni-graz.at/obvugrhs/12127700) supplies the co
 
 ## Database and research environment
 
-The Rust kernel will expose defined historical operations. Persistence and query execution will preserve their semantics across stored collections. An agent harness is the proposed primary research interface, connecting an LLM to those operations and maintaining context, tools and workflow state.
+The Rust kernel stores claims and answers questions about them. The native engine will keep their meaning in its own storage and indexes. Researchers are to ask in natural language through a harness of their choice, such as Pi, Codex or Claude Code. The LLM translates the request, and the database computes the answer.
 
 The model can propose interpretations, query plans and explanations. The kernel evaluates declared operations under explicit assumptions. The research interface makes the sources and decisions inspectable. A model proposal, formal validation and scholarly adoption remain distinguishable.
 
@@ -68,7 +68,7 @@ It runs with:
 cargo run --locked --bin ivory-temporal -- research-artefacts/cases/temporal-alternatives.json 1705 target/temporal-roundtrip.json
 ```
 
-The repository selects Rust 1.98.1. The program loads the synthetic records, queries 1705, saves them to a new file and repeats the query after reopening it. Its JSON report contains `round_trip_verified: true`, with `possible: false` for record A and `possible: true` for record B. Each result includes the source, temporal interpretation and applied rule. The output path must not already exist; choose a new filename when repeating the example.
+The repository selects Rust 1.98.1. The program loads the synthetic records, queries 1705, saves them to a new file and repeats the query after reopening it. Its JSON report contains `round_trip_verified: true`, with `possible: false` for record A and `possible: true` for record B. Each result includes the source, temporal interpretation and applied rule. The output path must not exist yet, so a repeated run needs a new filename.
 
 Run `cargo test --locked --all-targets` for repeatable contract, finite-model, reference-file and actual process tests. The process tests create their own temporary directories. [Testing](knowledge/testing.md) owns the deterministic strategy, offline commands and bounded mutation audit. [The knowledge index](knowledge/INDEX.md#core-knowledge) identifies the core documents and their distinct responsibilities.
 

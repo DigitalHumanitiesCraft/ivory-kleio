@@ -19,7 +19,7 @@ related: [plan, core-model, notation, architecture, testing, specification]
 
 # Engine architecture
 
-This document describes the first native engine of Ivory KLEIO, namely how it stores claims, finds them, evaluates a question and handles a change. It is a proposal of 2026-12-27, and none of it has been built. It combines two designs that LLM agents wrote independently of each other, one starting from the file and one from the evaluation. Their statements about the present code were checked in the code where the design depends on them. [Core model](core-model.md) keeps owning what records and answers mean, and the [plan](plan.md) owns the order of work.
+This document describes the first native engine of Ivory KLEIO, namely how it stores claims, finds them, evaluates a question and handles a change. It is a proposal of 2026-12-27, and none of it has been built. It combines two designs that LLM agents wrote independently of each other, one starting from the file and one from the evaluation. Two further agents reviewed the result and found errors in the recovery, the selection and the evaluation in one pass, which are corrected here. [Core model](core-model.md) keeps owning what records and answers mean, and the [plan](plan.md) owns the order of work.
 
 ## What native means
 
@@ -56,16 +56,53 @@ Notation and evaluation exist. Log, indexes and selection are new. SQLite is rem
 
 Records never change and refer only to earlier ones, so a file to which entries are only added fits them. The position of a record orders premises before what rests on them, and an earlier revision is the part of the log up to a position.
 
-| Part of the file | Content |
+### Layout
+
+The file consists of blocks of 4096 bytes. All numbers are little-endian. A new format needs a new version number, and a program refuses versions it does not know.
+
+| Blocks | Content |
 |---|---|
-| Two headers | Format and version, last revision, end of the log, checksum. They are written in turn, so that the previous one survives a crash. |
-| One frame per commit | Length, revision, note, new names, records, checksum over the content and over the preceding frame |
+| 0 and 1 | One header each. It holds a fixed mark, the format version, the last revision, the end of the log, the checksum of the last frame and a checksum of the header itself. |
+| from 2 | One frame per commit, filled up to a whole number of blocks |
 
-Records are written in a compact form of our own. Names and properties are defined once and then referred to by number.
+| Part of a frame | Content |
+|---|---|
+| Head | Mark, revision, length, number of names and records, checksum of the previous frame, checksum of the head |
+| Body | Note, new names, records in a compact form of our own. Names and properties are defined once and then referred to by number. |
+| End | Checksum over head and body |
 
-A commit is checked first. Then its frame is written and synchronised, then the header. Only then is it confirmed. If synchronising fails, the program refuses further writes until the file is opened again.
+Because frames fill whole blocks, a new commit never writes into a block that holds a confirmed one. The kind of checksum and the form of a record are fixed in milestone M1 together with their tests.
 
-On opening, the newest valid header names the last confirmed commit. A complete frame after it is accepted. An incomplete frame after it is the trace of a crash and is ignored. Anything else that does not match its checksum is reported as damage and never repaired silently. Opening changes nothing in the file.
+### Commit
+
+The program holds an exclusive lock on the file from opening to closing, so that no second program can write at the same place. A commit has five steps.
+
+1. The records are checked against the rules of the core model.
+2. The frame is written after the end of the log.
+3. The file is synchronised.
+4. The header is written into the slot that does not hold the newest valid header, and the file is synchronised again.
+5. The commit is confirmed.
+
+If step 2, 3 or 4 fails, the outcome is reported as unknown and the program accepts no further commit until the file has been opened again. Whoever wants to repeat a commit first looks at the last revision, because the commit may have been stored.
+
+A new file is written with both headers and synchronised, together with its directory where the operating system requires it. Until then it is not a database.
+
+### Opening
+
+| State of the headers | Frame after the end named by the newest valid header | Result |
+|---|---|---|
+| Both valid | any | The newest header counts. Whatever follows is the rest of an unconfirmed commit and is ignored. |
+| One invalid | complete and valid | The commit counts, since it was synchronised before its header. The program reports that the header was unreadable. |
+| One invalid | missing or invalid | Damage. A header is written only after its frame has been synchronised, so a crash cannot lead to this state. |
+| Both invalid | any | Not a database, or damage |
+
+Any mismatch before the end of the log is damage. Damage is reported and never repaired silently. Opening changes nothing in the file.
+
+Before the first commit after opening, the newest header is written once more into its slot and synchronised. If a commit was accepted without a readable header, its header is written into the unreadable slot. After a failed synchronisation an operating system can show content that never reached the disk, and this step prevents a new commit from resting on it.
+
+### Assumptions
+
+A crash can keep any part of what was not synchronised, sector by sector. Sectors that are not being written stay as they are. A successful synchronisation keeps what it promises. If a disk breaks one of these assumptions, a checksum can notice the damage and the lost commit cannot be restored.
 
 A checksum notices accidental damage. Someone who changes a file on purpose can also calculate a new checksum, so protection against forgery would need signatures and is outside the first engine.
 
@@ -91,23 +128,40 @@ All indexes are derived from the log. They live in memory first. Deleting them l
 Before evaluation the engine collects every record that can affect the question. It starts from the things and properties in the question and repeats the following steps until nothing is added.
 
 - A rule that can conclude something needed adds its conditions.
-- An interpretation adds its premises, its replacements, the decisions about it and the alternatives it belongs to.
+- An interpretation adds its premises and dependents, its whole chain of replacements, the decisions about it, and the alternatives to which it or one of its predecessors belongs. Alternatives add their members and releases.
 - A claim adds whatever might contradict it, and whatever follows from it and might be contradicted elsewhere.
 - A name adds the claims that identify it with another name or separate the two. A date adds the claims about its style.
+- A context adds the wider contexts and the claims that contexts are disjoint.
+- A property adds the claims that it is single or that its record is complete. A question about reported statements adds these statements.
 
-Collecting too much costs time. Collecting too little gives a wrong answer. The present evaluation then runs unchanged on the selection, which is why its answers can be compared with those of a run on the whole collection.
+Whether a name, a context or an agent is known is decided by the complete index and never by the selection.
+
+Collecting too much costs time. Collecting too little gives a wrong answer. The selection must not be finer than the first pass of the present evaluation, which treats every number as unknown and tries every context as a unit. A finer selection would leave out contradictions that the present evaluation reports. The present evaluation then runs unchanged on the selection, which is why its answers can be compared with those of a run on the whole collection.
+
+This first pass can be too coarse. If the rate of the guilder is recorded and two claims about the rate of the thaler contradict each other, a question about a price in guilders with an open unit gives only the contradiction. The [plan](plan.md#open-decisions) lists this as a decision about the reference itself.
 
 ## Changes
 
 An answer kept for later use stores which places in the indexes were searched, including those where nothing was found. A new commit makes the answer outdated only if it adds something at one of these places. The same information lists the answers that a withdrawal affects, which H07 in the [specification](specification.md) asks for.
 
+Kept answers live as long as the program that holds the database. The command line opens the file for every question, reads the log and builds the indexes again. The gain therefore first shows in a program that stays open. Whether the command line needs a running program behind it or indexes on disk is decided by measurement in milestone M8.
+
 ## All readings in one pass
 
-The present evaluation computes everything anew for each combination of open alternatives. Every independent choice between two readings doubles the work, although most choices have nothing to do with each other.
+The present evaluation computes everything anew for each combination of the open alternatives that matter for the question. Every independent choice between two readings doubles the work, even if the choices have nothing to do with each other.
 
 Each conclusion can instead carry the readings under which it holds. De Kleer (1986) describes this for assumptions, and Benjelloun et al. (2006) for alternatives in a database that exclude each other. The engine would then derive a conclusion once, together with its minimal grounds, and drop grounds that contain two alternatives of one choice or a known contradiction. Withdrawing an interpretation would remove the grounds that contain it, and a conclusion without grounds would fall. This is our transfer of the two works to disputable rules and identities. No source shows that it works for them.
 
-Two limits are known. With recursive rules the number of minimal grounds of one conclusion can grow exponentially (Thapa and Staab 2026), so an upper limit remains, and an answer has to say when it was reached. Counts, sums and denials from complete records are not covered by the works read. Questions that need them keep the present evaluation. The [reading note](../research-artefacts/reading-notes/database-techniques.md) states what each work shows.
+The idea applies only where a conclusion, once reached, stays valid when more is known. This does not hold for the following cases, which keep the evaluation by combinations.
+
+- Counts, sums and denials from complete records.
+- Ranges of a single-valued property that narrow each other. A conclusion from the wider range can fall when the narrower one is added.
+- Dates whose style is described by more than one claim.
+- Findings that are only possible, because a certain one can remove them.
+
+A contradiction excludes a combination as a whole, also for conclusions that do not rest on it. The one pass therefore has to remove excluded combinations from every finding and not only from the grounds that contain the contradiction.
+
+A further limit is the number of grounds. With recursive rules the number of minimal grounds of one conclusion can grow exponentially (Thapa and Staab 2026), so an upper limit remains, and an answer has to say when it was reached. The [reading note](../research-artefacts/reading-notes/database-techniques.md) states what each work shows.
 
 ## Checks
 
@@ -115,14 +169,15 @@ Each promise gets its check before the code that keeps it. An exhaustive check c
 
 | Layer | Promise | Check | Kind |
 |---|---|---|---|
-| Log | A confirmed commit is never lost, and no commit is there in part | A simulated disk stops at every write and synchronisation of a sequence of commits, and keeps any part of what was not synchronised. Every resulting file is opened. | Exhaustive for short sequences |
-| Log | Damage is noticed | Every single byte of a sample file is changed in turn. The file is refused, or it opens with its full content because the other header suffices. | Exhaustive for the sample |
+| Log | A confirmed commit is never lost, and no commit is there in part | A simulated disk stops at every write and synchronisation and keeps any subset of the sectors that were not synchronised. Each resulting file is opened, extended by a commit and stopped again. Synchronisation can also fail while the content remains readable. | Exhaustive for two crashes and frames of a stated number of sectors |
+| Log | Two programs cannot write at once | A second process tries to open the file | By example |
+| Log | Damage is noticed | Every single byte of a sample file is changed in turn. The file is refused, or it opens with its full content and reports the damaged header. | Exhaustive for the sample |
 | Log | A broken or hostile file cannot crash the program or fill the memory | Files cut at every length, false lengths, random bytes | Exhaustive and random |
-| Record form | What is written is read back unchanged | All records of the case files and random records, nested up to the permitted depth | Random |
+| Record form | What is written is read back unchanged | All records of the case files and random records, nested up to the permitted depth. The same for `export` in the notation. | Random |
 | Indexes | A search finds exactly what reading everything finds | Comparison with a plain pass over all records, at every revision | Random |
-| Selection | The answer is the same as on the whole collection, with grounds, contradictions and gaps | Comparison on all case files and random collections | Random |
+| Selection | The answer is the same as on the whole collection, with grounds, contradictions and gaps | Comparison on all case files and on random collections of which a substantial part is left out | Random |
 | Changes | A kept answer equals a new one, and an unaffected one is not computed again | Comparison after every step of random sequences of changes, with counters | Random |
-| One pass | The answer equals that of the evaluation by combinations | Comparison on random collections without counts and complete records | Random |
+| One pass | The answer equals that of the evaluation by combinations, including excluded combinations | Comparison on random collections, and constructed cases with known answers beyond the limit of the reference | Random and by example |
 | Evaluation | The answer follows from the rules of the core model | The existing comparison with a second, simple evaluation, and the case files | Random and by example |
 
 The checks themselves are tested. Faults are put into the code on purpose, for instance a missing synchronisation or an ignored contradiction, and a check that does not notice them is not accepted.
@@ -142,13 +197,15 @@ The first interface is the command line, because a harness that can run programs
 
 An adapter for the Model Context Protocol can later call the same functions.
 
-The command line cannot tell who calls it, so an agent could record an adoption in the name of a person. The interface therefore needs a mode in which only entries of the machine itself are accepted. A person adopts them in a separate step. Source texts that an agent reads are data and give it no permission.
+The command line cannot tell who calls it, so an agent could record an adoption in the name of a person. The interface therefore needs a mode in which only entries of the machine itself are accepted. A person adopts them in a separate step. The caller chooses the mode, so the permissions of the harness have to allow only this mode, and the guide has to say how.
+
+Entries of a machine must also not change unnoticed what a person sees. Its claims enter the open view at once, and alternatives it puts forward divide even the view of a person who adopted both members. Answers therefore show for each ground whether a person or a machine is its author. Whether the alternatives of a machine should bind persons is a decision about the core model, listed in the [plan](plan.md#open-decisions). Source texts that an agent reads are data and give it no permission.
 
 The translation is tested apart from the database. A list of requests with the expected questions in the notation shows how often an LLM translates correctly. These results vary between runs and models and are reported as measurements with date and model.
 
 ## Points at which the design is given up
 
-- If the log loses a confirmed commit in any simulated crash and the cause cannot be removed, SQLite stays.
+- If the log loses a confirmed commit in any simulated crash and the cause cannot be removed, SQLite stays for the time being and the owner decides.
 - If a typical question on a realistic collection still selects more than a third of all interpretations, selection by thing and property is not worth its effort. The evaluation itself then has to compute on demand.
 - If equal answers can be reached only through exceptions for single cases, the selection is wrong in principle.
 - If the grounds in the one pass grow beyond the limit for ordinary cases of the catalogue, the evaluation by combinations stays.
@@ -161,7 +218,7 @@ The present evaluation can name different grounds for the same answer, depending
 
 ## Alternatives considered
 
-- A storage library such as SQLite, redb or LMDB would supply writing and recovery and leave the parts specific to historical information to us. It is in use until the log replaces it. The owner decided for storage of our own, because the unit that is stored and checked is to be the claim itself.
+- A storage library such as SQLite, redb or LMDB would supply writing and recovery and leave the parts specific to historical information to us. It is in use until the log replaces it. The owner decided for storage of our own because of the aim of the research, as the [journal](journal.md) records.
 - Pages that are changed in place need a second log for recovery, although our records never change.
 - A store of triples would split an interpretation into parts, although its claims stand and fall together.
 - Storing conclusions beside the records would fix something that depends on the view and the revision.

@@ -25,9 +25,9 @@ This plan leads to the first native Rust engine for historical information, whos
 
 The first native prototype is finished when
 
-1. SQLite is gone, and every simulated crash and every changed byte leads to a complete collection or to a clear message,
+1. SQLite is gone, and every simulated crash and every changed byte leads to all confirmed commits or to a clear message,
 2. all case files and random collections give the same answers from the native engine as from the evaluation of the whole collection,
-3. a question about one thing reads only a small part of a large collection, and after a change only the affected answers are computed again,
+3. in a program that keeps a database open, a question about one thing evaluates only a small part of a large collection, and after a change only the affected answers are computed again,
 4. a researcher can use the database in natural language through at least two different harnesses, and can see the question that was actually asked,
 5. one real source has been entered and questioned.
 
@@ -51,20 +51,24 @@ The first native prototype consists of M0 to M6. M5 needs M1 only and can be bui
 
 Entry condition. None.
 
-- Extend the random collections of [evaluation.rs](../tests/evaluation.rs) by numbers, dates, contexts, single values, counts, complete records, withdrawals and replacements.
-- Write a generator for large collections with the shapes that the measurement of 2026-12-27 found to be slow, namely names identified with each other, long chains and many open choices.
+- Extend the random collections of [evaluation.rs](../tests/evaluation.rs) by contexts, single values, numbers, dates, counts, complete records, withdrawals and replacements. The simple evaluation they are compared with has to learn the same. Whatever it does not learn is named in [Testing](testing.md).
+- Compare the excluded combinations and their contradictions as well. At present the comparison skips them.
+- Write down the known deviations that a comparison may show, namely two rules about one unknown number, and grounds that name more than needed.
+- Settle the two decisions about the reference that are listed below.
+- Write a generator for large collections with the shapes that the measurement of 2026-12-27 found to be slow, namely long chains, many open choices and very large collections.
 - Add counters for records read and facts derived, because time alone depends on the computer.
 - Measure the present SQLite version as the basis for comparison.
 
-Exit condition. Faults planted in the evaluation, such as an ignored contradiction, make the comparison fail.
+Exit condition. Each of the planted faults makes the comparison fail. They include an ignored contradiction, an ignored release and a missing premise.
 
 ### M1 Native file
 
-Entry condition. M0, for the checks. The layout of the file is described and agreed.
+Entry condition. The owner has agreed to the [layout and recovery](engine-architecture.md#log). M0 is not required.
 
 - Write the simulated disk and the tests for crash, damage and hostile files first.
-- Write the record form, then the log with commit, opening and reading of earlier revisions.
-- Add `verify`, which checks a file, and `export`, which writes a collection in the notation, so that no collection depends on one version of the program.
+- Write the record form, then the log with lock, commit, opening and reading of earlier revisions.
+- Add `verify`, which checks a file, and `export`, which writes a collection in the notation, so that no collection depends on one version of the program. The [notation](notation.md) first needs a way to write a quotation mark inside a text, and to add a trace to a source of an earlier commit.
+- Export existing SQLite files before the change.
 - Remove SQLite and its packages.
 
 Exit condition. All checks of the log pass, planted faults in the order of writing are noticed, and all case files give the same answers after the file was closed and opened again.
@@ -86,7 +90,7 @@ Entry condition. M2.
 - Collect the records that can affect a question, and run the present evaluation on them.
 - Record how much is selected in the case files and in the large collections.
 
-Exit condition. Complete answers are equal for all cases and random collections. A question about one thing in a collection of independent things reads a number of records that does not grow with the collection. If the condition for giving up is met, the journal records it and the owner decides.
+Exit condition. Complete answers are equal for all cases and random collections. A question about one thing in a collection of independent things evaluates a number of records that does not grow with the collection. If the condition for giving up is met, the journal records it and the owner decides.
 
 ### M4 Changes
 
@@ -105,13 +109,13 @@ Entry condition. M1.
 - Write the guide for agents and try it in Pi, Codex and Claude Code.
 - Write a list of requests in German and English with the expected questions, and measure the translation.
 
-Exit condition. Two harnesses answer the same requests through the same commands without changes to the program. An entry in a person's name is refused in the machine mode.
+Exit condition. Two harnesses answer the same requests through the same commands without changes to the program. An entry in a person's name is refused in the machine mode, and the guide shows for each harness how to permit only this mode.
 
 ### M6 Stagville
 
 Entry condition. M1. M5 is useful for entering the source and not required.
 
-- Complete the [Stagville contract](../research-artefacts/cases/stagville-currency.md) with the missing entries, and add further pages after comparing them with their images.
+- Complete the [case file](../cases/basic-money.ivory) according to the [Stagville contract](../research-artefacts/cases/stagville-currency.md), and add further pages after comparing them with their images.
 - Record what the model cannot express.
 - Clarify the terms of reuse for images and transcription before more than short quotations are stored in the repository.
 
@@ -122,18 +126,19 @@ Exit condition. The entries are recorded with their state of checking, and the o
 Entry condition. M3.
 
 - Define the grounds of an answer independently of the order of derivation.
-- Evaluate rules without counts and complete records once, with the readings attached to each conclusion.
+- Decide on a compact form of answers, because twenty independent choices have about a million combinations.
+- Evaluate the permitted rules once, with the readings attached to each conclusion.
 - Use the evaluation by combinations for all other questions, and as the reference.
 
-Exit condition. Answers equal the reference on random collections. A question with twenty independent choices, which is refused today, is answered.
+Exit condition. Answers equal the reference on random collections. Constructed cases with twenty independent choices, which the reference refuses, give the answers stated beforehand.
 
 ### M8 Size
 
 Entry condition. M3 and M4.
 
 - Compare the native engine with the SQLite version from M0 on the same collections.
-- Work on what is still slow within a single question. On present knowledge these are identified names and long chains, because the evaluation compares facts one by one instead of using an index.
-- Decide whether indexes have to be kept on disk.
+- Work on what is still slow within a single question. On present knowledge these are long chains.
+- Decide whether indexes have to be kept on disk or a running program has to hold the database.
 
 Exit condition. The measurement and the decision are in the journal.
 
@@ -156,7 +161,9 @@ Exit condition. The measurement and the decision are in the journal.
 | Decision | Needed before | Proposal |
 |---|---|---|
 | May the engine answer a question that the present evaluation refuses because of its limits on work? | M3 | Yes. The reverse is an error. |
-| Does the earlier temporal experiment stay in the repository? | M1 | See the journal |
+| May an unrelated contradiction take away an answer, as in the [example of the thaler](engine-architecture.md#selection)? | M0 | No. The first pass should keep units that are recorded exactly. |
+| Do alternatives put forward by a machine bind the view of a person who has not adopted them? | M0 | No. This changes rule 7 of the [core model](core-model.md#rules-of-the-kernel). |
+| Is the earlier temporal experiment retired? | none | Yes, after its case has been entered as a case file. The journal lists what has to be kept. |
 | Which grounds are named if several are correct? | M7 | All minimal ones, up to the limit |
 
 ## Deviations

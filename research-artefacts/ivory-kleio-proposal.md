@@ -2,7 +2,7 @@
 
 *Knowledge-Led Exploration, Interpretation and Operationalisation of Historical Information*
 
-An agentic research environment with a database kernel for historical information.
+A native database technology for historical information, and an agentic research environment on top of it.
 
 Historical dates may admit competing readings, monetary values depend on regional conventions, and scholarly interpretations change with new evidence. Ivory KLEIO asks how a computational system can preserve these conditions through representation, queries and revision. Its working hypothesis is that a shared semantic core can retain historical meaning across processing chains.
 
@@ -13,7 +13,7 @@ The research has six objectives.
 1. Reconstruct historical information requirements with passage-level evidence, scope and acceptance criteria.
 2. Specify data types and relationships that distinguish source representations, interpretations and reconstructed entities, including uncertainty and dependencies.
 3. Define comparison, arithmetic, aggregation and conditional execution under explicit contextual rules.
-4. Develop a persistent kernel with queries, revisions and recoverable research states, retaining sources, assumptions and rule versions.
+4. Develop a native database engine whose storage, indexes, changes and queries work on claims, grounds, readings and contradictions, and which can restore earlier research states.
 5. Investigate an agentic environment in which a harness mediates context and tools while an LLM proposes interpretations and query plans. Generated proposals, formal validation and scholarly adoption remain distinguishable.
 6. Evaluate semantic preservation, auditability, modelling effort, performance and scholarly usability against carefully implemented alternatives.
 

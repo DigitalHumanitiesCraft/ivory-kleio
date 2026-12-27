@@ -108,6 +108,8 @@ The case files showed the following limits. Each is a property of the present pr
 - Two conditions on the same unknown number are evaluated independently. If an age is known only as a range, one rule can conclude "old" and another "new", and both are reported as possible although they exclude each other. Within one question or rule, a comparison does narrow the number for the conditions after it. A number compared with itself through two variables is likewise treated as two numbers.
 - A contradiction excludes a combination of alternatives as a whole. If it concerns one context, the answer for other contexts under this combination is withheld as well.
 - The lowest number of things is the size of the largest group in which every two are known to differ. Where the known differences form a ring, the true lower bound can be higher.
+- An unrelated contradiction can take away an answer if the question leaves a unit open. [Engine architecture](engine-architecture.md#selection) gives an example.
+- Alternatives put forward by a machine divide the view of every person, as rule 7 states.
 - An interpretation has no grade. "Probably" can be written in the grounds and does not affect an answer.
 - Who made a claim, how many independent supports a finding has, and whether a claim has been adopted cannot be asked in the notation. The answer lists the interpretations, and `why` shows their authors and traces.
 - A question that rests on a false presupposition, such as the owner of a volume that did not yet exist, is answered with no or nothing. The kernel does not name the presupposition.
@@ -116,4 +118,4 @@ The case files showed the following limits. Each is a property of the present pr
 - The validity of a statement has no time span of its own. It has to be modelled through things with a beginning and an end.
 - Adding over nothing gives no answer, while counting over a complete record gives zero.
 - The evaluation can name more grounds than needed, and which ones depends on the order in which facts are found. [Engine architecture](engine-architecture.md#known-difficulty) gives an example.
-- Everything is held in memory, and every combination of relevant alternatives is evaluated in full. A question is refused beyond 4096 combinations, 500 rounds of rules, 200,000 facts or one million steps, and at most 32 separate sets of grounds are named. The constants stand in `answer.rs` and `evaluate.rs`. Simple collections stay fast up to this limit, while identified names, long chains and many open choices reach it early.
+- Everything is held in memory, and every combination of relevant alternatives is evaluated in full. A question is refused beyond 4096 combinations, 500 rounds of rules, 200,000 facts or one million steps, and at most 32 separate sets of grounds are named. The constants stand in `answer.rs` and `evaluate.rs`. Simple collections stay fast up to this limit, while long chains and many open choices reach it early.

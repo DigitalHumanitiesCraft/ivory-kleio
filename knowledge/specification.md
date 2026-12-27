@@ -81,7 +81,7 @@ The [core model](core-model.md) and its [cases](../cases/) define the general pr
 
 ## Website and later integration
 
-[Website specification](website-specification.md) owns public learning paths and publication criteria. A later browser demonstration should call this same operation through WebAssembly. Researchers are to ask in natural language through a harness of their choice, as the owner asked on 2026-12-27. [Engine architecture](engine-architecture.md#use-through-an-agent) describes the interface.
+[Website specification](website-specification.md) owns public learning paths and publication criteria. A later browser demonstration should call the operations of the kernel through WebAssembly. Researchers are to ask in natural language through a harness of their choice, as the owner asked on 2026-12-27. [Engine architecture](engine-architecture.md#use-through-an-agent) describes the interface.
 
 ## Decisions and ownership
 

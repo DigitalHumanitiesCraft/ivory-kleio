@@ -25,7 +25,7 @@ This document owns verification procedures and their evidence limits. [Core mode
 
 The semantic core receives all relevant inputs explicitly. Equal validated ordered input, query, domain and rule version must produce equal structured output. A deterministic output can preserve several possible historical interpretations. [The contract](temporal-specification.md#determinism-and-equivalence) defines which comparisons require full result equality and which preserve only the possibility answer.
 
-Tests use fixed inputs or deterministic finite enumeration. The oracle must be independently stated or implemented through a different representation; it must not call the production operation to construct expected answers. No test depends on a live model, network response, current time or random historical interpretation. Random temporary directory names isolate file operations and never enter the compared research result.
+Tests use fixed inputs, complete enumeration within a stated size, or random collections from a fixed seed. Expected answers are stated independently or computed through a different representation. They never come from the operation under test. No test depends on a live model, network response, current time or random historical interpretation. Random temporary directory names isolate file operations and never enter the compared research result.
 
 ## Reference model acceptance
 
@@ -62,7 +62,7 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 | Durability | A crash in the middle of a commit, a commit that fails half way, damage, foreign files, locking, and changes by other programs | [store.rs](../tests/store.rs) |
 | Process | The built `ivory` program | [program.rs](../tests/program.rs) |
 
-The random collections come from a fixed seed. They contain no numbers, dates, counts or complete records, so these rest on the rules and cases alone.
+The random collections come from a fixed seed. They contain no numbers, dates, contexts, single values, counts, complete records, withdrawals or replacements, so these rest on the rules and cases alone.
 
 A case can be checked and questioned by hand:
 
@@ -76,7 +76,7 @@ cargo run --locked --bin ivory -- why target/persons.ivory-db Death1702
 
 An expected answer in a case file may be corrected only if the case description was wrong, and with a comment that says so. If the kernel cannot give an expected answer, the file says `Not covered` with the reason.
 
-The crash is simulated by copying the file and its journal while a commit is being written. On 2026-12-27 the built program was also stopped at random moments while it stored many commits. Every file that could be opened held complete commits only. One had been stopped while it was being created and was refused as no database. A power failure on real hardware has not been tested.
+The crash is simulated by copying the file and its journal while a commit is being written. The journal records a further experiment in which the program was stopped at random moments. A power failure on real hardware has not been tested.
 
 ## Test layers of the temporal model
 
@@ -153,4 +153,4 @@ Check knowledge metadata, index coverage and repository-relative links after a r
 
 ## Engine and harness evaluation
 
-The [plan](plan.md) names the checks that the native engine has to pass. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.
+[Engine architecture](engine-architecture.md#checks) names the checks that the native engine has to pass. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.

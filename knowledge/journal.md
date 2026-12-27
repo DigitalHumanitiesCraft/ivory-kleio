@@ -44,21 +44,25 @@ The SQLite version (commit 754b2a3) was measured on invented collections to find
 |---|---|---|
 | 20,000 interpretations about independent families | one family | 0.6 seconds, of which 0.2 for opening |
 | 200,000 interpretations of the same kind | one family | refused at the limit for facts |
-| 3,000 groups of three identified names | one group | 17 seconds |
-| 10,000 such groups | one group | stopped after 25 seconds |
+| 3,000 groups of three identified names | one group | 17 seconds, 0.2 after a correction |
+| 10,000 such groups | one group | stopped after 25 seconds, 0.5 after a correction |
 | Chain of 80 links with a rule for chains | first links | 1.7 seconds, after 0.2 for 40 links |
 | 12 independent choices | a count over all | 0.4 seconds |
 | 14 independent choices | the same count | refused at the limit for combinations |
 
-Reading and storing were not the bottleneck. The program derives everything for every question, and it compares facts one by one. The [design](engine-architecture.md) therefore puts the selection of what a question needs before indexes on disk.
+Reading and storing were not the bottleneck. The program derives everything for every question. The delay with identified names came from a loop over all pairs of names, although only names that are already connected can matter. The loop was replaced on the same day. All case files gave the same output before and after. The [design](engine-architecture.md) therefore puts the selection of what a question needs before indexes on disk.
 
-Two agents designed the engine independently, one from the file and one from the evaluation. Both kept the present evaluation as the reference. The second one found that the grounds of an answer depend on the order of derivation, which was confirmed by an example. A third agent read [twelve works](../research-artefacts/reading-notes/database-techniques.md) on related techniques.
+Two agents who did not know the reasoning of the author then reviewed plan, design and knowledge. Their findings led to a precise rule for recovery and to corrections in several documents.
+
+Two agents had designed the engine independently, one from the file and one from the evaluation. Both kept the present evaluation as the reference. The second one found that the grounds of an answer depend on the order of derivation, which was confirmed by an example. A third agent read [twelve works](../research-artefacts/reading-notes/database-techniques.md) on related techniques.
 
 Two further agents examined the knowledge of the repository and its relation to hist-info-model and the private notes. Corrected were statements from the time before the kernel, the state of the requirements, which now stands in the [specification](specification.md) only, a condition on alternatives that the kernel neither checks nor needs, the limits of the evaluation, and differences between the Stagville contract and its case file. A check for the condition on alternatives was tried and withdrawn, because the random comparison showed that dependent alternatives are already evaluated correctly.
 
 ### 2026-12-27 storage handed to SQLite
 
 After the comparison with SQL the owner decided to use an existing database for storage and to develop only the evaluation. SQLite replaces the text file, as described in [Architecture](architecture.md). Records, notation and evaluation are unchanged, and all cases give the same answers. Files of the earlier format cannot be opened and are created again from the case files.
+
+The built program was stopped at 94 random moments while it stored commits. Every file that could be opened held complete commits only. One had been stopped while it was being created and was refused as no database.
 
 The new packages were read before they were first built. Only `libsqlite3-sys` runs a build script, which copies files and calls the compiler. The advisory database OSV listed nothing for the new packages. It listed three advisories for `serde_json` 1.0.151, which concern raw values and maps with boolean keys. The prototype uses neither. An advisory for `rustix` concerns extended file attributes, and that package only serves the tests on Linux.
 

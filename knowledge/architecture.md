@@ -30,7 +30,8 @@ This document describes the code as it is. The Rust library contains a prototype
 | Persistence | SQLite file with revisions and records that are only ever added | Prototype, to be replaced by the native log |
 | Query notation | Records and questions as text | Prototype |
 | Native engine | Log, indexes, selection and changes | Proposed in [Engine architecture](engine-architecture.md) |
-| Agent harness | Context selection, typed tool calls, workflow state and recorded feedback | Proposed |
+| Agent interface | JSON, a guide and a protected mode for harnesses that already exist | Proposed in [Engine architecture](engine-architecture.md#use-through-an-agent) |
+| Agent harness of the project | Context selection, workflow state and recorded feedback beyond what existing harnesses offer | Idea, decided after experience with the interface |
 | LLM | Candidate interpretations, query plans and explanations | Proposed integration |
 | Research interface | Source inspection, alternatives and scholarly decisions | Proposed |
 | Documentation website | Specification, research records and explanatory examples | Implemented source |

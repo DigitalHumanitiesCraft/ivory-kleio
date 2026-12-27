@@ -23,7 +23,7 @@ Recorded 2026-12-27. An LLM agent read the twelve works below for the question w
 
 The parts we need exist separately. In these twelve works we did not find one system that combines attributed claims, exclusive alternatives, disputable rules, minimal grounds and earlier revisions. We also did not find minimal grounds for counts, or for denials that rest on a complete record. This describes a small selection of works and does not establish that the approach is new.
 
-Several of the systems store their data in a relational database. The works therefore support an evaluation of our own and storage of our own for grounds. They do not show that historical records need storage of their own.
+Several of the systems store their data in a relational database, and one of them moved the grounds into files of its own. The works do not show that historical records need storage of their own.
 
 ## To read next
 

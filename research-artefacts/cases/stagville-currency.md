@@ -1,6 +1,6 @@
 # Stagville currency contract
 
-Historical case `CASE-STAG-001`, draft of 2026-12-27, awaiting the project owner's review. It turns one page of the [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) into entries, questions and expected answers. Operations are defined here before any code is written. It relates to the requirement candidates H01 and H03 to H07 in the [specification](../../knowledge/specification.md).
+Historical case `CASE-STAG-001`, draft of 2026-12-27, awaiting the project owner's review. It turns one page of the [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) into entries, questions and expected answers. The operations were defined before the general prototype existed. It relates to the requirement candidates H01 and H03 to H07 in the [specification](../../knowledge/specification.md).
 
 ## Source and state of checking
 
@@ -94,11 +94,11 @@ The column amount in Q3 changes as well. The column routes of Q1 and Q4 do not. 
 
 ## Executable case
 
-[basic-money.ivory](../../cases/basic-money.ivory) implements a part of this contract. It differs in three points. For Q2 the kernel answers nothing and names one gap, that an amount in a description and one in the columns might be one thing, while this contract asks for a refusal with two reasons. S6 with Q3 and the description amount of S5 are not entered yet. The prototype was written before the comparison described below, which is still open.
+[basic-money.ivory](../../cases/basic-money.ivory) implements a part of this contract. It differs in four points. For Q2 the kernel answers nothing and names one gap, that an amount in a description and one in the columns might be one thing, while this contract asks for a refusal with two reasons. S6 with Q3 and the description amount of S5 are not entered yet. For the first variant of Q5 the case withdraws R3 after the rate has been changed, so its partial sum is worth about $169.36, while this contract expects $225.81 with the original rate. The prototype was written before the comparison described below, which is still open.
 
-## Comparison before implementation
+## Comparison with existing systems
 
-The same entries, readings and questions are first built in PostgreSQL, once with plain tables and once with ProvSQL. The comparison asks what a user has to write by hand for Q2 and Q5, and whether a query written without attention to the readings can return a wrong sum unnoticed. If the existing systems meet all six points with moderate effort, the case argues for an extension of an existing database. Where they do not, the unmet points define the kernel.
+The same entries, readings and questions are to be built in PostgreSQL, once with plain tables and once with ProvSQL. The comparison asks what a user has to write by hand for Q2 and Q5, and whether a query written without attention to the readings can return a wrong sum unnoticed. If the existing systems meet all six points with moderate effort, the case gives no argument for a new kernel. The owner has since decided for a native engine because of the aim of the research, and the comparison then shows what it adds.
 
 ## Limits
 

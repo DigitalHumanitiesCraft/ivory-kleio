@@ -45,7 +45,7 @@ The general specification retains provisional research requirements. The tempora
 |---|---|---|
 | [Website specification](website-specification.md) | What should visitors learn and which pages can be published? | A learning path or publication criterion changes |
 | [Design](design.md) | How should the website present research and interactions? | A visual or interaction choice gains evidence |
-| [Plan](plan.md) | What is the current work position and accepted next work? | Work or a dependency changes |
+| [Plan](plan.md) | Which milestones lead to the native engine, and which of them are agreed? | A milestone is agreed, finished or changed |
 | [Journal](journal.md) | What is open, including incoming deltas, and which substantive transitions occurred and why? | A change is integrated, corrected or rejected, or a point opens or closes |
 
 ## Storage zones
@@ -54,13 +54,13 @@ The general specification retains provisional research requirements. The tempora
 
 `site/` contains the website source. Its preparation script renders selected canonical documents and the corpus into ignored generated Markdown. [Build this website](../site/src/content/docs/contributing/website.md) describes maintenance.
 
-`src/` contains the prototype, whose modules [Architecture](architecture.md#kernel-prototype) lists, and `src/bin/ivory.rs` makes it available on the command line. `cases/` holds its cases. `src/temporal.rs` and `src/bin/ivory-temporal.rs` contain the earlier year experiment. `tests/` checks both contracts, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`; mutation reports also live there. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
+`src/` contains the prototype, whose modules [Architecture](architecture.md#kernel-prototype) lists, and `src/bin/ivory.rs` makes it available on the command line. `cases/` holds its cases. `src/temporal.rs` and `src/bin/ivory-temporal.rs` contain the earlier year experiment. `tests/` checks both contracts, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`, where mutation reports also live. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
 
 The root [AGENTS.md](../AGENTS.md) provides the shared action layer. [CLAUDE.md](../CLAUDE.md) routes to it for runtimes that load that filename.
 
 ## Reading paths
 
-Start a session with this index, then the Open section at the beginning of the journal. For orientation, continue with project, requirements integration and specification. For source work, use research methodology and the corpus inventory. For the prototype, read core model, architecture and testing. For the year experiment, read temporal specification; consult the general specification for its requirement rationale. For website work, use website specification and design. Consult the journal for observed evidence or the reason for a transition, and plan for open work.
+Start a session with this index, then the Open section at the beginning of the journal. For orientation, continue with project, requirements integration and specification. For source work, use research methodology and the corpus inventory. For the prototype, read core model, architecture and testing. For the native engine, read plan, engine architecture and core model. For the year experiment, read temporal specification; consult the general specification for its requirement rationale. For website work, use website specification and design. Consult the journal for observed evidence or the reason for a transition, and plan for open work.
 
 ## Document boundaries
 
