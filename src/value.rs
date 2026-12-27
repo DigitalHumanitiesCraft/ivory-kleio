@@ -45,7 +45,7 @@ pub struct Label {
     pub day: Option<u8>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Absence {
     /// A record existed and is lost.
     Destroyed,
@@ -143,6 +143,18 @@ impl Value {
                 }
             }
         }
+    }
+
+    /// Whether this is a thing or a text and therefore never a number or a date.
+    pub fn is_name(&self) -> bool {
+        matches!(self, Self::Thing(_) | Self::Text(_))
+    }
+
+    /// Whether both are names, both are missing, or both are neither. Otherwise they
+    /// are never the same, even if one of them is an unknown number or date.
+    pub fn is_like(&self, other: &Self) -> bool {
+        let absent = |value: &Self| matches!(value, Self::Absent(_));
+        self.is_name() == other.is_name() && absent(self) == absent(other)
     }
 
     /// The values that can still meet a comparison with the other.

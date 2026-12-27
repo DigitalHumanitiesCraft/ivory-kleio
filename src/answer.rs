@@ -3,9 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, IS, Reasons, Row, Support};
+use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, Support};
 use crate::extent::Holds;
+use crate::index::{self, Pattern};
 use crate::record::*;
+use crate::select::Selection;
 use crate::state::{Invalid, State};
 use crate::value::Value;
 use crate::view::{Choice, View};
@@ -61,6 +63,8 @@ pub struct Answer {
     /// Smallest sets of interpretations that cannot hold together and thereby
     /// ruled out a combination.
     pub conflicts: BTreeSet<Support>,
+    /// The interpretations that matter for the question.
+    pub relevant: BTreeSet<Id>,
     pub effort: Effort,
 }
 
@@ -69,9 +73,7 @@ pub struct Answer {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Effort {
     /// Interpretations looked at to find out which matter.
-    pub usable: usize,
-    /// Interpretations that matter for the question.
-    pub relevant: usize,
+    pub selected: usize,
     pub combinations: usize,
     /// Facts looked at in the search for what matters, and then for the answer.
     pub search: usize,
@@ -112,7 +114,20 @@ impl From<Endless> for Refusal {
     }
 }
 
+/// Looks up what can affect the answer and evaluates only that.
 pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
+    check(view, question)?;
+    answer(view, question, &Selection::of(view, question))
+}
+
+/// Evaluates the whole collection. The answer has to be the same as that of [`ask`],
+/// which is how the selection is tested.
+pub fn ask_everything(view: &View, question: &Question) -> Result<Answer, Refusal> {
+    check(view, question)?;
+    answer(view, question, &Selection::everything(view))
+}
+
+fn check(view: &View, question: &Question) -> Result<(), Refusal> {
     let state = view.state();
     let mut bound = BTreeSet::new();
     if let Some(id) = view.unknown() {
@@ -124,27 +139,28 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
     if let Some(name) = question.select.iter().find(|name| !bound.contains(*name)) {
         return Err(Refusal::Invalid(Invalid::Unbound(name.clone())));
     }
-    check_names(state, &question.conditions)?;
+    check_names(state, &question.conditions)
+}
 
-    let usable = view.usable();
-    let (relevant, choices, search) = relevant(view, &usable, question)?;
+fn answer(view: &View, question: &Question, selection: &Selection) -> Result<Answer, Refusal> {
+    let state = view.state();
+    let (relevant, choices, search) = relevant(state, selection, question)?;
     let mut effort = Effort {
-        usable: usable.len(),
-        relevant: relevant.len(),
-        search,
-        ..Effort::default()
+        selected: selection.usable.len(),
+        combinations: 0,
+        search: selection.steps + search,
+        steps: 0,
     };
-    let left_out: BTreeSet<&Id> = usable
-        .difference(&relevant)
-        .filter_map(|id| state.interpretation(id))
-        .flat_map(|interpretation| &interpretation.claims)
-        .filter_map(|claim| match claim {
-            Claim::Statement(statement) if statement.property == CALENDAR => {
-                Some(&statement.subject)
-            }
-            _ => None,
-        })
-        .collect();
+    // Somebody says something about this style of dating that does not matter here.
+    let left_out = |style: &Id| {
+        let calendar = Pattern {
+            property: Some(CALENDAR.into()),
+            subject: Some(style.clone()),
+            ..Pattern::default()
+        };
+        let mut stated = state.statements(&calendar).into_iter();
+        stated.any(|(id, _)| !relevant.contains(&id) && view.unusable(&id).is_none())
+    };
     let mut combinations: Vec<(Vec<Option<Id>>, Part)> = Vec::new();
     let mut conflicts = BTreeSet::new();
     for picks in combine(state, &choices)? {
@@ -152,12 +168,11 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
             continue;
         };
         effort.combinations += 1;
-        match evaluate(state, &active, question, &mut effort.steps)? {
+        match evaluate(state, &active, selection, question, &mut effort.steps)? {
             Ok(mut part) => {
                 // What was left out as irrelevant is no gap.
-                part.1.retain(
-                    |gap| !matches!(gap, Gap::StyleOfDating(style) if left_out.contains(style)),
-                );
+                part.1
+                    .retain(|gap| !matches!(gap, Gap::StyleOfDating(style) if left_out(style)));
                 combinations.push((picks, part));
             }
             Err(conflict) => {
@@ -168,6 +183,7 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
     Ok(Answer {
         outcomes: summarise(&choices, combinations),
         conflicts,
+        relevant,
         effort,
     })
 }
@@ -180,7 +196,7 @@ pub fn consequences(
     state: &State,
     active: &BTreeSet<Id>,
 ) -> Result<Result<Vec<Fact>, Support>, Refusal> {
-    let model = Evaluator::new(state, active, true)?.derive(&mut BTreeSet::new())?;
+    let model = Evaluator::new(state, active, None, true)?.derive(&mut BTreeSet::new())?;
     Ok(match model.conflicts.first() {
         Some(conflict) => Err(conflict.clone()),
         None => Ok(model.facts),
@@ -190,11 +206,13 @@ pub fn consequences(
 fn evaluate(
     state: &State,
     active: &BTreeSet<Id>,
+    selection: &Selection,
     question: &Question,
     steps: &mut usize,
 ) -> Result<Result<Part, Support>, Refusal> {
     let mut gaps = BTreeSet::new();
-    let model = Evaluator::new(state, active, true)?.derive(&mut gaps)?;
+    let reported = selection.reported.as_ref();
+    let model = Evaluator::new(state, active, reported, true)?.derive(&mut gaps)?;
     if let Some(conflict) = model.conflicts.first() {
         *steps += model.effort();
         return Ok(Err(conflict.clone()));
@@ -287,13 +305,13 @@ fn both_sides(question: &Question) -> Vec<(bool, Vec<Condition>)> {
 /// Finds the interpretations that can influence the answer, and the open choices
 /// among them, including whatever might contradict these interpretations.
 fn relevant(
-    view: &View,
-    usable: &BTreeSet<Id>,
+    state: &State,
+    selection: &Selection,
     question: &Question,
 ) -> Result<(BTreeSet<Id>, Vec<Choice>, usize), Refusal> {
-    let state = view.state();
     let mut ignored = BTreeSet::new();
-    let model = Evaluator::new(state, usable, false)?.derive(&mut ignored)?;
+    let reported = selection.reported.as_ref();
+    let model = Evaluator::new(state, &selection.usable, reported, false)?.derive(&mut ignored)?;
     let mut found = BTreeSet::new();
     let start = Row::showing(&question.select);
     for (_, conditions) in both_sides(question) {
@@ -307,7 +325,7 @@ fn relevant(
     let mut choices: Vec<Choice> = Vec::new();
     loop {
         let before = (found.len(), choices.len());
-        for choice in view.choices() {
+        for choice in &selection.choices {
             if !choices.contains(choice) && !choice.members.is_disjoint(&found) {
                 choices.push(choice.clone());
             }
@@ -496,115 +514,8 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
 
 /// A misspelt name would otherwise look like silence of the sources.
 fn check_names(state: &State, conditions: &[Condition]) -> Result<(), Refusal> {
-    let mut known = Names::default();
-    // Every record can be asked whether two names belong to one thing.
-    known.0.insert(IS.into());
-    for interpretation in state.interpretations() {
-        known.0.insert(interpretation.id.to_string());
-        for claim in &interpretation.claims {
-            match claim {
-                Claim::Statement(statement) => known.statement(statement),
-                Claim::Rule(rule) => {
-                    known.term(&rule.subject);
-                    known.0.insert(rule.property.clone());
-                    known.expression(&rule.value);
-                    known.conditions(&rule.conditions);
-                }
-                Claim::Single(property) => {
-                    known.0.insert(property.clone());
-                }
-                Claim::Disjoint(_) => {}
-                Claim::Distinct(things) => known.0.extend(things.iter().map(Id::to_string)),
-                Claim::Complete {
-                    subject,
-                    property,
-                    value,
-                } => {
-                    known.term(subject);
-                    known.0.insert(property.clone());
-                    known.term(value);
-                }
-            }
-        }
-    }
-    for (id, statement) in state.reported() {
-        known.0.insert(id.to_string());
-        known.statement(statement);
-        let reported = [
-            "reports_subject",
-            "reports_property",
-            "reports_value",
-            "reports_denial",
-        ];
-        known.0.extend(reported.map(String::from));
-    }
-    let mut asked = Names::default();
-    asked.conditions(conditions);
-    let unknown = asked.0.into_iter().find(|name| {
-        let id = Id::from(name.as_str());
-        !known.0.contains(name) && !state.contains(&id)
-    });
+    let unknown = index::names(conditions)
+        .into_iter()
+        .find(|name| !state.index().mentions(name) && !state.contains(&Id::from(name.as_str())));
     unknown.map_or(Ok(()), |name| Err(Refusal::UnknownName(name)))
-}
-
-#[derive(Default)]
-struct Names(BTreeSet<String>);
-
-impl Names {
-    fn statement(&mut self, statement: &Statement) {
-        self.0
-            .extend([statement.subject.to_string(), statement.property.clone()]);
-        self.value(&statement.value);
-    }
-
-    fn value(&mut self, value: &Value) {
-        if let Value::Thing(id) = value {
-            self.0.insert(id.to_string());
-        }
-    }
-
-    fn term(&mut self, term: &Term) {
-        if let Term::Fixed(value) = term {
-            self.value(value);
-        }
-    }
-
-    fn expression(&mut self, expression: &Expression) {
-        match expression {
-            Expression::Term(term) => self.term(term),
-            Expression::Apply(_, arguments) => {
-                arguments
-                    .iter()
-                    .for_each(|argument| self.expression(argument));
-            }
-            Expression::InUnit(number, _) => self.expression(number),
-        }
-    }
-
-    fn conditions(&mut self, conditions: &[Condition]) {
-        for condition in conditions {
-            match condition {
-                Condition::Stated {
-                    subject,
-                    property,
-                    value,
-                    ..
-                } => {
-                    self.term(subject);
-                    self.0.insert(property.clone());
-                    self.expression(value);
-                }
-                Condition::Compared(left, _, right) => {
-                    self.expression(left);
-                    self.expression(right);
-                }
-                Condition::Named(_, value) => self.expression(value),
-                Condition::Count { of, .. } => self.conditions(of),
-                Condition::Sum { property, of, .. } => {
-                    self.0.insert(property.clone());
-                    self.conditions(of);
-                }
-            }
-        }
-    }
 }

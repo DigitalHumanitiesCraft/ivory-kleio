@@ -1,0 +1,258 @@
+//! Whoever looks only at what is selected for a question has to find the same as
+//! whoever looks at everything: the same answers with the same grounds, the same
+//! contradictions and gaps, and the same interpretations that matter.
+
+mod mixed;
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+
+use ivory_kleio::answer::{Answer, Question, Refusal, ask, ask_everything};
+use ivory_kleio::script;
+use ivory_kleio::store::Store;
+use ivory_kleio::text::{parse_question, show_answer};
+use ivory_kleio::view::{Perspective, View};
+use mixed::Mixed;
+
+/// What the comparisons have met. Without these the test would prove little.
+#[derive(Debug, Default)]
+struct Seen {
+    answers: usize,
+    /// Less was selected than is usable.
+    partly: usize,
+    divided: usize,
+    contradictions: usize,
+    gaps: usize,
+    grounds: usize,
+    refused: usize,
+}
+
+impl Seen {
+    fn add(&mut self, answer: &Answer, usable: usize) {
+        self.answers += 1;
+        self.partly += usize::from(answer.effort.selected < usable);
+        self.divided += usize::from(answer.outcomes.len() > 1);
+        self.contradictions += usize::from(!answer.conflicts.is_empty());
+        self.gaps += usize::from(answer.outcomes.iter().any(|one| !one.gaps.is_empty()));
+        self.grounds += usize::from(answer.relevant.len() > 3);
+    }
+}
+
+/// How the two answers differ, or `None` if they agree.
+fn difference(view: &View, question: &Question, seen: &mut Seen) -> Option<String> {
+    match (ask(view, question), ask_everything(view, question)) {
+        (Ok(some), Ok(all)) => {
+            let same = some.outcomes == all.outcomes
+                && some.conflicts == all.conflicts
+                && some.relevant == all.relevant;
+            if !same {
+                return Some(format!(
+                    "selected {:?}\n{}everything {:?}\n{}",
+                    some.relevant,
+                    show_answer(&some, true),
+                    all.relevant,
+                    show_answer(&all, true)
+                ));
+            }
+            seen.add(&some, view.usable().len());
+        }
+        // The limits on work may be met by the whole and not by a part of it.
+        (_, Err(Refusal::EndlessRules | Refusal::TooManyCombinations)) => seen.refused += 1,
+        (Err(some), Err(all)) if some == all => seen.refused += 1,
+        (some, all) => return Some(format!("selected {some:?}\neverything {all:?}")),
+    }
+    None
+}
+
+/// Stores the commits the kernel accepts.
+fn stored(text: &str) -> Option<Store> {
+    let mut store = Store::in_memory();
+    for (note, records) in script::parse(text).ok()?.commits {
+        let _ = store.commit(&note, records);
+    }
+    Some(store)
+}
+
+/// Leaves out every line without which the answers still differ.
+fn smallest(text: &str, differs: impl Fn(&str) -> Option<String>) -> String {
+    let mut lines: Vec<&str> = text.lines().collect();
+    loop {
+        let before = lines.len();
+        for at in (0..lines.len()).rev() {
+            let mut less = lines.clone();
+            less.remove(at);
+            if differs(&less.join("\n")).is_some() {
+                lines = less;
+            }
+        }
+        if lines.len() == before {
+            let text = lines.join("\n");
+            let difference = differs(&text).expect("the answers differed before");
+            return format!("{text}\n{difference}");
+        }
+    }
+}
+
+fn compare_random(seed: u64, rounds: usize) {
+    let seed = std::env::var("IVORY_SEED").map_or(seed, |other| {
+        seed.wrapping_add(other.parse().expect("IVORY_SEED is a number"))
+    });
+    let mut mixed = Mixed::new(seed);
+    let mut seen = Seen::default();
+    for round in 0..rounds {
+        let mut text = String::new();
+        mixed.begin();
+        for _ in 0..3 {
+            text += &mixed.commits();
+            let store = stored(&text).unwrap_or_else(|| panic!("this is no script\n{text}"));
+            for _ in 0..3 {
+                let asked = mixed.question();
+                let question =
+                    parse_question(&asked).unwrap_or_else(|error| panic!("{error}\n{asked}"));
+                let (perspective, without) = mixed.view();
+                let view = View::without(store.state(), &perspective, &without);
+                if difference(&view, &question, &mut seen).is_some() {
+                    let example = smallest(&text, |text| {
+                        let store = stored(text)?;
+                        let view = View::without(store.state(), &perspective, &without);
+                        difference(&view, &question, &mut Seen::default())
+                    });
+                    panic!(
+                        "round {round}, {perspective:?} without {without:?}\n{asked}\n{example}"
+                    );
+                }
+            }
+        }
+    }
+    println!("{seen:?}");
+    let (part, few) = (seen.answers / 40, seen.answers / 200);
+    assert!(
+        seen.partly > seen.answers / 2
+            && seen.divided > part
+            && seen.contradictions > few
+            && seen.gaps > part
+            && seen.grounds > part
+            && seen.refused < few,
+        "{seen:?}"
+    );
+}
+
+#[test]
+fn random_collections_first() {
+    compare_random(1, 1000);
+}
+
+#[test]
+fn random_collections_second() {
+    compare_random(2_000_003, 1000);
+}
+
+#[test]
+fn random_collections_third() {
+    compare_random(3_000_017, 1000);
+}
+
+#[test]
+fn random_collections_fourth() {
+    compare_random(4_000_037, 1000);
+}
+
+/// Persons with two disputed births, a second name, a father and a denied father, and
+/// a rule that depends on the birth. Everyone is connected with everyone by descent.
+fn register(count: usize) -> Store {
+    let mut text = String::from(
+        "on 2026-12-27\nagent A person \"A\"\ncontext s \"Julian\"\n\
+         source R synthetic \"Register\"\n  t \"1\" wording \"entry\"\n\
+         claim Style by A assumed because \"g\"\n  s calendar \"julian\"\n  s year_begins \"01-01\"\n\
+         claim One by A assumed because \"g\"\n  single born\n  single father\n\
+         claim Adult by A assumed because \"g\"\n  ?x adult \"yes\" if ?x born ?d, ?d <= 1605 @s\n",
+    );
+    for at in 0..count {
+        let (next, other) = (at + 1, at + 2);
+        text += &format!(
+            "claim X{at} by A from t because \"g\"\n  p{at} born 1600 @s\n\
+             claim Y{at} by A from t because \"g\"\n  p{at} born 1610 @s\n\
+             choice C{at} by A one of X{at}, Y{at} because \"g\"\n\
+             claim N{at} by A from t because \"g\"\n  p{at} is q{at}\n\
+             claim F{at} by A from t because \"g\"\n  q{at} father p{next}\n\
+             claim D{at} by A from t because \"g\"\n  not p{at} father p{other}\n"
+        );
+    }
+    stored(&(text + "commit \"all\"\n")).unwrap()
+}
+
+#[test]
+fn a_larger_collection_costs_a_question_about_one_thing_nothing() {
+    let stores = [register(20), register(400)];
+    for question in [
+        "find ?when where p1 born ?when",
+        "whether p1 adult \"yes\"",
+        "find ?who where p1 father ?who",
+        "find ?who where ?who father p1",
+    ] {
+        let question = parse_question(question).unwrap();
+        let [small, large] = [&stores[0], &stores[1]].map(|store| {
+            let view = View::new(store.state(), &Perspective::Open);
+            ask(&view, &question).unwrap()
+        });
+        assert!(!small.outcomes[0].found.is_empty(), "{small:?}");
+        assert_eq!(small, large);
+        assert!(small.effort.selected < 20, "{:?}", small.effort);
+    }
+}
+
+/// Every question of every case, in its own view, in the open view and without some
+/// of the interpretations it rests on.
+#[test]
+fn the_cases_give_the_same_from_a_selection() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("cases");
+    let files = fs::read_dir(folder)
+        .unwrap()
+        .map(|file| file.unwrap().path());
+    let files: Vec<PathBuf> = files
+        .filter(|file| file.extension().is_some_and(|end| end == "ivory"))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let compare = || {
+        let mut seen = Seen::default();
+        while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
+            compare_case(file, &mut seen);
+        }
+        (seen.answers, seen.partly)
+    };
+    let seen = thread::scope(|scope| {
+        let workers: Vec<_> = (0..4).map(|_| scope.spawn(compare)).collect();
+        let seen = workers.into_iter().map(|worker| worker.join().unwrap());
+        seen.fold((0, 0), |all, one| (all.0 + one.0, all.1 + one.1))
+    });
+    assert!(seen.0 > 1000 && seen.1 > 500, "{seen:?}");
+}
+
+fn compare_case(file: &Path, seen: &mut Seen) {
+    let script = script::parse(&fs::read_to_string(file).unwrap()).unwrap();
+    let mut store = Store::in_memory();
+    script.store(&mut store).unwrap();
+    for asked in &script.questions {
+        let commits = store.commits();
+        let revision = commits.iter().rposition(|one| one.note == asked.at);
+        let state = store.at(revision.map_or(0, |at| at + 1)).unwrap();
+        let mut compare = |view: &View| {
+            if let Some(difference) = difference(view, &asked.question, seen) {
+                panic!("{}: {}\n{difference}", file.display(), asked.title);
+            }
+        };
+        compare(&View::without(&state, &asked.perspective, &asked.without));
+        let open = View::new(&state, &Perspective::Open);
+        compare(&open);
+        let Ok(answer) = ask(&open, &asked.question) else {
+            continue;
+        };
+        for id in answer.relevant.iter().take(4) {
+            let set_aside = BTreeSet::from([id.clone()]);
+            compare(&View::without(&state, &Perspective::Open, &set_aside));
+        }
+    }
+}

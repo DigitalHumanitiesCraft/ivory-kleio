@@ -5,6 +5,7 @@ use std::fmt;
 
 use crate::calendar::Calendar;
 use crate::evaluate::IS;
+use crate::index::{Index, Pattern, Place, Use};
 use crate::record::*;
 use crate::value::Value;
 
@@ -86,13 +87,15 @@ pub struct State {
     agents: BTreeMap<Id, Agent>,
     contexts: BTreeMap<Id, Context>,
     reported: BTreeMap<Id, Statement>,
-    interpretations: BTreeMap<Id, Interpretation>,
-    /// Interpretations in the order they were recorded. Premises and replaced
-    /// interpretations always precede what refers to them.
-    order: Vec<Id>,
+    /// In the order they were recorded. Premises and replaced interpretations always
+    /// precede what refers to them.
+    interpretations: Vec<Interpretation>,
+    /// Where each of them stands.
+    positions: BTreeMap<Id, usize>,
     alternatives: BTreeMap<Id, Alternatives>,
     releases: Vec<Release>,
     decisions: Vec<Decision>,
+    index: Index,
 }
 
 fn text(value: &str, what: &'static str) -> Result<(), Invalid> {
@@ -147,6 +150,8 @@ impl State {
                 text(&trace.locator, "locator")?;
                 text(&trace.content, "content")?;
                 self.claim_id(&trace.id)?;
+                self.index
+                    .used_by(&trace.source, Use::Trace(trace.id.clone()));
                 self.traces.insert(trace.id.clone(), trace);
             }
             Record::Agent(agent) => {
@@ -165,24 +170,31 @@ impl State {
             Record::Reported { id, statement } => {
                 self.check_statement(&statement)?;
                 self.claim_id(&id)?;
+                self.index.add_reported(&id, &statement);
                 self.reported.insert(id, statement);
             }
             Record::Interpretation(new) => {
                 self.check_interpretation(&new)?;
                 self.claim_id(&new.id)?;
-                self.order.push(new.id.clone());
-                self.interpretations.insert(new.id.clone(), new);
+                self.index.add(&new);
+                self.positions
+                    .insert(new.id.clone(), self.interpretations.len());
+                self.interpretations.push(new);
             }
             Record::Alternatives(new) => {
                 text(&new.grounds, "grounds")?;
                 known(&self.agents, &new.agent, "agent")?;
                 for member in &new.members {
-                    known(&self.interpretations, member, "interpretation")?;
+                    known(&self.positions, member, "interpretation")?;
                 }
                 if new.members.len() < 2 {
                     return Err(Invalid::TooFewMembers(new.id));
                 }
                 self.claim_id(&new.id)?;
+                for member in &new.members {
+                    self.index
+                        .used_by(member, Use::Alternatives(new.id.clone()));
+                }
                 self.alternatives.insert(new.id.clone(), new);
             }
             Record::Release(release) => {
@@ -195,10 +207,14 @@ impl State {
                         &self.alternatives[&release.alternatives].agent,
                     )?;
                 }
+                let place = Use::Release(self.releases.len());
+                self.index.used_by(&release.alternatives, place);
                 self.releases.push(release);
             }
             Record::Decision(decision) => {
                 self.check_decision(&decision)?;
+                let place = Use::Decision(self.decisions.len());
+                self.index.used_by(&decision.about, place);
                 self.decisions.push(decision);
             }
         }
@@ -243,7 +259,7 @@ impl State {
             known(&self.traces, trace, "trace")?;
         }
         for premise in &new.premises {
-            known(&self.interpretations, premise, "interpretation")?;
+            known(&self.positions, premise, "interpretation")?;
         }
         if new.traces.is_empty() && new.premises.is_empty() && !new.assumed {
             return Err(Invalid::Ungrounded(new.id.clone()));
@@ -282,8 +298,8 @@ impl State {
             }
         }
         if let Some(old) = &new.supersedes {
-            known(&self.interpretations, old, "interpretation")?;
-            self.may_end(&new.agent, &self.interpretations[old].agent)?;
+            known(&self.positions, old, "interpretation")?;
+            self.may_end(&new.agent, self.author(old))?;
             if self.closures(&new.premises).contains(old) {
                 return Err(Invalid::ReplacesItsPremise(new.id.clone()));
             }
@@ -463,18 +479,19 @@ impl State {
             return Err(Invalid::NoVerdict(decision.about.clone()));
         }
         if !alternatives {
-            known(&self.interpretations, &decision.about, "interpretation")?;
+            known(&self.positions, &decision.about, "interpretation")?;
         }
         if decision.verdict == Verdict::Withdraw {
-            self.may_end(
-                &decision.agent,
-                &self.interpretations[&decision.about].agent,
-            )
+            self.may_end(&decision.agent, self.author(&decision.about))
         } else if self.agents[&decision.agent].kind == AgentKind::Machine {
             Err(Invalid::MachineVerdict(decision.agent.clone()))
         } else {
             Ok(())
         }
+    }
+
+    fn author(&self, id: &Id) -> &Id {
+        &self.interpretations[self.positions[id]].agent
     }
 
     fn may_end(&self, agent: &Id, author: &Id) -> Result<(), Invalid> {
@@ -509,16 +526,61 @@ impl State {
     }
 
     pub fn interpretation(&self, id: &Id) -> Option<&Interpretation> {
-        self.interpretations.get(id)
+        self.positions.get(id).map(|at| &self.interpretations[*at])
     }
 
     /// Interpretations in the order they were recorded.
     pub fn interpretations(&self) -> impl DoubleEndedIterator<Item = &Interpretation> {
-        self.order.iter().map(|id| &self.interpretations[id])
+        self.interpretations.iter()
+    }
+
+    /// These interpretations in the order they were recorded.
+    pub(crate) fn in_order<'b>(
+        &self,
+        ids: impl IntoIterator<Item = &'b Id>,
+    ) -> Vec<&Interpretation> {
+        let found: BTreeSet<usize> = ids
+            .into_iter()
+            .filter_map(|id| self.positions.get(id).copied())
+            .collect();
+        let found = found.into_iter();
+        found.map(|at| &self.interpretations[at]).collect()
+    }
+
+    pub(crate) fn index(&self) -> &Index {
+        &self.index
+    }
+
+    /// The claim at a place that a search has found.
+    pub fn claim(&self, (id, at): &Place) -> Option<&Claim> {
+        self.interpretation(id)?.claims.get(*at)
+    }
+
+    /// The statements that fit a pattern, whether or not they still count.
+    pub fn statements(&self, wanted: &Pattern) -> Vec<Place> {
+        self.index
+            .statements(wanted, |place| match self.claim(place) {
+                Some(Claim::Statement(statement)) => Some(statement.value.clone()),
+                _ => None,
+            })
+    }
+
+    /// Everything that uses a record, in the order it was recorded.
+    pub fn uses(&self, id: &Id) -> &[Use] {
+        self.index.uses(id)
+    }
+
+    /// Every property of which someone claims something.
+    pub fn properties(&self) -> impl Iterator<Item = &String> {
+        self.index.properties()
     }
 
     pub fn decisions(&self) -> &[Decision] {
         &self.decisions
+    }
+
+    pub fn releases(&self) -> &[Release] {
+        &self.releases
     }
 
     /// Statements that nobody vouches for.
@@ -526,29 +588,36 @@ impl State {
         &self.reported
     }
 
-    /// Choices that bind the given agent, or the open view if none is given.
-    pub fn alternatives(&self, viewer: Option<&Id>) -> impl Iterator<Item = &Alternatives> {
-        self.alternatives.values().filter(move |choice| {
-            let released = |counts: &dyn Fn(&Id) -> bool| {
-                self.releases
-                    .iter()
-                    .any(|release| release.alternatives == choice.id && counts(&release.agent))
-            };
-            if let Some(viewer) = viewer {
-                if released(&|agent| agent == viewer) {
-                    return false;
-                }
-                let mut decisions = self.decisions.iter();
-                if decisions.any(|one| one.about == choice.id && one.agent == *viewer) {
-                    return true;
-                }
-                // A machine must not divide what a person has adopted.
-                if self.agents[&choice.agent].kind == AgentKind::Machine {
-                    return false;
-                }
+    pub fn choice(&self, id: &Id) -> Option<&Alternatives> {
+        self.alternatives.get(id)
+    }
+
+    /// Whether a choice binds the given agent, or the open view if none is given.
+    pub fn binds(&self, choice: &Alternatives, viewer: Option<&Id>) -> bool {
+        let uses = self.index.uses(&choice.id);
+        let released = |counts: &dyn Fn(&Id) -> bool| {
+            uses.iter().any(|one| match one {
+                Use::Release(at) => counts(&self.releases[*at].agent),
+                _ => false,
+            })
+        };
+        if let Some(viewer) = viewer {
+            if released(&|agent| agent == viewer) {
+                return false;
             }
-            !released(&|agent| self.may_end(agent, &choice.agent).is_ok())
-        })
+            let adopted = |one: &Use| match one {
+                Use::Decision(at) => self.decisions[*at].agent == *viewer,
+                _ => false,
+            };
+            if uses.iter().any(adopted) {
+                return true;
+            }
+            // A machine must not divide what a person has adopted.
+            if self.agents[&choice.agent].kind == AgentKind::Machine {
+                return false;
+            }
+        }
+        !released(&|agent| self.may_end(agent, &choice.agent).is_ok())
     }
 
     /// The interpretation together with everything it presupposes.
@@ -560,7 +629,7 @@ impl State {
         let mut found = BTreeSet::new();
         let mut open: Vec<&Id> = ids.into_iter().collect();
         while let Some(next) = open.pop() {
-            if let Some(interpretation) = self.interpretations.get(next)
+            if let Some(interpretation) = self.interpretation(next)
                 && found.insert(next.clone())
             {
                 open.extend(&interpretation.premises);
@@ -579,12 +648,16 @@ impl State {
 
     /// Whether a context is another one or belongs to it.
     pub fn belongs(&self, context: &Id, wider: &Id) -> bool {
+        self.widening(context).any(|id| id == wider)
+    }
+
+    /// The context and all to which it belongs.
+    pub(crate) fn widening<'a>(&'a self, context: &'a Id) -> impl Iterator<Item = &'a Id> {
         std::iter::successors(Some(context), |id| {
             self.contexts
                 .get(*id)
                 .and_then(|context| context.part_of.as_ref())
         })
-        .any(|id| id == wider)
     }
 }
 

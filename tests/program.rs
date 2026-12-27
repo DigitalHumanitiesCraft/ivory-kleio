@@ -56,6 +56,38 @@ fn a_loaded_database_answers_and_explains() {
 }
 
 #[test]
+fn statements_and_what_rests_on_a_record_are_found() {
+    let folder = tempdir().unwrap();
+    let file = folder.path().join("db");
+    let file = file.to_str().unwrap();
+    text(&["load", &case(), file]);
+
+    let died = [
+        "claims",
+        file,
+        "--about",
+        "johann_meier",
+        "--property",
+        "died",
+    ];
+    let found = text(&died);
+    assert!(found.contains("Death1702: johann_meier died"), "{found}");
+    assert!(found.contains("(no longer used)"), "{found}");
+    assert_eq!(found.lines().count(), 2, "{found}");
+    assert_eq!(text(&["claims", file, "--about", "nobody"]), "");
+    assert!(!run(&["claims", file, "--value", "1702"]).status.success());
+
+    let found = text(&["uses", file, "guild"]);
+    let trace = found.find("t_hans is a trace of it").unwrap();
+    assert!(
+        found[trace..].contains("\n  OneWeber rests on it"),
+        "{found}"
+    );
+    assert!(text(&["uses", file, "Death1702"]).contains("DeathAfter1705 replaces it"));
+    assert!(!run(&["uses", file, "nobody"]).status.success());
+}
+
+#[test]
 fn an_exported_database_can_be_loaded_again() {
     let folder = tempdir().unwrap();
     let path = |name: &str| folder.path().join(name).to_str().unwrap().to_string();

@@ -162,6 +162,27 @@ impl Expression {
             Self::Apply(_, arguments) => 1 + arguments.iter().map(Self::depth).max().unwrap_or(0),
         }
     }
+
+    /// The term, if nothing is calculated.
+    pub(crate) fn term(&self) -> Option<&Term> {
+        match self {
+            Self::Term(term) => Some(term),
+            _ => None,
+        }
+    }
+
+    /// Visits everything that is calculated with. Units are left out.
+    pub(crate) fn terms<'a>(&'a self, visit: &mut impl FnMut(&'a Term)) {
+        match self {
+            Self::Term(term) => visit(term),
+            Self::InUnit(number, _) => number.terms(visit),
+            Self::Apply(_, arguments) => {
+                for argument in arguments {
+                    argument.terms(visit);
+                }
+            }
+        }
+    }
 }
 
 /// What a rule requires or a question asks for.
@@ -313,6 +334,40 @@ pub enum Record {
     Alternatives(Alternatives),
     Release(Release),
     Decision(Decision),
+}
+
+impl Rule {
+    /// Visits every term of the conclusion and the conditions.
+    pub(crate) fn terms<'a>(&'a self, visit: &mut impl FnMut(&'a Term)) {
+        visit(&self.subject);
+        self.value.terms(visit);
+        terms_of(&self.conditions, visit);
+    }
+}
+
+/// Visits every term in conditions except for units.
+pub(crate) fn terms_of<'a>(conditions: &'a [Condition], visit: &mut impl FnMut(&'a Term)) {
+    let mut open: Vec<&Condition> = conditions.iter().collect();
+    while let Some(condition) = open.pop() {
+        match condition {
+            Condition::Stated { subject, value, .. } => {
+                visit(subject);
+                value.terms(visit);
+            }
+            Condition::Compared(left, _, right) => {
+                left.terms(visit);
+                right.terms(visit);
+            }
+            Condition::Named(_, value) => value.terms(visit),
+            Condition::Count {
+                counted: term, of, ..
+            }
+            | Condition::Sum { item: term, of, .. } => {
+                visit(term);
+                open.extend(of);
+            }
+        }
+    }
 }
 
 impl Claim {

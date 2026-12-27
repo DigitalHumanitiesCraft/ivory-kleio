@@ -144,11 +144,27 @@ impl Store {
 
     /// Adds all records or none, and returns the new revision once it is stored.
     pub fn commit(&mut self, note: &str, records: Vec<Record>) -> Result<usize, StoreError> {
-        let state = self.checked(&records)?;
-        script::check_notation(note, &records)?;
+        let stored = self.store(note, &records);
+        if stored.is_err() {
+            // The state may contain some of the records. It is rare that a commit is
+            // refused, so building it again costs less than copying it every time.
+            self.state = built(&self.commits);
+        } else {
+            self.commits.push(Commit {
+                revision: self.revision() + 1,
+                note: note.into(),
+                records,
+            });
+        }
+        stored
+    }
+
+    fn store(&mut self, note: &str, records: &[Record]) -> Result<usize, StoreError> {
+        apply(&mut self.state, records)?;
+        script::check_notation(note, records)?;
         let revision = self.revision() + 1;
         if let Some(log) = &mut self.log {
-            let body = self.names.encode(note, &records);
+            let body = self.names.encode(note, records);
             log.append(Frame {
                 names: count(body.names.len())?,
                 records: count(records.len())?,
@@ -156,22 +172,7 @@ impl Store {
             })?;
             self.names.add(body.names);
         }
-        self.state = state;
-        self.commits.push(Commit {
-            revision,
-            note: note.into(),
-            records,
-        });
         Ok(revision)
-    }
-
-    // Copies the state for every commit. That keeps a rejected commit from
-    // leaving traces and is fast enough for a prototype. Large collections need
-    // an undo list or a persistent map here.
-    fn checked(&self, records: &[Record]) -> Result<State, StoreError> {
-        let mut state = self.state.clone();
-        apply(&mut state, records)?;
-        Ok(state)
     }
 
     pub fn state(&self) -> &State {
@@ -194,19 +195,18 @@ impl Store {
 
     /// The database as it was at an earlier revision, or `None` if there was none.
     pub fn at(&self, revision: usize) -> Option<State> {
-        let mut state = State::default();
-        for record in self
-            .commits
-            .get(..revision)?
-            .iter()
-            .flat_map(|commit| &commit.records)
-        {
-            state
-                .apply(record.clone())
-                .expect("committed records were checked");
-        }
-        Some(state)
+        self.commits.get(..revision).map(built)
     }
+}
+
+fn built(commits: &[Commit]) -> State {
+    let mut state = State::default();
+    for record in commits.iter().flat_map(|commit| &commit.records) {
+        state
+            .apply(record.clone())
+            .expect("committed records were checked");
+    }
+    state
 }
 
 fn apply(state: &mut State, records: &[Record]) -> Result<(), StoreError> {

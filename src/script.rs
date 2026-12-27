@@ -630,8 +630,15 @@ impl Script {
                 .commits()
                 .iter()
                 .rposition(|commit| commit.note == asked.at);
-            let state = revision.and_then(|at| store.at(at + 1)).unwrap_or_default();
-            let view = View::without(&state, &asked.perspective, &asked.without);
+            let earlier;
+            let state = match revision.map_or(0, |at| at + 1) {
+                newest if newest == store.revision() => store.state(),
+                revision => {
+                    earlier = store.at(revision).unwrap_or_default();
+                    &earlier
+                }
+            };
+            let view = View::without(state, &asked.perspective, &asked.without);
             let answer = ask(&view, &asked.question);
             let (answer, differences) = match answer {
                 Ok(answer) => (

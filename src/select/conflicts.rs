@@ -1,0 +1,274 @@
+//! Goes on from what is accepted to what might contradict it, and from the members of an
+//! open choice to everything that could rule one of them out.
+
+use super::*;
+
+impl<'a> Search<'a> {
+    /// Whoever says that this is another thing than some others is part of any
+    /// contradiction that rests on the difference.
+    pub(super) fn mark_apart(&mut self, id: &Id) {
+        self.meet(id);
+        let leader = self.lead(id);
+        if !self.told_apart.insert(leader.clone()) {
+            return;
+        }
+        for property in self.disputable.clone() {
+            if !self.index.single(property).is_empty() {
+                self.look(property, false, None, Some(Key::Thing(leader.clone())));
+            }
+        }
+        self.check_again(&leader);
+    }
+
+    /// Whoever says that two names belong together is part of any contradiction between
+    /// what is said about the one and about the other. If the claim is contested, it
+    /// also matters for whatever follows from facts about the names.
+    pub(super) fn mark_joined(&mut self, id: &Id, mark: Mark) {
+        self.meet(id);
+        let leader = self.lead(id);
+        let known = self.joined.entry(leader.clone()).or_default();
+        let new = known.or(mark);
+        if new == *known {
+            return;
+        }
+        *known = new;
+        let contested = new.contested;
+        let properties: Vec<&str> = if contested {
+            self.disputes.iter().copied().collect()
+        } else {
+            self.disputable.clone()
+        };
+        for property in properties {
+            for denied in [false, true] {
+                self.look(property, denied, Some(&leader), None);
+                self.look(property, denied, None, Some(Key::Thing(leader.clone())));
+            }
+        }
+        if contested {
+            for fact in self.facts_naming(&leader) {
+                self.queue.push(Step::Fact(fact, Mark::CONTESTED));
+            }
+        }
+        self.check_again(&leader);
+        self.check_names(&leader);
+    }
+
+    fn facts_naming(&self, leader: &Id) -> Vec<Fact<'a>> {
+        let spots = self.spots.get(leader).into_iter().flatten();
+        let facts = spots.filter_map(|spot| self.found.get(spot)).flatten();
+        facts.cloned().collect()
+    }
+
+    fn check_again(&mut self, leader: &Id) {
+        let facts = self.facts_naming(leader);
+        self.queue.extend(facts.into_iter().map(Step::Check));
+    }
+
+    /// Whether a claim that names belong together contradicts one that they differ.
+    pub(super) fn check_names(&mut self, leader: &Id) {
+        let names = self.names(leader);
+        if names.len() < 2 {
+            return;
+        }
+        let index = self.index;
+        let mut met: BTreeMap<&Id, usize> = BTreeMap::new();
+        for claim in names.iter().flat_map(|name| index.distinct(name)) {
+            *met.entry(claim).or_default() += 1;
+        }
+        let joined = self.joined.get(leader).copied().unwrap_or_default();
+        for (claim, count) in met {
+            if count > 1 && (joined.any() || self.mark_of(claim).any()) {
+                self.pick(claim, true);
+                self.accept_names(leader);
+            }
+        }
+    }
+
+    /// The answer can rest on it that these names belong together, or on it that they
+    /// do not belong to another thing.
+    pub(super) fn accept_names(&mut self, id: &Id) {
+        if self.index.has_property(IS) {
+            for denied in [false, true] {
+                self.push_want(IS, denied, Some(id), None, true);
+                self.push_want(IS, denied, None, Some(Key::Thing(id.clone())), true);
+            }
+        }
+        let index = self.index;
+        for name in self.names(&self.lead(id)) {
+            for claim in index.distinct(&name) {
+                // Otherwise no other of its things has been met.
+                if self.standing.uses(claim) {
+                    self.accept(claim);
+                }
+            }
+        }
+    }
+
+    /// Accepts what contradicts a fact, and all that leads to the fact, if one of them
+    /// matters.
+    pub(super) fn check(&mut self, fact: &Fact<'a>) {
+        if !self.index.disputable(fact.property) {
+            return;
+        }
+        let property = fact.property;
+        let subject = self.lead(&fact.subject);
+        let about = |denied: bool, value: Option<Key>| Spot {
+            property,
+            denied,
+            subject: Some(subject.clone()),
+            value,
+        };
+        let value = self.name_of(&fact.value);
+        let all = about(false, None);
+        let marked = self.facts[fact].any();
+        if marked {
+            self.look(property, false, Some(&subject), None);
+            self.look(property, true, Some(&subject), None);
+        }
+        let joined = self.joined.contains_key(&subject);
+        if !fact.denied {
+            let absent = |fact: &Fact| matches!(fact.value, Key::Absent(_));
+            let none = |fact: &Fact| fact.value == Key::Absent(Absence::NotApplicable);
+            let others = self.found.get(&all).cloned().unwrap_or_default();
+            let single = !self.index.single(property).is_empty() && !absent(fact);
+            let excluded = others
+                .iter()
+                .any(|other| none(fact) && !absent(other) || none(other) && !absent(fact));
+            let apart = |fact: &Fact| {
+                let thing = fact.value.thing();
+                thing.is_some_and(|id| self.told_apart.contains(&self.lead(id)))
+            };
+            let told_apart = single && apart(fact);
+            let two_apart = told_apart && others.iter().any(|one| one != fact && apart(one));
+            let several_names = others.iter().any(|other| other.subject != fact.subject);
+            let matters = self.marked.contains(&all) || joined && several_names || two_apart;
+            if told_apart {
+                self.look(property, false, Some(&subject), None);
+            }
+            if (single || excluded) && matters {
+                self.push_want(property, false, Some(&subject), None, true);
+                if several_names {
+                    self.accept_names(&subject);
+                }
+                if single && others.len() > 1 {
+                    for id in others.iter().filter_map(|other| other.value.thing()) {
+                        self.accept_names(id);
+                    }
+                }
+            }
+        }
+        // Without a name, every number and date comes into question.
+        let opposite = about(!fact.denied, value.clone());
+        let others = self.found.get(&opposite).cloned().unwrap_or_default();
+        for other in others {
+            if !self.fits(&fact.value, &other.value) {
+                continue;
+            }
+            let named = |fact: &Fact| fact.value.thing().cloned();
+            let (one, two) = (named(fact), named(&other));
+            let two_values = one != two;
+            let value_joined = one
+                .as_ref()
+                .is_some_and(|id| self.joined.contains_key(&self.lead(id)));
+            let two_names = fact.subject != other.subject;
+            if marked
+                || self.facts[&other].any()
+                || two_names && joined
+                || two_values && value_joined
+            {
+                for denied in [false, true] {
+                    self.push_want(property, denied, Some(&subject), value.clone(), true);
+                }
+                if two_names {
+                    self.accept_names(&subject);
+                }
+                if let (Some(id), true) = (&one, two_values) {
+                    self.accept_names(id);
+                }
+            }
+        }
+    }
+
+    // What an open choice affects
+
+    /// Follows what rests on a member of a choice that matters.
+    pub(super) fn contest(&mut self, member: &Id) {
+        let mut open = vec![member.clone()];
+        while let Some(id) = open.pop() {
+            if !self.contested.insert(id.clone()) {
+                continue;
+            }
+            for one in self.state.uses(&id) {
+                if let Use::Interpretation(by) = one
+                    && self.interpretation(by).premises.contains(&id)
+                {
+                    open.push(by.clone());
+                }
+            }
+            let matters = |claim: &Claim| match claim {
+                Claim::Statement(one) => self.disputes.contains(one.property.as_str()),
+                Claim::Rule(one) => self.disputes.contains(one.property.as_str()),
+                _ => true,
+            };
+            if id != *member && !self.interpretation(&id).claims.iter().any(matters) {
+                continue;
+            }
+            self.pick(&id, false);
+            if self.standing.uses(&id) {
+                self.admit(&id, self.mark_of(&id));
+            }
+        }
+    }
+
+    pub(super) fn contest_style(&mut self, style: &Id) {
+        for place in self.index.dated(style) {
+            match self.state.claim(place) {
+                Some(Claim::Statement(statement))
+                    if self.disputes.contains(statement.property.as_str()) =>
+                {
+                    self.pick(&place.0, false);
+                    if self.standing.uses(&place.0) {
+                        let fact = Fact::stated(statement);
+                        self.queue.push(Step::Fact(fact, Mark::CONTESTED));
+                    }
+                }
+                Some(Claim::Rule(_)) => self.start_whole(place),
+                None if self.disputes.contains(REPORTS[2]) => {
+                    self.want_reported(Some(&self.lead(&place.0)));
+                    let fact = Fact {
+                        property: REPORTS[2],
+                        denied: false,
+                        subject: place.0.clone(),
+                        value: Key::Unknown,
+                    };
+                    self.queue.push(Step::Fact(fact, Mark::CONTESTED));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Looks again at facts that may now be contested.
+    pub(super) fn renew(&mut self, which: impl Fn(&Fact) -> bool) {
+        let facts: Vec<_> = self
+            .facts
+            .keys()
+            .filter(|fact| which(fact))
+            .cloned()
+            .collect();
+        for fact in facts {
+            self.queue.push(Step::Fact(fact, Mark::NONE));
+        }
+    }
+
+    pub(super) fn is_contested(&self, fact: &Fact) -> bool {
+        let named = |id: &Id| {
+            let joined = self.joined.get(&self.lead(id));
+            joined.is_some_and(|mark| mark.contested)
+        };
+        self.all_contested
+            || named(&fact.subject)
+            || fact.value.thing().is_some_and(named)
+            || self.contested_properties.contains(fact.property)
+    }
+}

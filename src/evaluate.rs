@@ -29,6 +29,14 @@ pub const YEAR_BEGINS: &str = "year_begins";
 pub const DAY: &str = "day";
 pub const YEAR: &str = "year";
 
+/// Properties of a reported statement: its parts, and whether it is a denial.
+pub const REPORTS: [&str; 4] = [
+    "reports_subject",
+    "reports_property",
+    "reports_value",
+    "reports_denial",
+];
+
 const MAX_ROUNDS: usize = 500;
 const MAX_FACTS: usize = 200_000;
 /// How many recorded or derived facts one evaluation may look at. It ends rules
@@ -241,7 +249,13 @@ pub struct Model<'a> {
 }
 
 impl<'a> Evaluator<'a> {
-    pub fn new(state: &'a State, active: &BTreeSet<Id>, exact: bool) -> Result<Self, Endless> {
+    /// Without `reported`, every reported statement can be asked for.
+    pub fn new(
+        state: &'a State,
+        active: &BTreeSet<Id>,
+        reported: Option<&BTreeSet<Id>>,
+        exact: bool,
+    ) -> Result<Self, Endless> {
         let mut found = Self {
             state,
             exact,
@@ -254,6 +268,9 @@ impl<'a> Evaluator<'a> {
             base: Vec::new(),
         };
         for (id, statement) in state.reported() {
+            if reported.is_some_and(|only| !only.contains(id)) {
+                continue;
+            }
             let mut add = |property: &str, value: Value| {
                 found.base.push(Fact {
                     subject: id.clone(),
@@ -265,16 +282,19 @@ impl<'a> Evaluator<'a> {
                     reasons: Reasons::one(Support::new()),
                 });
             };
-            add("reports_subject", Value::Thing(statement.subject.clone()));
-            add("reports_property", Value::Text(statement.property.clone()));
-            add("reports_value", statement.value.clone());
             let denial = if statement.denied { "yes" } else { "no" };
-            add("reports_denial", Value::Text(denial.into()));
+            let values = [
+                Value::Thing(statement.subject.clone()),
+                Value::Text(statement.property.clone()),
+                statement.value.clone(),
+                Value::Text(denial.into()),
+            ];
+            REPORTS
+                .iter()
+                .zip(values)
+                .for_each(|(name, value)| add(name, value));
         }
-        for interpretation in state.interpretations() {
-            if !active.contains(&interpretation.id) {
-                continue;
-            }
+        for interpretation in state.in_order(active) {
             let reasons = Reasons::one(state.closure(&interpretation.id));
             for claim in &interpretation.claims {
                 match claim {
@@ -465,7 +485,11 @@ impl<'a> Evaluator<'a> {
         self.separate(&mut model, &facts);
         model.styles = styles(&facts);
         let facts = self.resolve_dates(facts, &model);
-        let facts = self.narrow(facts, &mut model, gaps);
+        let facts = if self.exact {
+            self.narrow(facts, &mut model, gaps)
+        } else {
+            self.narrow_reach(facts, &mut model)
+        };
         self.find_denials(&facts, &mut model);
         let facts = self.weigh(facts, &model);
         for (at, fact) in facts.iter().enumerate() {
@@ -560,60 +584,21 @@ impl<'a> Evaluator<'a> {
             .collect()
     }
 
-    /// Lets the values of single-valued properties narrow each other.
+    /// If a property has one value, several ranges for one thing narrow each other.
     fn narrow(&self, facts: Vec<Fact>, model: &mut Model, gaps: &mut BTreeSet<Gap>) -> Vec<Fact> {
-        let counts = |fact: &Fact| {
-            self.singles.contains_key(fact.property.as_str())
-                && !fact.denied
-                && fact.holds == Holds::Yes
-                && !matches!(fact.value, Value::Absent(_))
-        };
-        let mut groups: BTreeMap<&str, Vec<&Fact>> = BTreeMap::new();
-        for fact in facts.iter().filter(|fact| counts(fact)) {
-            groups.entry(&fact.property).or_default().push(fact);
-        }
+        let groups = self.single_valued(&facts);
         let mut found: Vec<Fact> = Vec::new();
         for fact in &facts {
-            if !counts(fact) {
+            if !self.counts(fact) {
                 found.push(fact.clone());
                 continue;
             }
             let single = &self.singles[fact.property.as_str()];
             let mut narrowed = fact.clone();
-            // In a reach evaluation several unknown numbers have already become one
-            // fact, so its own ways can contradict each other as well.
-            let mut sides = fact.reasons.clone();
             for other in &groups[fact.property.as_str()] {
-                if other.value == fact.value
-                    && other.subject == fact.subject
-                    && other.within == fact.within
-                {
-                    continue;
-                }
-                let Some(same) = model.sameness(&fact.subject, &other.subject) else {
+                let Some(same) = self.meets(fact, other, model) else {
                     continue;
                 };
-                if !self.state.applies(&other.within, &fact.within) {
-                    continue;
-                }
-                if let (Value::Quantity { unit: a, .. }, Value::Quantity { unit: b, .. }) =
-                    (&fact.value, &other.value)
-                    && a != b
-                {
-                    continue;
-                }
-                if !self.exact {
-                    sides = sides.or(&other.reasons);
-                    if let Some(same) = same {
-                        sides = sides.or(&same);
-                    }
-                    if let (Value::Thing(a), Value::Thing(b)) = (&fact.value, &other.value)
-                        && let Some(different) = model.difference(a, b)
-                    {
-                        sides = sides.or(&different);
-                    }
-                    continue;
-                }
                 let mut reasons = other.reasons.and(single);
                 if let Some(same) = same {
                     reasons = reasons.and(&same);
@@ -661,13 +646,84 @@ impl<'a> Evaluator<'a> {
                     }
                 }
             }
-            if !self.exact {
-                narrowed.reasons = narrowed.reasons.beside(&sides).beside(single);
-                model.clash(&[&sides], Some(single));
-            }
             found.push(narrowed);
         }
         merged(self.exact, found)
+    }
+
+    /// What [`Self::narrow`] can rest on, for a reach evaluation. Here every value of
+    /// a single-valued property comes together with every other one for the same
+    /// thing, and each of them is a side of a possible contradiction.
+    fn narrow_reach(&self, facts: Vec<Fact>, model: &mut Model) -> Vec<Fact> {
+        let groups = self.single_valued(&facts);
+        let mut found: Vec<Fact> = Vec::new();
+        for fact in &facts {
+            if !self.counts(fact) {
+                found.push(fact.clone());
+                continue;
+            }
+            let mut sides = fact.reasons.clone();
+            // Several unknown numbers have already become one fact, so its own ways can
+            // contradict each other. A single name contradicts nothing.
+            let mut disputed = !fact.value.is_name();
+            for other in &groups[fact.property.as_str()] {
+                let Some(same) = self.meets(fact, other, model) else {
+                    continue;
+                };
+                disputed = true;
+                sides = sides.or(&other.reasons);
+                if let Some(same) = same {
+                    sides = sides.or(&same);
+                }
+                if let (Value::Thing(a), Value::Thing(b)) = (&fact.value, &other.value)
+                    && let Some(different) = model.difference(a, b)
+                {
+                    sides = sides.or(&different);
+                }
+            }
+            let single = &self.singles[fact.property.as_str()];
+            if disputed {
+                model.clash(&[&sides], Some(single));
+            }
+            found.push(Fact {
+                reasons: fact.reasons.clone().beside(&sides).beside(single),
+                ..fact.clone()
+            });
+        }
+        merged(self.exact, found)
+    }
+
+    /// Whether a fact gives the one value of its property.
+    fn counts(&self, fact: &Fact) -> bool {
+        self.singles.contains_key(fact.property.as_str())
+            && !fact.denied
+            && fact.holds == Holds::Yes
+            && !matches!(fact.value, Value::Absent(_))
+    }
+
+    fn single_valued<'f>(&self, facts: &'f [Fact]) -> BTreeMap<&'f str, Vec<&'f Fact>> {
+        let mut groups: BTreeMap<&str, Vec<&Fact>> = BTreeMap::new();
+        for fact in facts.iter().filter(|fact| self.counts(fact)) {
+            groups.entry(&fact.property).or_default().push(fact);
+        }
+        groups
+    }
+
+    /// Whether another fact gives a value for the same thing wherever this one holds,
+    /// and why the two names mean one thing.
+    fn meets(&self, fact: &Fact, other: &Fact, model: &Model) -> Option<Option<Reasons>> {
+        let is_itself = other.value == fact.value
+            && other.subject == fact.subject
+            && other.within == fact.within;
+        if is_itself {
+            return None;
+        }
+        let same = model.sameness(&fact.subject, &other.subject)?;
+        let other_unit = matches!(
+            (&fact.value, &other.value),
+            (Value::Quantity { unit: a, .. }, Value::Quantity { unit: b, .. }) if a != b
+        );
+        (!other_unit && self.state.applies(&other.within, &fact.within)).then_some(same)
     }
 
     /// Finds facts that are both stated and denied where both apply.
@@ -843,6 +899,9 @@ impl Model<'_> {
         if let (Value::Thing(a), Value::Thing(b)) = (a, b) {
             return self.sameness(a, b).map(|why| (Holds::Yes, why));
         }
+        if !a.is_like(b) {
+            return None;
+        }
         match a.compare(Comparison::Equal, b) {
             Some(holds @ (Holds::Yes | Holds::Possibly)) => Some((holds, None)),
             _ => None,
@@ -1006,7 +1065,9 @@ impl Model<'_> {
                     .map(|at| &self.facts[*at])
                     .collect()
             }
-            _ => of_property
+            // A number or a date is no subject.
+            Some(_) => Vec::new(),
+            None => of_property
                 .values()
                 .flatten()
                 .map(|at| &self.facts[*at])
@@ -1188,13 +1249,13 @@ impl Model<'_> {
         let Condition::Stated { subject, value, .. } = condition else {
             return;
         };
-        let known = |term: &Term| self.term(term, row).is_some();
         let bound = match value {
-            Expression::Term(term) => known(term),
+            Expression::Term(term) => self.term(term, row).is_some(),
             // Everything else is calculated from values that are known here.
             _ => self.compute(value, row, &mut BTreeSet::new()).is_some(),
         };
-        if !known(subject) || !bound {
+        let thing = matches!(self.term(subject, row), Some(Value::Thing(_)));
+        if !thing || !bound {
             return;
         }
         let Some(reasons) = self.recorded_completely(condition, row) else {
@@ -1530,6 +1591,10 @@ impl Model<'_> {
                 None => return Some(row.with(name, value.clone())),
             },
         };
+        // Then it is no gap that the style of a date is not known.
+        if !known.is_like(value) {
+            return None;
+        }
         if self.note_undated(&known, gaps) | self.note_undated(value, gaps) {
             return None;
         }

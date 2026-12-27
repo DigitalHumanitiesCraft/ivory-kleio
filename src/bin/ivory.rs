@@ -5,11 +5,13 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use ivory_kleio::answer::ask;
-use ivory_kleio::record::Id;
+use ivory_kleio::index::{Pattern, Use};
+use ivory_kleio::record::{Claim, Id, Statement, Verdict};
 use ivory_kleio::script;
 use ivory_kleio::state::State;
 use ivory_kleio::store::Store;
-use ivory_kleio::text::{parse_question, show_answer};
+use ivory_kleio::text::{parse_claim, parse_question, show_answer, show_claim};
+use ivory_kleio::value::Value;
 use ivory_kleio::view::{Perspective, View};
 
 const USAGE: &str = "Usage:
@@ -20,6 +22,9 @@ const USAGE: &str = "Usage:
   ivory verify DATABASE                      check every byte and every record of a database
   ivory export DATABASE                      write all records in the notation
   ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
+  ivory claims DATABASE [--about NAME] [--property NAME] [--value VALUE]
+                                             find statements, also those no longer used
+  ivory uses DATABASE RECORD                 show everything that rests on a record
 
 A question reads: find ?who where sale buyer ?who
               or: whether sale buyer hospital";
@@ -100,17 +105,46 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                     _ => return Err(USAGE.into()),
                 }
             }
-            let state = store.at(revision).ok_or("there is no such revision")?;
-            let view = View::without(&state, &perspective, &without);
+            let earlier;
+            let state = if revision == store.revision() {
+                store.state()
+            } else {
+                earlier = store.at(revision).ok_or("there is no such revision")?;
+                &earlier
+            };
+            let view = View::without(state, &perspective, &without);
             let answer = ask(&view, &parse_question(question)?)?;
             print!("{}", show_answer(&answer, true));
             if effort {
                 let took = answer.effort;
                 println!(
-                    "effort: {} of {} interpretations matter, {} combinations, {} + {} steps",
-                    took.relevant, took.usable, took.combinations, took.search, took.steps
+                    "effort: {} of {} selected interpretations matter, {} combinations, {} + {} steps",
+                    answer.relevant.len(),
+                    took.selected,
+                    took.combinations,
+                    took.search,
+                    took.steps
                 );
             }
+        }
+        ["claims", database, options @ ..] => {
+            let mut wanted = Pattern::default();
+            for option in options.chunks(2) {
+                match *option {
+                    ["--about", name] => wanted.subject = Some(name.into()),
+                    ["--property", name] => wanted.property = Some(name.into()),
+                    ["--value", text] => wanted.value = Some(value(text)?),
+                    _ => return Err(USAGE.into()),
+                }
+            }
+            print!("{}", claims(open(database)?.state(), &wanted));
+        }
+        ["uses", database, id] => {
+            let (store, id) = (open(database)?, Id::from(*id));
+            if !store.state().contains(&id) {
+                return Err("there is no such record".into());
+            }
+            print!("{}", uses(store.state(), &id));
         }
         ["why", database, id] => {
             let store = open(database)?;
@@ -159,6 +193,83 @@ fn check(file: &str) -> Result<bool, Failure> {
         }
     }
     Ok(passed)
+}
+
+/// A name or a text in quotation marks. Numbers and dates can be uncertain or written
+/// in another way, so no statement is found by one.
+fn value(text: &str) -> Result<Value, Failure> {
+    let statement = parse_claim(&format!("x property {text}"));
+    match statement {
+        Ok(Claim::Statement(Statement {
+            value: value @ (Value::Thing(_) | Value::Text(_)),
+            ..
+        })) => Ok(value),
+        _ => Err("a value is a name or a text in quotation marks".into()),
+    }
+}
+
+fn claims(state: &State, wanted: &Pattern) -> String {
+    let view = View::new(state, &Perspective::Open);
+    let mut text = String::new();
+    for place in state.statements(wanted) {
+        let claim = state.claim(&place).map(show_claim).unwrap_or_default();
+        let note = match view.unusable(&place.0) {
+            Some(_) => " (no longer used)",
+            None => "",
+        };
+        text += &format!("{}: {claim}{note}\n", place.0);
+    }
+    text
+}
+
+/// Lists what uses a record, and below it whatever rests on that in turn.
+fn uses(state: &State, id: &Id) -> String {
+    let below = |id: &Id, depth: usize| -> Vec<(Id, Use, usize)> {
+        let uses = state.uses(id).iter().rev();
+        uses.map(|one| (id.clone(), one.clone(), depth)).collect()
+    };
+    let mut text = String::new();
+    let mut seen = BTreeSet::new();
+    let mut open = below(id, 0);
+    while let Some((id, one, depth)) = open.pop() {
+        let mut next = None;
+        let line = match one {
+            Use::Trace(by) => {
+                let line = format!("{by} is a trace of it");
+                next = Some(by);
+                line
+            }
+            Use::Interpretation(by) => {
+                let new = state.interpretation(&by);
+                if new.is_some_and(|new| new.supersedes.as_ref() == Some(&id)) {
+                    format!("{by} replaces it")
+                } else {
+                    let line = format!("{by} rests on it");
+                    next = Some(by);
+                    line
+                }
+            }
+            Use::Alternatives(by) => format!("{by} is a choice with it"),
+            Use::Release(at) => format!("{} released it", state.releases()[at].agent),
+            Use::Decision(at) => {
+                let decision = &state.decisions()[at];
+                let verdict = match decision.verdict {
+                    Verdict::Adopt => "adopted",
+                    Verdict::Reject => "rejected",
+                    Verdict::Withdraw => "withdrew",
+                };
+                format!("{} {verdict} it", decision.agent)
+            }
+        };
+        text += &format!("{}{line}\n", "  ".repeat(depth));
+        // What rests on a record in several ways is followed once.
+        if let Some(next) = next
+            && seen.insert(next.clone())
+        {
+            open.extend(below(&next, depth + 1));
+        }
+    }
+    text
 }
 
 fn why(state: &State, id: &Id) -> Result<String, Failure> {
