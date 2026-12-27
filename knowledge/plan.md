@@ -27,13 +27,15 @@ The dissertation-backed foundation and example locators are integrated. The theo
 
 [Testing](testing.md) supplies repeatable procedures. The [September journal entry](journal.md#2026-09-17-integrated-deterministic-testing-and-knowledge-refactor) records the previously observed Rust and website checks and their limits. The consolidation adds documentation evidence rather than a new historical validation or agent implementation.
 
-The owner commissioned a tested prototype of a general model on 2026-12-27. It is described in [Core model](core-model.md). This replaces the earlier order, in which the kernel waited for the historical cases.
+The owner commissioned a tested prototype of a general model on 2026-12-27. It is described in [Core model](core-model.md), and its evaluation was rebuilt after thirty difficult cases had been collected independently of the code. This replaces the earlier order, in which the kernel waited for the historical cases.
 
 ## Open work
 
-- Review the five parts of the core model and the ten cases with the owner. The next useful cases are those that might break the model, such as an event with several participants, a place with changing borders or a text with internal structure.
-- Compare the prototype with PostgreSQL, plain and with ProvSQL, on the same cases before claiming an advantage.
-
+- Review the core model and the [case catalogue](../research-artefacts/cases/catalogue/README.md) with the owner, and have a historian check whether the cases ask what matters.
+- Decide how the prototype stores its records. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) shows that the evaluation is the necessary part and gives no reason for a storage engine of its own.
+- Enter one real source with its competing readings, beyond the Stagville page, and record what the notation cannot express.
+- Remove the most important limit of the evaluation, that two rules about one unknown number are treated as independent.
+- Compare with PostgreSQL and ProvSQL before claiming an advantage over database research on uncertainty and lineage, after reading that research.
 - With the expert, develop one existing dissertation example into a declared research operation. The [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) is the first one, by the owner's decision of 2026-12-17. Agent environment and funding proposal wait for the cases. Establish its precise source location, transcription and reuse conditions, select the relevant R/H links, and state expected results and counterexamples independently of an implementation.
 - Resolve the existing distinctions between simultaneous perspectives, exclusive alternatives and shared assumptions. Connect source form and normalization, and distinguish historical time roles from revision/decision time as the case requires.
 - Evaluate the primitive reconstruction by its additional explanatory or practical contribution. A complete axiom system is not a prerequisite for the existing operational work.

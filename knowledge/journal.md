@@ -25,10 +25,20 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 - The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
 - This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-27 conflicts in the index, the journal and the specification, because `main` gained epics and user stories on 2026-12-25. Before the merge the exclusion list needs the Rust sources, tests and Cargo files, because the branch build would otherwise publish them.
-- The [core model](core-model.md) awaits the owner's review. No scholar has adopted the model or the readings in its cases.
-- The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review. The comparison with PostgreSQL and ProvSQL follows its acceptance.
+- The [core model](core-model.md) awaits the owner's review, together with the question whether an existing database should take over storage. No scholar has reviewed the model or the cases.
+- The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review.
 
 ## Entries
+
+### 2026-12-27 kernel rebuilt after independent cases
+
+The owner asked the agent to set its own aim. The aim was a collection of difficult historical cases that any database should be able to answer, written without knowledge of the code, which the kernel either passes or visibly fails, and the same cases in an ordinary database. Five LLM agents wrote the [catalogue](../research-artefacts/cases/catalogue/README.md).
+
+The first kernel could not express most of them, because it had no rules and kept dates, amounts and transmission in separate modules. It was replaced. Rules, identity, single values and complete records are now claims with an author, and an answer is given for each combination of open readings that can hold together. A [notation](notation.md) for records and questions replaces the cases written in Rust.
+
+The [comparison with SQL](../research-artefacts/sql-comparison/README.md) shows that a relational database can answer the ten cases tried, once a general evaluation has been added to it. The prototype therefore has its value in the evaluation, and an own storage engine remains unjustified by these cases.
+
+Two independent reviews, one of the code and one from outside, found wrong answers despite passing tests. Among them were a "no" although nothing was known, a second claim lost after a comment, a denial by completeness although the recorded date could not be read, and two missing values treated as one value. Each was corrected with a test. The outside review compared many random collections with a simple evaluation of its own. After the corrections and the addition of one new rule to that evaluation, collections without contexts showed no deviation. With contexts, deviations occurred only beside contradictions, which the model reports for a combination as a whole. @@MUT@@
 
 ### 2026-12-27 general kernel prototyped
 

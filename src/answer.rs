@@ -126,7 +126,7 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
         .collect();
     let mut combinations: Vec<(Vec<Option<Id>>, Part)> = Vec::new();
     let mut conflicts = BTreeSet::new();
-    for picks in combine(&choices)? {
+    for picks in combine(state, &choices)? {
         let Some(active) = activate(state, &relevant, &choices, &picks) else {
             continue;
         };
@@ -309,15 +309,24 @@ fn relevant(
     }
 }
 
-fn combine(choices: &[Choice]) -> Result<Vec<Vec<Option<Id>>>, Refusal> {
+fn combine(state: &State, choices: &[Choice]) -> Result<Vec<Vec<Option<Id>>>, Refusal> {
     let mut all: Vec<Vec<Option<Id>>> = vec![Vec::new()];
+    let members: BTreeSet<&Id> = choices.iter().flat_map(|choice| &choice.members).collect();
+    // Of a complete list one member holds, unless each depends on another choice.
+    let depends = |id: &Id| {
+        let closure = state.closure(id);
+        closure
+            .iter()
+            .any(|premise| premise != id && members.contains(premise))
+    };
     for choice in choices {
+        let none = !choice.exhaustive || choice.members.iter().all(depends);
         let picks: Vec<Option<Id>> = choice
             .members
             .iter()
             .cloned()
             .map(Some)
-            .chain([None])
+            .chain(none.then_some(None))
             .collect();
         if all.len() * picks.len() > MAX_COMBINATIONS {
             return Err(Refusal::TooManyCombinations);

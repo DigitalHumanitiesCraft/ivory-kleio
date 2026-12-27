@@ -100,7 +100,7 @@ Conditions are evaluated from left to right, so a variable needs a value before 
 | `?x owner ?y within law` | Finds what applies in this context. Without `within`, everything is found, and the answer names the contexts to which it is limited. |
 | `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible, and the variable keeps only the numbers that remain. |
 | `?n := ?a * ?b` | Names a calculated value |
-| `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. The answer names one way to everything that was found. |
+| `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. |
 | `?n := sum ?x price of (...)` | Sum of a property over the different things found, with its unit. It is refused if a value is missing, if two names may belong to one thing, or if nothing is found. `sum ?x price within law of (...)` takes the values that apply in a context. |
 
 A variable can be given a value only once. Calculations use `+`, `-`, `*`, `/`, brackets and the following functions. The units `day` and `year` can be added to dates, for instance `?d + 2 [day]`. The difference of two dates is counted in `[day]`. A unit after a product counts the whole product. After a sum or difference it belongs to the last number, so `(?a - ?b) [lb]` needs its brackets. To convert units, multiply the bare numbers and give the new unit: `?x worth ?n * ?r [d] if ?x price ?n [lb], lb pence ?r`.
@@ -138,6 +138,6 @@ Each expected line gives one outcome. Before the colon stand the picks under whi
 | `nothing` | The database has no answer. This says nothing about the past. |
 | `... within law` | Limited to these contexts |
 
-Numbers are shown as decimals where that is exact. Each finding names the interpretations it rests on, with alternatives joined by `or`. A count or sum rests on everything that was counted. If ranges narrow each other, the finding rests on all of them, even where one alone would be enough.
+Numbers are shown as decimals where that is exact. Each finding names the interpretations it rests on, with alternatives joined by `or`. A count or sum names one way to everything that was counted, and which one can depend on the ids if several are equally short. If ranges narrow each other, the finding can name more of them than would be enough.
 
 All outcomes must be listed. Lines with `contradiction:` and `gap:` and the reasons after `because` are compared where they are given. Reasons have to be one of the alternatives, complete and without additions. A question about a name that no record mentions is refused with `refused: no record mentions ...`.
