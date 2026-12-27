@@ -138,6 +138,6 @@ Each expected line gives one outcome. Before the colon stand the picks under whi
 | `nothing` | The database has no answer. This says nothing about the past. |
 | `... within law` | Limited to these contexts |
 
-Numbers are shown as decimals where that is exact. Each finding names the interpretations it rests on, with alternatives joined by `or`. A count or sum names one way to everything that was counted, and which one can depend on the ids if several are equally short. If ranges narrow each other, the finding can name more of them than would be enough.
+Numbers are shown as decimals where that is exact. Each finding names the interpretations it rests on, with alternatives joined by `or`. A count or sum names one way to everything that was counted, and which one can depend on the ids if several are equally short. The same holds for the context to which a count is limited, if it could be limited to one or another. If ranges narrow each other, the finding can name more of them than would be enough.
 
 All outcomes must be listed. Lines with `contradiction:` and `gap:` and the reasons after `because` are compared where they are given. Reasons have to be one of the alternatives, complete and without additions. A question about a name that no record mentions is refused with `refused: no record mentions ...`.

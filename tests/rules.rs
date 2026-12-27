@@ -992,19 +992,67 @@ ask "all" at "all"
     }
 }
 
-/// The number of ways named is limited. One that is not named still counts for
-/// someone who accepts it.
+/// The number of ways kept is limited. A contradiction through a way that was not
+/// kept still concerns an answer that rests on it.
 #[test]
-fn a_way_that_is_no_longer_named_still_counts() {
+fn a_contradiction_counts_even_if_its_way_was_not_kept() {
     let mut script = String::new();
     for i in 0..40 {
         script += &format!("claim R{i:02} by A from t because \"g\"\n  x kind mill\n");
     }
-    script += "adopt R39 by A because \"g\"\ncommit \"all\"\n";
-    script +=
-        "ask \"adopted\" at \"all\" as A\n  whether x kind mill\n  -> always: yes because R39\n";
-    script += "ask \"all\" at \"all\"\n  whether x kind mill\n  -> always: yes\n";
+    script += r#"
+claim Not by A from t because "g"
+  not x kind mill
+claim Last by A from t given Not, R39 because "g"
+  y kind mill
+commit "all"
+ask "all" at "all"
+  whether y kind mill
+  -> contradiction: Not R00
+"#;
     holds(&script);
+}
+
+/// Expected answers are compared by the combinations they name. The answer itself
+/// leaves out choices that make no difference.
+#[test]
+fn an_answer_names_only_choices_that_matter() {
+    let text = format!(
+        r#"{START}
+claim R1 by A from t because "g"
+  x p one
+claim R2 by A from t because "g"
+  x p one
+claim R3 by A from t because "g"
+  x q left
+claim R4 by A from t because "g"
+  x q right
+choice C1 by A one of R1, R2 because "g"
+claim R5 by A from t because "g"
+  x r up
+claim R6 by A from t because "g"
+  x r down
+choice C2 by A one of R3, R4 because "g"
+choice C3 by A one of R5, R6 because "g"
+commit "all"
+ask "both" at "all"
+  find ?q, ?r where x p one, x q ?q, x r ?r
+  -> R3 + R5: ?q = left, ?r = up
+  -> R3 + R6: ?q = left, ?r = down
+  -> R4 + R5: ?q = right, ?r = up
+  -> R4 + R6: ?q = right, ?r = down
+"#
+    );
+    let results = script::parse(&text).unwrap().check().unwrap();
+    let answer = results[0].answer.to_string();
+    assert!(answer.contains("R3 + R5: ?q = left"), "{answer}");
+    assert!(!answer.contains("R1 + "), "{answer}");
+}
+
+#[test]
+fn an_error_names_its_line() {
+    let error = script::parse("on 2026-12-27\n\nnonsense\n").unwrap_err();
+    assert!(error.to_string().contains("line 3"), "{error}");
 }
 
 /// Two names for the holder of one office are no contradiction as long as nobody
