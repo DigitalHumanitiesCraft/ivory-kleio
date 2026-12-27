@@ -2,8 +2,8 @@
 //!
 //! An exact evaluation yields facts, the reasons for each of them, and the
 //! contradictions among them. A reach evaluation replaces every number and date
-//! by an unknown one, takes all alternatives together and collects everything
-//! that could contribute to a fact. It decides which interpretations matter for a
+//! by an unknown one, keeps the unit of an amount, takes all alternatives together
+//! and collects everything that could contribute to a fact. It decides which interpretations matter for a
 //! question, and errs only by including too many.
 
 use std::cell::Cell;
@@ -518,8 +518,8 @@ impl<'a> Evaluator<'a> {
                 } else {
                     fact.reasons.beside(&reasons)
                 };
-            } else if !self.exact && fact.value.is_range() {
-                fact.value = Value::Unknown;
+            } else if !self.exact {
+                fact.value = coarse(fact.value);
             }
             fact
         });
@@ -588,6 +588,12 @@ impl<'a> Evaluator<'a> {
                     continue;
                 };
                 if !self.state.applies(&other.within, &fact.within) {
+                    continue;
+                }
+                if let (Value::Quantity { unit: a, .. }, Value::Quantity { unit: b, .. }) =
+                    (&fact.value, &other.value)
+                    && a != b
+                {
                     continue;
                 }
                 if !self.exact {
@@ -871,97 +877,110 @@ impl Model<'_> {
     ) -> Vec<Row> {
         let keep_failed = undecided.is_some();
         let mut rows = vec![start];
+        // In a reach evaluation, rows for which the search may end here. What they
+        // rest on decides whether anyone can say that nothing was found.
+        let mut ended = Vec::new();
         for condition in conditions {
             let mut next = Vec::new();
-            if !self.exact {
-                rows = self.bind_units(condition, rows);
-            }
             for row in &rows {
-                let mut row = row.clone();
-                let condition = &self.settle_condition(condition, &mut row);
-                let row = &row;
                 let before = next.len();
-                match condition {
-                    Condition::Stated { .. } => {
-                        self.find(condition, row, gaps, &mut next);
-                        if keep_failed {
-                            let mut failed = Vec::new();
-                            // One certain failure is enough, whatever else is open.
-                            let start = Row {
-                                holds: Holds::Yes,
-                                ..row.clone()
-                            };
-                            self.find(&opposite(condition), &start, gaps, &mut failed);
-                            failed.retain(|row| row.holds == Holds::Yes || !self.exact);
-                            next.extend(failed.into_iter().map(|row| Row {
-                                holds: if self.exact { Holds::No } else { row.holds },
-                                ..row
-                            }));
-                        }
-                    }
-                    Condition::Compared(left, comparison, right) => {
-                        next.extend(self.compare(left, *comparison, right, row, keep_failed, gaps));
-                    }
-                    Condition::Named(name, value) => {
-                        if let Some(value) = self.compute(value, row, gaps) {
-                            next.push(row.with(name, value));
-                        }
-                    }
-                    Condition::Count {
-                        result,
-                        counted,
-                        of,
-                    } => {
-                        next.extend(self.count(result, counted, of, row, gaps));
-                    }
-                    Condition::Sum {
-                        result,
-                        item,
-                        property,
-                        within,
-                        of,
-                    } => {
-                        let wanted = (property.as_str(), within);
-                        next.extend(self.sum(result, item, wanted, of, row, gaps));
-                    }
-                }
+                self.step(condition, row, keep_failed, gaps, &mut next);
                 if let Some(undecided) = &mut undecided
                     && (next.len() == before || !self.exact)
                 {
                     // Once a condition fails, silence about the others changes
-                    // nothing. A reach evaluation does not know what fails.
-                    if row.holds == Holds::No || !self.exact {
+                    // nothing. A reach evaluation marks what may have failed.
+                    if row.holds == Holds::No {
                         next.push(row.clone());
-                    } else {
+                    } else if self.exact {
                         **undecided = true;
+                    } else {
+                        ended.push(row.clone());
                     }
                 }
             }
             rows = self.merge_rows(next);
         }
+        rows.extend(ended);
         rows
+    }
+
+    /// Extends one row by whatever meets one condition.
+    fn step(
+        &self,
+        condition: &Condition,
+        row: &Row,
+        keep_failed: bool,
+        gaps: &mut BTreeSet<Gap>,
+        next: &mut Vec<Row>,
+    ) {
+        for mut row in self.bind_units(condition, row) {
+            let condition = &self.settle_condition(condition, &mut row);
+            let row = &row;
+            match condition {
+                Condition::Stated { .. } => {
+                    self.find(condition, row, gaps, next);
+                    if keep_failed {
+                        let mut failed = Vec::new();
+                        // One certain failure is enough, whatever else is open.
+                        let start = Row {
+                            holds: Holds::Yes,
+                            ..row.clone()
+                        };
+                        self.find(&opposite(condition), &start, gaps, &mut failed);
+                        failed.retain(|row| row.holds == Holds::Yes || !self.exact);
+                        next.extend(failed.into_iter().map(|row| Row {
+                            holds: Holds::No,
+                            ..row
+                        }));
+                    }
+                }
+                Condition::Compared(left, comparison, right) => {
+                    next.extend(self.compare(left, *comparison, right, row, keep_failed, gaps));
+                }
+                Condition::Named(name, value) => {
+                    if let Some(value) = self.compute(value, row, gaps) {
+                        next.push(row.with(name, value));
+                    }
+                }
+                Condition::Count {
+                    result,
+                    counted,
+                    of,
+                } => {
+                    next.extend(self.count(result, counted, of, row, gaps));
+                }
+                Condition::Sum {
+                    result,
+                    item,
+                    property,
+                    within,
+                    of,
+                } => {
+                    let wanted = (property.as_str(), within);
+                    next.extend(self.sum(result, item, wanted, of, row, gaps));
+                }
+            }
+        }
     }
 
     /// In a reach evaluation the unit of an unknown number is open, so a variable
     /// for it stands for every context in turn.
-    fn bind_units(&self, condition: &Condition, rows: Vec<Row>) -> Vec<Row> {
+    fn bind_units(&self, condition: &Condition, row: &Row) -> Vec<Row> {
         let Condition::Stated {
             value: Expression::InUnit(_, Term::Variable(name)),
             ..
         } = condition
         else {
-            return rows;
+            return vec![row.clone()];
         };
-        let bind = |row: Row| -> Vec<Row> {
-            if row.values.contains_key(name) {
-                return vec![row];
-            }
-            let units = self.state.contexts();
-            units
-                .map(|unit| row.with(name, Value::Thing(unit.clone())))
-                .collect()
-        };
-        rows.into_iter().flat_map(bind).collect()
+        if self.exact || row.values.contains_key(name) {
+            return vec![row.clone()];
+        }
+        let units = self.state.contexts();
+        units
+            .map(|unit| row.with(name, Value::Thing(unit.clone())))
+            .collect()
     }
 
     /// The recorded and derived facts about a property. If the subject is known,
@@ -1007,7 +1026,7 @@ impl Model<'_> {
                 .entry((row.values, row.within))
                 .and_modify(|(holds, reasons)| {
                     if !self.exact {
-                        *holds = row.holds.max(*holds);
+                        *holds = row.holds.min(*holds);
                         *reasons = reasons.or(&row.reasons);
                     } else if row.holds > *holds {
                         (*holds, *reasons) = (row.holds, row.reasons.clone());
@@ -1174,13 +1193,14 @@ impl Model<'_> {
             return;
         }
         let mut stated = Vec::new();
-        self.find(&opposite(condition), row, gaps, &mut stated);
+        self.find(&opposite(condition), &row.apart(), gaps, &mut stated);
         let mut missing = row.clone();
         missing.reasons = row.reasons.and(&reasons);
         if !self.exact {
             for row in stated {
                 missing.reasons = missing.reasons.beside(&row.reasons);
             }
+            missing.reasons = self.beside_all(missing.reasons, condition, row);
         } else {
             match stated.iter().map(|row| row.holds).max() {
                 Some(Holds::Yes) => return,
@@ -1189,6 +1209,23 @@ impl Model<'_> {
             }
         }
         found.push(missing);
+    }
+
+    /// Adds everything recorded about the property. What cannot be compared with the
+    /// value looked for, such as an amount in another unit, keeps a complete record
+    /// from denying it.
+    fn beside_all(&self, reasons: Reasons, condition: &Condition, row: &Row) -> Reasons {
+        let Condition::Stated {
+            subject, property, ..
+        } = condition
+        else {
+            return reasons;
+        };
+        let known = self.term(subject, row);
+        let about = self.about(property, false, known.as_ref());
+        about
+            .into_iter()
+            .fold(reasons, |all, fact| all.beside(&fact.reasons))
     }
 
     /// If a property has one value, any other value is denied.
@@ -1231,6 +1268,12 @@ impl Model<'_> {
             }
             let mut row = row.clone();
             if within.is_none() {
+                if let Some(reasons) = self.never_together(&row.within, &fact.within) {
+                    if self.exact {
+                        continue;
+                    }
+                    row.reasons = row.reasons.beside(&reasons);
+                }
                 row.within.extend(fact.within.iter().cloned());
             }
             let same = self.sameness(id, &fact.subject).flatten();
@@ -1530,8 +1573,7 @@ impl Model<'_> {
             Term::Fixed(value) => value.clone(),
             Term::Variable(name) => row.values.get(name)?.clone(),
         };
-        let unknown = !self.exact && (value.is_range() || matches!(value, Value::Dates { .. }));
-        Some(if unknown { Value::Unknown } else { value })
+        Some(if self.exact { value } else { coarse(value) })
     }
 
     fn compute(
@@ -1547,6 +1589,7 @@ impl Model<'_> {
                 // A unit bound to an unknown value is itself unknown.
                 let unit = self.term(unit, row);
                 match (value, unit) {
+                    (Value::Unknown, Some(Value::Thing(unit))) => Some(any_amount(Some(unit))),
                     (Value::Unknown, _) => Some(Value::Unknown),
                     (_, unit) if !self.exact && !matches!(unit, Some(Value::Thing(_))) => {
                         Some(Value::Unknown)
@@ -1557,6 +1600,7 @@ impl Model<'_> {
                             unit: Some(unit),
                         })
                     }
+                    (_, Some(_)) if !self.exact => Some(Value::Unknown),
                     (value, unit) => {
                         gaps.insert(Gap::Incalculable(value, unit?));
                         None
@@ -1592,8 +1636,16 @@ impl Model<'_> {
         keep_failed: bool,
         gaps: &mut BTreeSet<Gap>,
     ) -> Option<Row> {
-        let a = self.compute(left, row, gaps)?;
-        let b = self.compute(right, row, gaps)?;
+        let mut a = self.compute(left, row, gaps)?;
+        let mut b = self.compute(right, row, gaps)?;
+        if !self.exact {
+            // Amounts in different units leave a gap, which has to be reported.
+            for value in [&mut a, &mut b] {
+                if value.is_range() {
+                    *value = Value::Unknown;
+                }
+            }
+        }
         // Two missing values are not one value. A reason has to be asked for by name.
         let named =
             |side: &Expression| matches!(side, Expression::Term(Term::Fixed(Value::Absent(_))));
@@ -1649,6 +1701,9 @@ impl Model<'_> {
             }
         };
         row.holds = row.holds.min(holds);
+        if keep_failed && !self.exact {
+            row.holds = Holds::No;
+        }
         if holds == Holds::Possibly {
             for (term, own, comparison, other) in [
                 (left, &known.0, comparison, &known.1),
@@ -1688,11 +1743,12 @@ impl Model<'_> {
     ) -> Option<Row> {
         let inner = Row {
             shown: Arc::default(),
-            ..row.clone()
+            ..row.apart()
         };
         let (found, undecided) = self.decide(of, inner, gaps);
-        let (failed, mut found): (Vec<Row>, Vec<Row>) =
-            found.into_iter().partition(|item| item.holds == Holds::No);
+        let (failed, mut found): (Vec<Row>, Vec<Row>) = found
+            .into_iter()
+            .partition(|item| self.exact && item.holds == Holds::No);
         // What is certain, applies most widely and rests on least comes first, so
         // that the answer is not limited more than it needs to be.
         found.sort_by_key(|item| {
@@ -1745,8 +1801,11 @@ impl Model<'_> {
             _ => None,
         };
         if !self.exact {
-            for reasons in failed.iter().map(|item| &item.reasons).chain(&complete) {
+            if let Some(reasons) = &complete {
                 out.reasons = out.reasons.beside(reasons);
+                if let [only] = of {
+                    out.reasons = self.beside_all(out.reasons, only, row);
+                }
             }
             return Some(out.with(result, Value::Unknown));
         }
@@ -1786,7 +1845,7 @@ impl Model<'_> {
         let mut out = row.clone();
         let mut items: Vec<Id> = Vec::new();
         let mut complete = true;
-        for found in self.solve(of, row.clone(), gaps) {
+        for found in self.solve(of, row.apart(), gaps) {
             let Some(Value::Thing(id)) = self.term(item, &found) else {
                 continue;
             };
@@ -1830,7 +1889,7 @@ impl Model<'_> {
             };
             let start = Row {
                 values: BTreeMap::new(),
-                ..out.clone()
+                ..out.apart()
             };
             let values = self.solve(&[wanted], start, gaps);
             if !self.exact {
@@ -1899,10 +1958,35 @@ impl Row {
         }
     }
 
+    /// The same, but certain. What is counted, added or missing is weighed on its own,
+    /// however certain the reason is to ask for it.
+    fn apart(&self) -> Self {
+        Self {
+            holds: Holds::Yes,
+            ..self.clone()
+        }
+    }
+
     fn with(&self, name: &str, value: Value) -> Self {
         let mut row = self.clone();
         row.values.insert(name.into(), value);
         row
+    }
+}
+
+/// What a reach evaluation knows of a value: everything but its number or date.
+fn coarse(value: Value) -> Value {
+    match value {
+        Value::Quantity { unit, .. } => any_amount(unit),
+        Value::Days { .. } | Value::Dates { .. } => Value::Unknown,
+        other => other,
+    }
+}
+
+fn any_amount(unit: Option<Id>) -> Value {
+    Value::Quantity {
+        number: Extent::unlimited(),
+        unit,
     }
 }
 

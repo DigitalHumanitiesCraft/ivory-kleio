@@ -403,13 +403,13 @@ fn header(reader: &mut Reader, line: usize, today: Option<&str>) -> Result<Entry
                 "reject" => Verdict::Reject,
                 _ => Verdict::Withdraw,
             };
-            let interpretation = reader.name()?;
+            let about = reader.name()?;
             reader.need_keyword("by")?;
             let agent = reader.name()?;
             reader.need_keyword("because")?;
             let (decided_on, grounds) = (date()?, reader.text()?);
             one(Record::Decision(Decision {
-                interpretation,
+                about,
                 verdict,
                 agent,
                 decided_on,

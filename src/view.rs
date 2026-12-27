@@ -56,7 +56,7 @@ impl<'a> View<'a> {
                 Perspective::AdoptedBy(agent) => *agent == decision.agent,
             };
             if counts {
-                verdicts.insert(&decision.interpretation, decision.verdict);
+                verdicts.insert(&decision.about, decision.verdict);
             }
         }
         // Later interpretations supersede earlier ones, so a pass from the end
@@ -111,10 +111,7 @@ impl<'a> View<'a> {
                 members: choice
                     .members
                     .iter()
-                    .map(|member| match unusable.get(member) {
-                        Some(Unusable::SupersededBy(by)) => by,
-                        _ => member,
-                    })
+                    .map(|member| replaced.get(member).copied().unwrap_or(member))
                     .filter(|member| !unusable.contains_key(*member))
                     .cloned()
                     .collect(),

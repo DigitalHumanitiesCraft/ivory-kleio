@@ -1735,3 +1735,180 @@ ask "sameness can always be asked" at "all"
 "#,
     );
 }
+
+#[test]
+fn a_machine_does_not_divide_what_a_person_has_adopted() {
+    let records = r#"
+claim X by A from t because "g"
+  a trade miller
+claim Y by A from t because "g"
+  b trade smith
+adopt X by A because "g"
+adopt Y by A because "g"
+adopt X by B because "g"
+adopt Y by B because "g"
+choice C by M one of X, Y because "g"
+commit "proposed"
+adopt C by A because "g"
+commit "adopted"
+release C by B because "g"
+commit "released by another"
+release C by A because "g"
+commit "released"
+ask "open" at "proposed"
+  find ?x where a trade ?x
+  -> X: ?x = miller
+  -> Y: nothing
+ask "not adopted" at "proposed" as A
+  find ?x where a trade ?x
+  -> always: ?x = miller
+ask "adopted" at "adopted" as A
+  find ?x where a trade ?x
+  -> X: ?x = miller
+  -> Y: nothing
+ask "still not adopted" at "adopted" as B
+  find ?x where a trade ?x
+  -> always: ?x = miller
+ask "what others release stays adopted" at "released by another" as A
+  find ?x where a trade ?x
+  -> X: ?x = miller
+  -> Y: nothing
+ask "released for everyone else" at "released by another"
+  find ?x where a trade ?x
+  -> always: ?x = miller
+ask "released by oneself" at "released" as A
+  find ?x where a trade ?x
+  -> always: ?x = miller
+"#;
+    holds(records);
+    let choice = "claim P by A from t because \"g\"\n  a p b\nclaim Q by A from t because \"g\"\n  a p c\n\
+                  choice D by M one of P, Q because \"g\"\n";
+    refuses(
+        &format!("{choice}reject D by A because \"g\""),
+        "D is a choice",
+    );
+    refuses(
+        &format!("{choice}adopt D by M because \"g\""),
+        "can neither adopt nor reject",
+    );
+}
+
+#[test]
+fn an_unrelated_contradiction_leaves_other_units_alone() {
+    holds(
+        r#"
+claim P by A from t because "g"
+  sale price 5 [lb]
+claim Rates by A from t because "g"
+  single rate
+  lb rate 2
+claim D3 by A from t because "g"
+  d rate 3
+claim D4 by A from t because "g"
+  d rate 4
+commit "all"
+ask "the unit is open" at "all"
+  find ?n, ?u, ?r where sale price ?n [?u], ?u rate ?r
+  -> always: ?n = 5, ?r = 2, ?u = lb because P Rates
+ask "the contradiction itself" at "all"
+  find ?r where d rate ?r
+  -> contradiction: D3 D4 Rates
+"#,
+    );
+}
+
+/// An amount in another unit matters although it is no answer itself.
+#[test]
+fn an_amount_in_another_unit_keeps_a_record_from_denying() {
+    holds(
+        r#"
+claim All by A assumed because "g"
+  complete ?x price ?n
+claim P by A from t because "g"
+  sale price 5 [lb]
+commit "all"
+ask "whether" at "all"
+  whether sale price 5 [d]
+  -> always: nothing
+  -> gap: 5 [lb] and 5 [d] cannot be compared
+ask "count" at "all"
+  find ?n where ?n := count ?x of (?x price 5 [d])
+  -> always: nothing
+  -> gap: 5 [lb] and 5 [d] cannot be compared
+"#,
+    );
+}
+
+/// Also if the predecessor was withdrawn as well.
+#[test]
+fn a_replacement_takes_the_place_of_a_withdrawn_member() {
+    holds(
+        r#"
+claim Old by A from t because "g"
+  a p b
+claim Other by A from t because "g"
+  a p c
+choice C by A one of Old, Other because "g"
+claim New by A from t replaces Old because "g"
+  a p d
+withdraw Old by A because "g"
+commit "all"
+ask "who" at "all"
+  find ?y where a p ?y
+  -> New: ?y = d
+  -> Other: ?y = c
+"#,
+    );
+}
+
+/// How certain the occasion is says nothing about what is counted, added or stated.
+#[test]
+fn an_uncertain_occasion_leaves_a_count_and_a_sum_exact() {
+    holds(
+        r#"
+claim Facts by A from t because "g"
+  estate surveyed yes
+  estate measured 3..6
+  estate owns field
+  field size 4
+  complete estate owns ?y
+claim Count by A from t because "g"
+  ?x fields ?n if ?x measured ?m, ?m >= 5, ?n := count ?y of (?x owns ?y)
+claim Sum by A from t because "g"
+  ?x area ?n if ?x measured ?m, ?m >= 5, ?n := sum ?y size of (?x owns ?y)
+claim None by A from t because "g"
+  ?x lost field if ?x measured ?m, ?m >= 5, not ?x owns field
+commit "all"
+ask "count" at "all"
+  find ?n where estate fields ?n
+  -> always: possibly ?n = 1
+ask "sum" at "all"
+  find ?n where estate area ?n
+  -> always: possibly ?n = 4
+ask "what is stated is not missing" at "all"
+  whether estate lost field
+  -> always: nothing
+"#,
+    );
+}
+
+/// Another value denies only where both statements can apply.
+#[test]
+fn a_single_value_elsewhere_denies_nothing_here() {
+    holds(
+        r#"
+claim Facts by A from t because "g"
+  a p b within law
+  a q c within custom
+  not b is c
+  single q
+  disjoint law, custom
+claim Rule by A from t because "g"
+  ?x r ?y if ?x p ?y, not ?x q ?y
+commit "all"
+ask "whether" at "all"
+  whether a r b
+  -> always: nothing
+"#,
+    );
+}

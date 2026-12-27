@@ -37,6 +37,8 @@ pub enum Invalid {
     MachineVerdict(Id),
     /// Only its author can end a contribution, or a person if a machine made it.
     NotTheirs(Id),
+    /// Alternatives are adopted or released, and have no other verdict.
+    NoVerdict(Id),
 }
 
 impl fmt::Display for Invalid {
@@ -60,6 +62,9 @@ impl fmt::Display for Invalid {
             Self::LimitedIdentity => write!(f, "identity cannot be limited to a context"),
             Self::NotAThing(what) => write!(f, "{what} must be a thing or a variable"),
             Self::MachineVerdict(id) => write!(f, "machine {id} can neither adopt nor reject"),
+            Self::NoVerdict(id) => {
+                write!(f, "{id} is a choice, which can only be adopted or released")
+            }
             Self::NotTheirs(id) => write!(
                 f,
                 "{id} cannot withdraw, replace or release what another person made"
@@ -453,15 +458,17 @@ impl State {
         text(&decision.grounds, "grounds")?;
         date(&decision.decided_on)?;
         known(&self.agents, &decision.agent, "agent")?;
-        known(
-            &self.interpretations,
-            &decision.interpretation,
-            "interpretation",
-        )?;
+        let alternatives = self.alternatives.contains_key(&decision.about);
+        if alternatives && decision.verdict != Verdict::Adopt {
+            return Err(Invalid::NoVerdict(decision.about.clone()));
+        }
+        if !alternatives {
+            known(&self.interpretations, &decision.about, "interpretation")?;
+        }
         if decision.verdict == Verdict::Withdraw {
             self.may_end(
                 &decision.agent,
-                &self.interpretations[&decision.interpretation].agent,
+                &self.interpretations[&decision.about].agent,
             )
         } else if self.agents[&decision.agent].kind == AgentKind::Machine {
             Err(Invalid::MachineVerdict(decision.agent.clone()))
@@ -519,14 +526,28 @@ impl State {
         &self.reported
     }
 
-    /// Choices that bind the given agent, or everyone if none is given.
+    /// Choices that bind the given agent, or the open view if none is given.
     pub fn alternatives(&self, viewer: Option<&Id>) -> impl Iterator<Item = &Alternatives> {
         self.alternatives.values().filter(move |choice| {
-            !self.releases.iter().any(|release| {
-                release.alternatives == choice.id
-                    && (viewer == Some(&release.agent)
-                        || self.may_end(&release.agent, &choice.agent).is_ok())
-            })
+            let released = |counts: &dyn Fn(&Id) -> bool| {
+                self.releases
+                    .iter()
+                    .any(|release| release.alternatives == choice.id && counts(&release.agent))
+            };
+            if let Some(viewer) = viewer {
+                if released(&|agent| agent == viewer) {
+                    return false;
+                }
+                let mut decisions = self.decisions.iter();
+                if decisions.any(|one| one.about == choice.id && one.agent == *viewer) {
+                    return true;
+                }
+                // A machine must not divide what a person has adopted.
+                if self.agents[&choice.agent].kind == AgentKind::Machine {
+                    return false;
+                }
+            }
+            !released(&|agent| self.may_end(agent, &choice.agent).is_ok())
         })
     }
 

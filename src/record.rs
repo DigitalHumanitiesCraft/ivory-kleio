@@ -252,7 +252,8 @@ pub struct Interpretation {
 }
 
 /// States that no two of the members hold together. What replaces a member takes
-/// its place.
+/// its place. If a machine is the author, a person's own view is bound only after
+/// that person has adopted them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Alternatives {
@@ -279,7 +280,8 @@ pub struct Release {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
-    /// The agent makes the interpretation their own. Reserved for persons.
+    /// The agent makes it their own. Reserved for persons, and the only verdict on
+    /// alternatives, which then bind the agent until they release them.
     Adopt,
     /// The agent does not share it. Others may still use it.
     Reject,
@@ -291,7 +293,8 @@ pub enum Verdict {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Decision {
-    pub interpretation: Id,
+    /// An interpretation or alternatives.
+    pub about: Id,
     pub verdict: Verdict,
     pub agent: Id,
     pub decided_on: String,
