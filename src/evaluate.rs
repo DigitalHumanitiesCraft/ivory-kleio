@@ -760,6 +760,21 @@ impl Model<'_> {
                 }
             }
         }
+        if self.exact {
+            return;
+        }
+        // Whatever says something about one of the names matters for all of them.
+        for from in &names {
+            let others = self.same[from].values();
+            let Some(all) = others.cloned().reduce(|all, one| all.beside(&one)) else {
+                continue;
+            };
+            for to in &names {
+                if let Some(reasons) = self.same.get_mut(to).and_then(|to| to.get_mut(from)) {
+                    *reasons = reasons.clone().beside(&all);
+                }
+            }
+        }
     }
 
     fn link(&mut self, from: &Id, to: &Id, reasons: &Reasons) {
@@ -1687,12 +1702,14 @@ impl Model<'_> {
         let mut out = row.clone();
         // One name stands for each thing found, with whether it certainly belongs.
         let mut things: Vec<(Value, Holds)> = Vec::new();
+        // All names under which they were found.
+        let mut counted_names: Vec<(Value, Holds)> = Vec::new();
         for item in &found {
             if self.exact
                 && let Some(value) = self.term(counted, item)
-                && things
+                && counted_names
                     .iter()
-                    .any(|(thing, holds)| *thing == value && *holds >= item.holds)
+                    .any(|(name, holds)| *name == value && *holds >= item.holds)
             {
                 // The thing is counted already. That it was found again explains the
                 // number, but must not limit it to a context.
@@ -1707,6 +1724,7 @@ impl Model<'_> {
             let Some(value) = self.term(counted, item) else {
                 continue;
             };
+            counted_names.push((value.clone(), item.holds));
             let mut known = false;
             for (thing, holds) in &mut things {
                 let (one, reasons) = self.relation(thing, &value);
