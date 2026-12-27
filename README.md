@@ -40,7 +40,7 @@ The [dissertation](https://unipub.uni-graz.at/obvugrhs/12127700) supplies the co
 
 ## Database and research environment
 
-The Rust kernel stores claims and answers questions about them. The native engine will keep their meaning in its own storage and indexes. Researchers are to ask in natural language through a harness of their choice, such as Pi, Codex or Claude Code. The LLM translates the request, and the database computes the answer.
+The Rust kernel stores claims in a file format of its own, finds them through its own indexes and answers questions about them. Researchers are to ask in natural language through a harness of their choice, such as Pi, Codex or Claude Code. The LLM translates the request, and the database computes the answer.
 
 The model can propose interpretations, query plans and explanations. The kernel evaluates declared operations under explicit assumptions. The research interface makes the sources and decisions inspectable. A model proposal, formal validation and scholarly adoption remain distinguishable.
 

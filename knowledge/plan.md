@@ -148,7 +148,9 @@ Exit condition. The measurement and the decision are in the journal.
 |---|---|---|
 | M0 | done | 2026-12-27, results in the [journal](journal.md) |
 | M1 | done | 2026-12-27, SQLite is removed |
-| M2 to M8 | pending | Proposed on 2026-12-27 |
+| M2 | done | 2026-12-27, two planned indexes were not needed |
+| M3 | done | 2026-12-27, results in the [journal](journal.md) |
+| M4 to M8 | pending | Proposed on 2026-12-27 |
 
 ## Work beside the engine
 
@@ -162,12 +164,13 @@ Exit condition. The measurement and the decision are in the journal.
 
 | Decision | Needed before | Proposal |
 |---|---|---|
-| May the engine answer a question that the present evaluation refuses because of its limits on work? | M3 | Yes. The reverse is an error. |
 | Is the earlier temporal experiment retired? | none | Yes, after its case has been entered as a case file. The journal lists what has to be kept. |
 | Which grounds are named if several are correct? | M7 | All minimal ones, up to the limit |
 
 ## Deviations
 
 On 2026-12-27 the owner agreed to begin with M0 and M1, to the layout of the file, and to two changes of the reference. The first pass keeps recorded units, and alternatives of a machine bind a person only after adoption. No SQLite file with research data was known, so nothing had to be exported before the change.
+
+On the same day the owner agreed to M2 and M3 together with the changes that the review of the architecture had proposed for them. With this the engine may answer a question that an evaluation of everything refuses because of its limits on work, while the reverse is an error. The planned indexes for ranges of numbers and for claims limited to a context were left out, because no search needs them.
 
 The order of M2 to M4 is fixed, because each uses the previous one. M5 and M6 can move. A milestone is never reported as finished while one of its checks fails or was left out.

@@ -23,14 +23,12 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 ## Open
 
-- Milestones M0 and M1 of the [plan](plan.md) are finished. M2 and later await the owner's agreement.
-- The review of the architecture proposes the following, which awaits the owner's agreement as well. None of it changes an answer.
-  - At the beginning of M2, a commit changes the state in place and rebuilds it after a refusal, instead of copying everything. The tests for this exist.
-  - In M2, releases and decisions receive a position of their own, so that the index from grounds to what rests on them can name them. The owner then also decides whether someone can adopt alternatives again after releasing them.
-  - At the beginning of M3, the evaluation receives the selected interpretations instead of walking through all of them, and an answer names the interpretations that matter and not only their number.
-  - Before M3, `narrow` in `evaluate.rs` is divided into its exact and its coarse form, and more planted faults strike the first pass. Two separate evaluations would be a mistake, because both have to follow the same rules.
-  - With M5, `script` is divided into the notation of records and the checking of cases, because `store` and `script` need each other at present. `log` receives an error type of its own.
-  - Before a rule for records becomes stricter, a file that violates it has to be told apart from a damaged one.
+- Milestones M0 to M3 of the [plan](plan.md) are finished. M4 and later await the owner's agreement.
+- Both conditions for giving up the selection need the owner's judgement, as the entry on indexes and selection explains. A realistic collection to judge the first one by is missing until M6.
+- Whoever has released alternatives for their own view cannot be bound by them again. The owner decides whether a later adoption should do that.
+- The evaluation itself is slow where very many claims meet, and the selection does not help there. Examples are a count over thousands of things, a rule that identifies everyone of the same surname, and thousands of alternatives that overlap in a chain. This belongs to M8.
+- With M5, `script` is divided into the notation of records and the checking of cases, because `store` and `script` need each other at present. `log` receives an error type of its own.
+- Before a rule for records becomes stricter, a file that violates it has to be told apart from a damaged one.
 - Two sets of documents could be reduced, which deletes files and therefore needs the owner's agreement.
   - The [design](design.md) and the [website specification](website-specification.md) could become one document `website.md`. From the design it would take fonts, palette, form of the controls and the note that the interface for agents needs its own design. From the website specification it would take the table of sections, the rules for the temporal example and the list for acceptance.
   - The temporal experiment could be retired with its [specification](temporal-specification.md), code, tests and workflow, once its case passes as a case file of the kernel. Its version policy, its rule against silent repair and its equivalence relations would first move to the engine architecture and to [Testing](testing.md).
@@ -40,6 +38,38 @@ Entries record substantive transitions and the evidence behind them. Future work
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-27 indexes and selection
+
+The owner agreed to M2 and M3 and to the first four proposals of the review. A commit now changes the state in place, releases and decisions have a position of their own, the evaluation receives only the interpretations that count, and `narrow` is divided into its exact and its coarse form. The case files give the same answers as before.
+
+A question now evaluates only what the indexes select for it. The following times were measured on one computer with invented collections, once each, so they are rough. Selected is the number of interpretations that the evaluation received.
+
+| Collection | Question | Before | Now | Selected |
+|---|---|---|---|---|
+| 20,000 interpretations about families | one family | about 400 ms | 0.2 ms | 2 |
+| 10,000 pairs of names | one person | 84 ms | 0.2 ms | 1 |
+| 1,000 commits with one claim each | one claim | 3.3 ms | 0.1 ms | 1 |
+| Register of 10,000 persons, about 60,000 interpretations | birth of one person | not measured | 0.2 ms | 9 |
+| 10,000 things | a count over all | about 20 s | about 20 s | all |
+
+In the register all persons are connected through descent, and the number selected is the same for 100, 1,000 and 10,000 persons. Opening takes longer, because the indexes are built then. For the pairs of names it takes 77 instead of 37 ms. Storing 1,000 single commits took 0.7 seconds in one measurement and 7 seconds in a later one, although the code for storing had not changed in between. A small program that only synchronises a file needed 3.3 ms for each synchronisation at that later time, and every commit needs two. The difference therefore lies in the disk.
+
+The case files show the other side. They are small and closely connected, and half of their questions select more than 68 percent of all interpretations, while 43 percent matter for the answer. A tenth of the questions selects at most 16 percent. The plan names two conditions for giving up the selection.
+
+- A typical question selects more than a third. This is true of the case files and not of the register. The case files hold little beside what their questions ask about, and the register is invented, so neither settles the question.
+- Equal answers need exceptions for single cases. Every correction is a general rule about names, units, contexts or choices, and none refers to a case. But more than ten such rules had to be added, because each of them had been overlooked, and further ones cannot be excluded.
+
+The comparison on random collections found the first ones. The generator was then widened to nearly everything the notation can say, and three quarters of its first runs failed. Two agents who did not know the reasoning of the author searched for wrong answers, the second one with a generator of its own. That agent also proposed to require that everything an answer rests on was accepted by the search, and not only looked at. This check now runs in all tests and found further cases, among them some where the answers were still equal. The last comparison with that generator asked about six million questions and found no difference. The generator itself is not part of the repository.
+
+Most of the cases have the same form. An open choice is settled by a contradiction, and the contradiction rests on a second name of a thing, a unit or a context that nobody had asked about.
+
+The comparison also questioned the simple reading of some rules in the kernel. A number or a date is never the same as a thing or a text, a missing value is the same as nothing, and a complete record says nothing about a number as if it were a thing. The [core model](core-model.md) states these rules now.
+
+A long chain of claims could end the program, because the search called itself. It now keeps a list of what remains to be done. In an unfavourable small collection the search took seconds where the evaluation took milliseconds. Its limit now depends on the size of the collection, and in the examples of the review it costs a few hundredths of a second at most.
+
+`ivory ask` has the option `--everything`, which evaluates the whole database, so that anyone can check an answer. All 46 planted faults are noticed. In earlier runs several were not, and tests were added for them.
+
 
 ### 2026-12-27 test bench and native file
 

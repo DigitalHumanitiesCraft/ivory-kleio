@@ -61,9 +61,13 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 | Numbers and dates | Day numbers and dates against a count day by day, years of several styles, all small sets of numbers against their elements | [values.rs](../tests/values.rs) |
 | File | A [simulated disk](../tests/disk/mod.rs) stops or fails at every write and synchronisation, twice in a row. After a power cut it keeps every subset of the sectors that were not synchronised. Every byte of a sample is changed, and the sample is cut off at every length. | [log.rs](../tests/log.rs) |
 | Records | After every commit and every refused one, the state equals the one built anew from all commits. All case files and random records of every kind come back unchanged from the file and from the notation. Random changes to the content with a correct checksum are refused or read as what they say. | [store.rs](../tests/store.rs), [random records](../tests/random/mod.rs) |
+| Indexes | A plain pass over all records. Every search is compared with it after every commit and every refused one, for all case files and random collections. | [tests.rs](../src/index/tests.rs) |
+| Selection | The evaluation of the whole collection. Answers, grounds, contradictions, gaps and relevant interpretations have to be equal, for all case files and for [random collections](../tests/mixed/mod.rs) with nearly everything the notation can say. The same questions to a small and a large register have to cost the same. | [selection.rs](../tests/selection.rs) |
 | Process | The built `ivory` program | [program.rs](../tests/program.rs) |
 
-The random collections come from a fixed seed. The variable `IVORY_SEED` gives another one, to search further. They contain rules, denials, identities, premises, alternatives, contexts, single values, whole numbers with units, years, thresholds, counts, complete records, withdrawals and replacements. The simple evaluation does not know fractions, months and days, sums, other calculations, a context named in a rule, reported statements and the views of persons. These rest on the rules and cases alone.
+The random collections come from a fixed seed. The variable `IVORY_SEED` gives another one, to search further. The tests also stop if an answer rests on an interpretation that the selection had not accepted, because this shows an oversight even where the answers are equal. If selection and whole collection give different answers, the test leaves out every line that is not needed for the difference and shows the rest.
+
+The collections of the comparison with the simple evaluation contain rules, denials, identities, premises, alternatives, contexts, single values, whole numbers with units, years, thresholds, counts, complete records, withdrawals and replacements. The simple evaluation does not know fractions, months and days, sums, other calculations, a context named in a rule, reported statements and the views of persons. These rest on the rules and cases alone. The collections for the selection contain them as well, but there the evaluation is only compared with itself, so an error that both runs share remains unnoticed.
 
 Four deviations are known and left out of the comparison.
 
@@ -80,6 +84,8 @@ cargo run --locked --bin ivory -- load cases/basic-persons.ivory target/persons.
 cargo run --locked --bin ivory -- ask target/persons.ivory-db "find ?when where johann_meier died ?when"
 cargo run --locked --bin ivory -- ask target/persons.ivory-db "find ?when where johann_meier died ?when" --at 1
 cargo run --locked --bin ivory -- why target/persons.ivory-db Death1702
+cargo run --locked --bin ivory -- claims target/persons.ivory-db --about johann_meier
+cargo run --locked --bin ivory -- uses target/persons.ivory-db Death1702
 cargo run --locked --bin ivory -- verify target/persons.ivory-db
 cargo run --locked --bin ivory -- export target/persons.ivory-db
 ```
@@ -101,10 +107,10 @@ The script copies the repository, puts one fault at a time into a copy and runs 
 ### Measurement
 
 ```sh
-cargo run --release --locked --example measure -- FOLDER
+cargo run --release --locked --example measure -- FOLDER [SHAPE...]
 ```
 
-The program creates large invented collections in an existing folder and prints how long storing, opening and asking take. It also prints how many interpretations matter and how many facts were looked at. These numbers do not depend on the computer. Observed results belong in the journal.
+The program creates large invented collections in an existing folder and prints how long storing, opening and asking take. It also prints how many interpretations were selected and how many facts were looked at, and for the shape `cases` which share of each case file its questions select. These numbers do not depend on the computer. Observed results belong in the journal.
 
 ## Test layers of the temporal model
 
@@ -181,4 +187,4 @@ Check knowledge metadata, index coverage and repository-relative links after a r
 
 ## Engine and harness evaluation
 
-[Engine architecture](engine-architecture.md#checks) names the checks that the native engine has to pass. Those of the log and of the form of a record are in place. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.
+[Engine architecture](engine-architecture.md#checks) names the checks that the native engine has to pass. Those of the log, of the form of a record, of the indexes and of the selection are in place. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.

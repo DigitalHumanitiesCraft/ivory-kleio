@@ -19,11 +19,11 @@ related: [plan, core-model, notation, architecture, testing, specification]
 
 # Engine architecture
 
-This document describes the first native engine of Ivory KLEIO, namely how it stores claims, finds them, evaluates a question and handles a change. The log is built. Everything else is a proposal of 2026-12-27. It combines two designs that LLM agents wrote independently of each other, one starting from the file and one from the evaluation. Two further agents reviewed the result and found errors in the recovery, the selection and the evaluation in one pass, which are corrected here. [Core model](core-model.md) keeps owning what records and answers mean, and the [plan](plan.md) owns the order of work.
+This document describes the first native engine of Ivory KLEIO, namely how it stores claims, finds them, evaluates a question and handles a change. Log, indexes and selection are built. Changes, the one pass over all readings and the interface for agents are a proposal of 2026-12-27. The design combines two designs that LLM agents wrote independently of each other, one starting from the file and one from the evaluation. Two further agents reviewed the result and found errors in the recovery, the selection and the evaluation in one pass, which are corrected here. [Core model](core-model.md) keeps owning what records and answers mean, and the [plan](plan.md) owns the order of work.
 
 ## What native means
 
-At present the program loads all records and computes everything for every question. The engine is native once the following operations work on historical information directly.
+At present the program loads all records into memory and evaluates each question anew on the interpretations selected for it. The engine is native once the following operations work on historical information directly.
 
 | Operation | What the engine has to know |
 |---|---|
@@ -50,7 +50,7 @@ At present the program loads all records and computes everything for every quest
  +--------------------------------------------------------------+
 ```
 
-Notation, evaluation and log exist. Indexes and selection are still to be built.
+All of these layers exist. Changes and the one pass over all readings, described below, are still to be built.
 
 ## Log
 
@@ -110,37 +110,55 @@ A checksum notices accidental damage. Someone who changes a file on purpose can 
 
 ## Indexes
 
-All indexes are derived from the log. They live in memory first. Deleting them loses no information.
+All indexes are derived from the log. They live in memory and grow while the log is read or a commit is added. If a commit is refused, state and indexes are built anew from the commits before it.
 
-| Index | Finds | By |
+| Search in [index.rs](../src/index.rs) | Finds | By |
 |---|---|---|
-| `names` | the number of a name and its first mention | text |
-| `about` | claims and denials | property and subject |
-| `value` | subjects | property and value |
-| `range` | uncertain numbers and dates | property, unit or style, bounds |
-| `context` | claims limited to a context | context |
-| `rests` | everything that uses a record as premise, trace, member, predecessor or object of a decision | record |
-| `rules` | rules that use or conclude a property, and claims that it is single or complete | property |
-| `apart` | claims that names or contexts differ | name or context |
+| `statements` | claims and denials | property, subject and value, each of which can be left open |
+| `rules_for`, `rules_about` | rules that conclude a property, and rules that look at one | property |
+| `single`, `complete` | claims that a property has one value or that its record is complete | property |
+| `distinct`, `disjoint` | claims that names or contexts differ | name or context |
+| `dated` | statements and rules with a date | style of dating |
+| `naming`, `measuring` | rules that name a thing themselves, and rules that look for amounts in a unit | name, none |
+| `uses` | everything that uses a record as trace, premise, member or predecessor, and every decision about it or release of it | record |
+| `mentions` | whether a name is known | name |
 
-`range` serves the search for claims only. A question must not leave out a claim because its number lies outside the range asked for, since that claim can contradict a reading and thereby exclude it. Dates are indexed by the year as written, because the day depends on a calendar that is itself a disputable claim.
+Numbers and dates are no key. A question must not leave out a claim because its number lies outside the range asked for, since that claim can contradict a reading and thereby exclude it. Two further indexes had been planned, one for ranges of numbers and one for claims limited to a context. Nothing needs them so far, so they were not built.
+
+An index never decides what counts. It also finds what has been withdrawn, and the view of a person decides about each record that was found.
+
+On the command line, `claims` finds statements by name, property and value, and `uses` lists what rests on a record.
 
 ## Selection
 
-Before evaluation the engine collects every record that can affect the question. It starts from the things and properties in the question and repeats the following steps until nothing is added.
+Before evaluation the engine collects every interpretation that can affect the question. The evaluation then runs on them as it would on the whole collection, and an answer names the interpretations that mattered. The search in [select.rs](../src/select.rs) follows the rules backwards from the question and knows things, texts and units only. It takes every number for any other one of the same unit, ignores contexts, and lets every comparison hold or fail.
 
-- A rule that can conclude something needed adds its conditions.
-- An interpretation adds its premises and dependents, its whole chain of replacements, the decisions about it, and the alternatives to which it or one of its predecessors belongs. Alternatives add their members and releases.
-- A claim adds whatever might contradict it, and whatever follows from it and might be contradicted elsewhere.
-- A name adds the claims that identify it with another name or separate the two. A date adds the claims about its style.
-- A context adds the wider contexts and the claims that contexts are disjoint.
-- A property adds the claims that it is single or that its record is complete. A question about reported statements adds these statements.
+It distinguishes two ways of taking an interpretation in.
+
+- *Accepted* is whatever the answer can rest on, meaning what the question or a rule on the way to it meets, its premises, and the other members of an open choice to which it belongs.
+- *Looked at* is whatever could contradict something accepted. It becomes accepted only if there is indeed something to contradict.
+
+Without this distinction a search in a parish register would run from each person to all relatives, because every claim about descent could contradict another one.
+
+From accepted interpretations the search goes on as follows.
+
+- A name adds every claim that identifies it with another name or separates it from one. A unit left open adds these claims for all contexts, because it can stand for each of them. If two names turn out to belong to one thing, whatever was looked for under one is looked for under both.
+- A statement adds the statements that contradict it, the claim that its property has one value, and what follows from it by accepted rules and might be contradicted elsewhere.
+- An amount adds the claims that its unit has another name. A date adds the claims about its style. A pair of contexts adds the claim that they are disjoint.
+- A member of an open choice is followed through every rule that can lead to a contradiction, because a contradiction anywhere can rule it out and thereby settle the choice.
+
+Collecting too much costs time. Collecting too little gives a wrong answer. The first pass of the evaluation therefore still decides what matters, and it has to decide the same on the selection as on the whole collection. The search has a limit of steps that grows with the collection. Beyond it the search gives up and everything is evaluated.
+
+Everything an answer rests on must have been accepted. An interpretation that turns out to matter although it was only looked at has not been followed any further, which is an error even if the answer happens to be right. The tests stop at it.
 
 Whether a name, a context or an agent is known is decided by the complete index and never by the selection.
 
-Collecting too much costs time. Collecting too little gives a wrong answer. The selection must not be finer than the first pass of the present evaluation, which treats every number as unknown and tries every context as a unit. A finer selection would leave out contradictions that the present evaluation reports. The present evaluation then runs unchanged on the selection, which is why its answers can be compared with those of a run on the whole collection.
+Two differences from an evaluation of the whole collection are accepted.
 
-Units recorded exactly are an exception. The first pass keeps them, because an unrelated contradiction could otherwise take away an answer. If the rate of the guilder is recorded and two claims about the rate of the thaler contradict each other, a question about a price in guilders with an open unit is answered with the price and does not mention the contradiction.
+- A question that the whole collection exceeds the limits for can be answered. The reverse is an error.
+- If more than 32 separate sets of grounds lead to one conclusion, the first pass over the whole collection includes more than the one over the selection. The list of interpretations that matter can then be shorter. It has not been shown that the findings always stay the same, because an interpretation included without need could contradict another one.
+
+Units recorded exactly are an exception to the unknown numbers. The first pass keeps them, because an unrelated contradiction could otherwise take away an answer. If the rate of the guilder is recorded and two claims about the rate of the thaler contradict each other, a question about a price in guilders with an open unit is answered with the price and does not mention the contradiction.
 
 ## Changes
 
@@ -177,12 +195,13 @@ Each promise gets its check before the code that keeps it. An exhaustive check c
 | Log | A broken or hostile file cannot crash the program or fill the memory | Files cut at every length, false lengths, random bytes | Exhaustive and random |
 | Record form | What is written is read back unchanged | All records of the case files and random records, nested up to the permitted depth. The same for `export` in the notation. | Random |
 | Indexes | A search finds exactly what reading everything finds | Comparison with a plain pass over all records, at every revision | Random |
-| Selection | The answer is the same as on the whole collection, with grounds, contradictions and gaps | Comparison on all case files and on random collections of which a substantial part is left out | Random |
+| Selection | The answer is the same as on the whole collection, with grounds, contradictions, gaps and the interpretations that matter | Comparison on all case files and on random collections of which a substantial part is left out | Random |
+| Selection | A question about one thing takes the same number of steps in a larger collection | The same questions to a small and a large register in which all persons are connected | By example |
 | Changes | A kept answer equals a new one, and an unaffected one is not computed again | Comparison after every step of random sequences of changes, with counters | Random |
 | One pass | The answer equals that of the evaluation by combinations, including excluded combinations | Comparison on random collections, and constructed cases with known answers beyond the limit of the reference | Random and by example |
 | Evaluation | The answer follows from the rules of the core model | The existing comparison with a second, simple evaluation, and the case files | Random and by example |
 
-The checks themselves are tested. [A script](../scripts/planted_faults.py) puts faults into copies of the code, for instance a missing synchronisation or an ignored contradiction, and a check that does not notice them is not accepted.
+The checks for changes and for the one pass are to be written with them. The checks themselves are tested. [A script](../scripts/planted_faults.py) puts faults into copies of the code, for instance a missing synchronisation or an ignored contradiction, and a check that does not notice them is not accepted.
 
 These checks give the same result on every run, because the random ones start from fixed seeds. They cannot show that the program is free of errors, and the simulated disk is only as good as its assumptions about real disks. A mathematical proof is conceivable for small parts such as the record form and the recovery, and is not planned. Whether a reading is right remains a decision of historians.
 
