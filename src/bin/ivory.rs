@@ -16,7 +16,7 @@ const USAGE: &str = "Usage:
   ivory check SCRIPT...                      ask the questions of scripts and compare the answers
   ivory load SCRIPT DATABASE                 create a database from the records of a script
   ivory log DATABASE                         list the revisions
-  ivory ask DATABASE QUESTION [--at N] [--as AGENT] [--without INTERPRETATION]
+  ivory ask DATABASE QUESTION [--at N] [--as AGENT] [--without INTERPRETATION] [--effort]
   ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
 
 A question reads: find ?who where sale buyer ?who
@@ -68,14 +68,17 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
         ["ask", database, question, options @ ..] => {
             let store = Store::open(Path::new(database))?;
             let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
-            let mut without = BTreeSet::new();
-            for option in options.chunks(2) {
-                match option {
-                    ["--at", number] => revision = number.parse()?,
-                    ["--as", agent] => perspective = Perspective::AdoptedBy(Id::from(*agent)),
-                    ["--without", id] => {
-                        without.insert(Id::from(*id));
+            let (mut without, mut effort) = (BTreeSet::new(), false);
+            let mut options = options.iter();
+            while let Some(option) = options.next() {
+                let mut value = || options.next().ok_or(USAGE);
+                match *option {
+                    "--at" => revision = value()?.parse()?,
+                    "--as" => perspective = Perspective::AdoptedBy(Id::from(*value()?)),
+                    "--without" => {
+                        without.insert(Id::from(*value()?));
                     }
+                    "--effort" => effort = true,
                     _ => return Err(USAGE.into()),
                 }
             }
@@ -83,6 +86,13 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             let view = View::without(&state, &perspective, &without);
             let answer = ask(&view, &parse_question(question)?)?;
             print!("{}", show_answer(&answer, true));
+            if effort {
+                let took = answer.effort;
+                println!(
+                    "effort: {} of {} interpretations matter, {} combinations, {} + {} steps",
+                    took.relevant, took.usable, took.combinations, took.search, took.steps
+                );
+            }
         }
         ["why", database, id] => {
             let store = Store::open(Path::new(database))?;

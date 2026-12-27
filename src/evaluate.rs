@@ -229,6 +229,8 @@ pub struct Model<'a> {
     /// Positions of the facts by property, by whether they are denied, and by subject.
     index: BTreeMap<String, [BTreeMap<Id, Vec<usize>>; 2]>,
     steps: Cell<usize>,
+    /// The steps that led to these facts.
+    earlier: usize,
     same: BTreeMap<Id, BTreeMap<Id, Reasons>>,
     different: BTreeMap<(Id, Id), Reasons>,
     /// Interpretations that contradict each other, in an exact evaluation.
@@ -384,6 +386,8 @@ impl<'a> Evaluator<'a> {
                 if steps > MAX_STEPS {
                     return Err(Endless::Rules);
                 }
+                model.earlier = steps;
+                model.steps.set(0);
                 if next == derived {
                     gaps.extend(open);
                     break;
@@ -395,6 +399,7 @@ impl<'a> Evaluator<'a> {
                 unread.clear();
                 let facts = settled.iter().chain(&derived).cloned().collect();
                 model = self.build(facts, &mut unread);
+                model.earlier = steps;
             }
             settled.extend(derived);
         }
@@ -449,6 +454,7 @@ impl<'a> Evaluator<'a> {
             facts: Vec::new(),
             index: BTreeMap::new(),
             steps: Cell::new(0),
+            earlier: 0,
             same: BTreeMap::new(),
             different: BTreeMap::new(),
             conflicts: Vec::new(),
@@ -1011,6 +1017,11 @@ impl Model<'_> {
     }
 
     /// Whether the evaluation took too long and left something out.
+    /// How many recorded or derived facts were looked at so far.
+    pub fn effort(&self) -> usize {
+        self.earlier + self.steps.get()
+    }
+
     pub fn exhausted(&self) -> bool {
         self.steps.get() > MAX_STEPS
     }

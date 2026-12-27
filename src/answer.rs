@@ -61,6 +61,21 @@ pub struct Answer {
     /// Smallest sets of interpretations that cannot hold together and thereby
     /// ruled out a combination.
     pub conflicts: BTreeSet<Support>,
+    pub effort: Effort,
+}
+
+/// What it took to find an answer. The numbers are the same on every computer, so
+/// that they show whether a change makes the kernel look at more or at less.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Effort {
+    /// Interpretations looked at to find out which matter.
+    pub usable: usize,
+    /// Interpretations that matter for the question.
+    pub relevant: usize,
+    pub combinations: usize,
+    /// Facts looked at in the search for what matters, and then for the answer.
+    pub search: usize,
+    pub steps: usize,
 }
 
 /// The question has no meaningful answer or cannot be evaluated.
@@ -112,7 +127,13 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
     check_names(state, &question.conditions)?;
 
     let usable = view.usable();
-    let (relevant, choices) = relevant(view, &usable, question)?;
+    let (relevant, choices, search) = relevant(view, &usable, question)?;
+    let mut effort = Effort {
+        usable: usable.len(),
+        relevant: relevant.len(),
+        search,
+        ..Effort::default()
+    };
     let left_out: BTreeSet<&Id> = usable
         .difference(&relevant)
         .filter_map(|id| state.interpretation(id))
@@ -130,7 +151,8 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
         let Some(active) = activate(state, &relevant, &choices, &picks) else {
             continue;
         };
-        match evaluate(state, &active, question)? {
+        effort.combinations += 1;
+        match evaluate(state, &active, question, &mut effort.steps)? {
             Ok(mut part) => {
                 // What was left out as irrelevant is no gap.
                 part.1.retain(
@@ -146,6 +168,7 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
     Ok(Answer {
         outcomes: summarise(&choices, combinations),
         conflicts,
+        effort,
     })
 }
 
@@ -168,10 +191,12 @@ fn evaluate(
     state: &State,
     active: &BTreeSet<Id>,
     question: &Question,
+    steps: &mut usize,
 ) -> Result<Result<Part, Support>, Refusal> {
     let mut gaps = BTreeSet::new();
     let model = Evaluator::new(state, active, true)?.derive(&mut gaps)?;
     if let Some(conflict) = model.conflicts.first() {
+        *steps += model.effort();
         return Ok(Err(conflict.clone()));
     }
     let start = Row::showing(&question.select);
@@ -191,6 +216,7 @@ fn evaluate(
         };
         rows.extend(found.into_iter().map(|row| (denied, row)));
     }
+    *steps += model.effort();
     if model.exhausted() {
         return Err(Refusal::EndlessRules);
     }
@@ -264,7 +290,7 @@ fn relevant(
     view: &View,
     usable: &BTreeSet<Id>,
     question: &Question,
-) -> Result<(BTreeSet<Id>, Vec<Choice>), Refusal> {
+) -> Result<(BTreeSet<Id>, Vec<Choice>, usize), Refusal> {
     let state = view.state();
     let mut ignored = BTreeSet::new();
     let model = Evaluator::new(state, usable, false)?.derive(&mut ignored)?;
@@ -304,7 +330,7 @@ fn relevant(
             }
         }
         if before == (found.len(), choices.len()) {
-            return Ok((found, choices));
+            return Ok((found, choices, model.effort()));
         }
     }
 }
