@@ -23,7 +23,14 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 ## Open
 
-- The [plan](plan.md) for the native engine and its [design](engine-architecture.md) await the owner's agreement. No milestone has begun.
+- Milestones M0 and M1 of the [plan](plan.md) are finished. M2 and later await the owner's agreement.
+- The review of the architecture proposes the following, which awaits the owner's agreement as well. None of it changes an answer.
+  - At the beginning of M2, a commit changes the state in place and rebuilds it after a refusal, instead of copying everything. The tests for this exist.
+  - In M2, releases and decisions receive a position of their own, so that the index from grounds to what rests on them can name them. The owner then also decides whether someone can adopt alternatives again after releasing them.
+  - At the beginning of M3, the evaluation receives the selected interpretations instead of walking through all of them, and an answer names the interpretations that matter and not only their number.
+  - Before M3, `narrow` in `evaluate.rs` is divided into its exact and its coarse form, and more planted faults strike the first pass. Two separate evaluations would be a mistake, because both have to follow the same rules.
+  - With M5, `script` is divided into the notation of records and the checking of cases, because `store` and `script` need each other at present. `log` receives an error type of its own.
+  - Before a rule for records becomes stricter, a file that violates it has to be told apart from a damaged one.
 - Two sets of documents could be reduced, which deletes files and therefore needs the owner's agreement.
   - The [design](design.md) and the [website specification](website-specification.md) could become one document `website.md`. From the design it would take fonts, palette, form of the controls and the note that the interface for agents needs its own design. From the website specification it would take the table of sections, the rules for the temporal example and the list for acceptance.
   - The temporal experiment could be retired with its [specification](temporal-specification.md), code, tests and workflow, once its case passes as a case file of the kernel. Its version policy, its rule against silent repair and its equivalence relations would first move to the engine architecture and to [Testing](testing.md).
@@ -33,6 +40,39 @@ Entries record substantive transitions and the evidence behind them. Future work
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-27 test bench and native file
+
+The owner agreed to begin with M0 and M1 and to change two rules. An unrelated contradiction no longer takes away an answer when the question leaves a unit open, because the first pass keeps recorded units. Alternatives put forward by a machine bind a person only after adoption. No case file gave a different answer afterwards.
+
+The simple evaluation used for comparison was written anew and now knows contexts, numbers with units, years, single values, counts, complete records, withdrawals and replacements. It found three errors in the kernel, which the earlier comparison could not see.
+
+- A replacement of a withdrawn interpretation did not take its place in alternatives.
+- If the occasion of a count was only possible, the count itself became a range although it was exact. Sums and complete records had the same error.
+- A single value recorded for one context could deny something in a context declared disjoint from it.
+
+Sixteen further seeds then showed no deviation. Random records found a fourth error, an open range of dates that was written in a way that could not be read again.
+
+The native file replaces SQLite, whose packages are removed. `rusqlite` had been the only dependency that needed a C compiler. The tests of the file revealed an error in its first draft. The checksum at the end of a commit covered the head together with the checksum of the head, and such a checksum no longer depends on the head. Two of the first planted faults passed. One was then given to the test that covers it, and one test was made stricter. All faults are noticed now.
+
+Two agents who did not know the reasoning of the author then read the code. The one on the file found among other things the following, and all of it was corrected.
+
+- After an unknown outcome, a reopened file could show a commit that a later power cut still removed. The newest header is now written again on opening and no longer only before the next commit. This changes the agreed rule that opening writes nothing.
+- A crash while the first commit was being written could leave a file that was called damaged, if creating it had also failed. The simulated disk now covers this case and a program that ends while the power stays on.
+- A sparse file could make the program reserve any amount of memory. Commits now have a greatest length.
+- A calculation with very many nested steps ended the program. It is now refused while it is read.
+
+The other one judged the architecture and advised against a rebuild. Its proposals stand under Open.
+
+The same collections were measured on one computer with both versions, once each. Asking takes the same time, because the evaluation is unchanged.
+
+| Collection | SQLite: stored, opened, size | Native file |
+|---|---|---|
+| 20,000 interpretations about families, one commit | 182 ms, 102 ms, 8.0 MiB | 166 ms, 81 ms, 1.3 MiB |
+| 10,000 pairs of names, one commit | 89 ms, 45 ms, 4.0 MiB | 82 ms, 37 ms, 0.7 MiB |
+| 1,000 commits with one claim each | 1.5 s, 161 ms, 0.3 MiB | 0.9 s, 18 ms, 3.9 MiB |
+
+The native file was measured again after the corrections, and the additional writing on opening made no clear difference. Small commits need more space, because each fills a block of 4096 bytes. The faster opening of many commits presumably comes from no longer copying the state for each of them. Counting 10,000 things took 22 seconds in both versions, because every two of them are compared. That is a further shape to be considered in M3.
 
 ### 2026-12-27 native engine decided and planned
 

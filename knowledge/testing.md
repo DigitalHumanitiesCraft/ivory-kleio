@@ -31,7 +31,7 @@ Tests use fixed inputs, complete enumeration within a stated size, or random col
 
 The [temporal case](../research-artefacts/cases/temporal-alternatives.md) states the synthetic assumptions and expected answers before implementation. The [JSON input](../research-artefacts/cases/temporal-alternatives.json) encodes those records. The exact data and operation versions belong to the temporal specification.
 
-Use rustup and the compiler declared in [rust-toolchain.toml](../rust-toolchain.toml), currently Rust 1.98.1 with rustfmt and Clippy. Cargo.lock fixes dependency resolution. A C compiler is needed for SQLite, unless an installed library is used as described in [Architecture](architecture.md). From the repository root, fetch dependencies once, then run the checks offline:
+Use rustup and the compiler declared in [rust-toolchain.toml](../rust-toolchain.toml), currently Rust 1.98.1 with rustfmt and Clippy. Cargo.lock fixes dependency resolution. No C compiler is needed. From the repository root, fetch dependencies once, then run the checks offline:
 
 ```sh
 cargo fetch --locked
@@ -57,12 +57,20 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 |---|---|---|
 | Cases | Expected answers written in the case files, for the catalogue before the first run. Every question is asked and compared completely. | [cases.rs](../tests/cases.rs), [cases/](../cases/) |
 | Rules of the kernel | The smallest example for each rule, with its expected answer | [rules.rs](../tests/rules.rs) |
-| Evaluation | A second, deliberately simple evaluation of everything at once for many random collections with rules, denials, identities, premises and alternatives. Every explanation is checked to be sufficient and minimal. | [evaluation.rs](../tests/evaluation.rs) |
+| Evaluation | A second, deliberately simple evaluation of everything at once for many random collections. It has to find the same conclusions, the same contradictory combinations and the same answers. Every explanation is checked to be sufficient, and for facts about things, chains and identity also to be minimal. | [evaluation.rs](../tests/evaluation.rs), [simple evaluation](../tests/simple/mod.rs) |
 | Numbers and dates | Day numbers and dates against a count day by day, years of several styles, all small sets of numbers against their elements | [values.rs](../tests/values.rs) |
-| Durability | A crash in the middle of a commit, a commit that fails half way, damage, foreign files, locking, and changes by other programs | [store.rs](../tests/store.rs) |
+| File | A [simulated disk](../tests/disk/mod.rs) stops or fails at every write and synchronisation, twice in a row. After a power cut it keeps every subset of the sectors that were not synchronised. Every byte of a sample is changed, and the sample is cut off at every length. | [log.rs](../tests/log.rs) |
+| Records | After every commit and every refused one, the state equals the one built anew from all commits. All case files and random records of every kind come back unchanged from the file and from the notation. Random changes to the content with a correct checksum are refused or read as what they say. | [store.rs](../tests/store.rs), [random records](../tests/random/mod.rs) |
 | Process | The built `ivory` program | [program.rs](../tests/program.rs) |
 
-The random collections come from a fixed seed. They contain no numbers, dates, contexts, single values, counts, complete records, withdrawals or replacements, so these rest on the rules and cases alone.
+The random collections come from a fixed seed. The variable `IVORY_SEED` gives another one, to search further. They contain rules, denials, identities, premises, alternatives, contexts, single values, whole numbers with units, years, thresholds, counts, complete records, withdrawals and replacements. The simple evaluation does not know fractions, months and days, sums, other calculations, a context named in a rule, reported statements and the views of persons. These rest on the rules and cases alone.
+
+Four deviations are known and left out of the comparison.
+
+- The context to which a count is limited can be one of several.
+- A count or a sum names one way to everything counted, so its grounds are not checked to be minimal.
+- A "no" rests on everything that failed, so its grounds are not compared.
+- Two rules about one unknown number are treated as independent by both evaluations, as the [core model](core-model.md#limits) states.
 
 A case can be checked and questioned by hand:
 
@@ -72,11 +80,31 @@ cargo run --locked --bin ivory -- load cases/basic-persons.ivory target/persons.
 cargo run --locked --bin ivory -- ask target/persons.ivory-db "find ?when where johann_meier died ?when"
 cargo run --locked --bin ivory -- ask target/persons.ivory-db "find ?when where johann_meier died ?when" --at 1
 cargo run --locked --bin ivory -- why target/persons.ivory-db Death1702
+cargo run --locked --bin ivory -- verify target/persons.ivory-db
+cargo run --locked --bin ivory -- export target/persons.ivory-db
 ```
 
 An expected answer in a case file may be corrected only if the case description was wrong, and with a comment that says so. If the kernel cannot give an expected answer, the file says `Not covered` with the reason.
 
-The crash is simulated by copying the file and its journal while a commit is being written. The journal records a further experiment in which the program was stopped at random moments. A power failure on real hardware has not been tested.
+The program can also end while the power stays on, and creating the file can be interrupted. After a write of many sectors failed, only its first and last changed sectors are tried in every combination. Nothing tests that the directory is synchronised.
+
+The simulated disk assumes that sectors of 512 bytes are written completely or not at all and that a successful synchronisation keeps its promise. After a failed one, programs still see the new content although it is not durable. A power failure on real hardware has not been tested.
+
+### Planted faults
+
+```sh
+python scripts/planted_faults.py
+```
+
+The script copies the repository, puts one fault at a time into a copy and runs the test that has to notice it. It fails if a test passes nevertheless, if the fault does not compile, or if the code to be replaced no longer exists. A change to such code therefore needs a change to the list.
+
+### Measurement
+
+```sh
+cargo run --release --locked --example measure -- FOLDER
+```
+
+The program creates large invented collections in an existing folder and prints how long storing, opening and asking take. It also prints how many interpretations matter and how many facts were looked at. These numbers do not depend on the computer. Observed results belong in the journal.
 
 ## Test layers of the temporal model
 
@@ -153,4 +181,4 @@ Check knowledge metadata, index coverage and repository-relative links after a r
 
 ## Engine and harness evaluation
 
-[Engine architecture](engine-architecture.md#checks) names the checks that the native engine has to pass. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.
+[Engine architecture](engine-architecture.md#checks) names the checks that the native engine has to pass. Those of the log and of the form of a record are in place. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.

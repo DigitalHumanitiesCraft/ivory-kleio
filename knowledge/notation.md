@@ -19,7 +19,7 @@ related: [core-model, testing, architecture]
 
 # Notation
 
-Records and questions are written as plain text. A script such as [the dating of a fire](../cases/quantities-3-fire.ivory) holds the records of a case, its questions and the answers expected for them. `ivory check SCRIPT` stores the records in memory, asks the questions and compares. `ivory load SCRIPT DATABASE` creates a database file from the records, and `ivory ask DATABASE "find ..."` asks a single question. What the records mean is defined in [the core model](core-model.md).
+Records and questions are written as plain text. A script such as [the dating of a fire](../cases/quantities-3-fire.ivory) holds the records of a case, its questions and the answers expected for them. `ivory check SCRIPT` stores the records in memory, asks the questions and compares. `ivory load SCRIPT DATABASE` creates a database file from the records, and `ivory ask DATABASE "find ..."` asks a single question. `ivory export DATABASE` writes all records in this notation, and `ivory verify DATABASE` checks the file. With `--effort`, `ask` also shows how much was looked at. What the records mean is defined in [the core model](core-model.md).
 
 A line at the margin opens an entry. Indented lines belong to it. A line that ends in a comma, an opening bracket, `if` or `where` continues on the next line. `#` begins a comment.
 
@@ -34,6 +34,7 @@ context legal_1641 "Law as seen from 1641" in law
 source S1 synthetic "Sale charter, 1412"       # or: historical
   S1.a "line 1" wording "Ich Cunrat ..."       # a trace: id, place, wording or feature, content
   S1.b "seal" feature "Detached and reattached"
+trace S0.c of S0 "f. 2r" wording "Item"        # a further trace of a source recorded earlier
 
 claim R1 by A from S1.a, S1.b given R0 because "Same hand"
   sale seller Cunrat                           # all claims of one entry stand and fall together
@@ -48,13 +49,16 @@ choice C2 by A at most one of R5, R6 because "..."  # possibly none
 release C1 by A because "..."
 withdraw R4 by B because "..."                 # only by its author, or a person for a machine
 adopt R3 by B because "..."                    # counts in the view of B, see `as`
+adopt C3 by B because "..."                    # a choice of a machine binds B from now on
 reject R3 by B because "..."
 
 reported Q1 Haan burned barn                   # a statement that nobody vouches for
 commit "before"                                # stores everything above as one revision
 ```
 
-Every id is used once in a script, across all kinds of record. Ids and names begin with a letter and contain letters, digits, `_`, `-`, `.` and `'`. Things of the past need no entry of their own.
+Every id is used once in a script, across all kinds of record. Ids and names begin with a letter and contain letters, digits, `_`, `-`, `.`, `/` and `'`. A word that has a meaning of its own at a place, such as `if` after a value or `single` at the beginning of a claim, cannot be used there as a name. Things of the past need no entry of their own.
+
+In quoted text a backslash gives the next character another meaning. `\"` is a quotation mark, `\\` a backslash, `\n` a new line, `\t` a tab, `\r` a carriage return and `\u{E9}` the character with this number.
 
 ## Claims
 
@@ -79,7 +83,7 @@ Every id is used once in a script, across all kinds of record. Ids and names beg
 | `"dono dedit"` | Text |
 | `40`, `1/2`, `0.5` | A number |
 | `40 [lb]` | An amount in a unit. The unit is a context. |
-| `13..15`, `3150..`, `..60` | One number somewhere in the range |
+| `13..15`, `3150..`, `..60`, `..` | One number somewhere in the range. Two dots alone stand for any number. |
 | `3 \| 5..7` | One number among these |
 | `1412-10-16 @modern`, `1412-10 @modern`, `1412 @modern` | A date, as exact as the source gives it. The style is a context. |
 | `1346..1346-02-20 @court` | One day somewhere between the beginning of the first and the end of the second date. A month in which the year begins lies in two parts. |

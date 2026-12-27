@@ -35,7 +35,7 @@ The first version had no rules, so every conclusion had to be entered as a claim
 | Interpretation | One or more claims with their traces and premises, agent, date and grounds | A trace, a premise or an open declaration as an assumption |
 | Reported statement | What a source or a person is said to have said. Nobody vouches for it. | |
 | Alternatives | Interpretations of which exactly one or at most one holds | At least two members. A member that presupposes another one can never be the one that holds. |
-| Decision | Adoption, rejection or withdrawal of an interpretation, with grounds | See rule 4 and 5 |
+| Decision | Adoption, rejection or withdrawal of an interpretation, or adoption of alternatives, with grounds | See rules 4, 5 and 7 |
 | Release | Sets alternatives aside | See rule 7 |
 
 All claims of one interpretation stand and fall together. What someone may want to dispute separately has to be recorded separately. Claims have seven forms.
@@ -54,13 +54,13 @@ Things of the past are not registered. An event, a person, a sheet of paper or a
 
 ## Rules of the kernel
 
-1. Records are added and never changed. A record refers only to earlier records, so premises cannot form a circle.
+1. Records are added and never changed. A record refers only to earlier records, so premises cannot form a circle. What the [notation](notation.md) cannot express is refused, so that everything stored can be written out again.
 2. A commit is stored completely or not at all. Every earlier revision can be read again.
 3. An interpretation falls when one of its premises is withdrawn, replaced or otherwise unusable.
 4. Withdrawing and replacing change the open view. They are reserved for the author, and for persons where a machine is the author. Others can reject an interpretation for themselves or record a different one.
 5. Only persons adopt or reject. A machine can propose, and withdraw what it proposed.
 6. Of a chain of replacements only the last one that stands holds. A replacement takes the place of its predecessor in alternatives.
-7. Alternatives bind every view until their author releases them. Any other person can release them for their own view.
+7. Alternatives bind the open view and the view of every person until their author releases them. Any other person can release them for their own view. Alternatives put forward by a machine bind the view of a person only after that person has adopted them, and then until that person releases them.
 8. Two names may belong to one thing unless someone says otherwise. Counting, adding and comparing take this into account.
 9. Silence is no denial and no zero, unless someone claims that a record is complete. The denial then rests on that claim. A complete record is read by name.
 10. A statement for a wider context also applies in the narrower ones. A contrary statement for the narrower context therefore contradicts it. An exception has to be recorded by limiting the general statement. Contexts are taken to overlap unless someone claims that they are disjoint.
@@ -108,8 +108,7 @@ The case files showed the following limits. Each is a property of the present pr
 - Two conditions on the same unknown number are evaluated independently. If an age is known only as a range, one rule can conclude "old" and another "new", and both are reported as possible although they exclude each other. Within one question or rule, a comparison does narrow the number for the conditions after it. A number compared with itself through two variables is likewise treated as two numbers.
 - A contradiction excludes a combination of alternatives as a whole. If it concerns one context, the answer for other contexts under this combination is withheld as well.
 - The lowest number of things is the size of the largest group in which every two are known to differ. Where the known differences form a ring, the true lower bound can be higher.
-- An unrelated contradiction can take away an answer if the question leaves a unit open. [Engine architecture](engine-architecture.md#selection) gives an example.
-- Alternatives put forward by a machine divide the view of every person, as rule 7 states.
+- Whoever has released alternatives for their own view cannot bind themselves to them again. A later adoption is accepted and has no effect.
 - An interpretation has no grade. "Probably" can be written in the grounds and does not affect an answer.
 - Who made a claim, how many independent supports a finding has, and whether a claim has been adopted cannot be asked in the notation. The answer lists the interpretations, and `why` shows their authors and traces.
 - A question that rests on a false presupposition, such as the owner of a volume that did not yet exist, is answered with no or nothing. The kernel does not name the presupposition.
@@ -118,4 +117,4 @@ The case files showed the following limits. Each is a property of the present pr
 - The validity of a statement has no time span of its own. It has to be modelled through things with a beginning and an end.
 - Adding over nothing gives no answer, while counting over a complete record gives zero.
 - The evaluation can name more grounds than needed, and which ones depends on the order in which facts are found. [Engine architecture](engine-architecture.md#known-difficulty) gives an example.
-- Everything is held in memory, and every combination of relevant alternatives is evaluated in full. A question is refused beyond 4096 combinations, 500 rounds of rules, 200,000 facts or one million steps, and at most 32 separate sets of grounds are named. The constants stand in `answer.rs` and `evaluate.rs`. Simple collections stay fast up to this limit, while long chains and many open choices reach it early.
+- Everything is held in memory, and every combination of relevant alternatives is evaluated in full. A question is refused beyond 4096 combinations, 500 rounds of rules, 200,000 facts or one million steps, and at most 32 separate sets of grounds are named. The constants stand in `answer.rs` and `evaluate.rs`. Simple collections stay fast up to this limit, while long chains and many open choices reach it early. Counting thousands of things is slow, because every two of them are compared.

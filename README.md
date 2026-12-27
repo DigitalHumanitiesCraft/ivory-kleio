@@ -8,7 +8,7 @@ Ivory KLEIO investigates how source evidence, historical context and uncertainty
 
 ## Current status
 
-This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and the rules by which people draw conclusions. It answers a question separately for every combination of open readings that can hold together. [Difficult cases](research-artefacts/cases/catalogue/README.md) on texts, places, events, quantities and theory test it. They are invented. A further case holds one page of a real store book. A [comparison](research-artefacts/sql-comparison/README.md) with ten of the cases in SQLite shows what an existing database can and cannot take over. The [native engine](knowledge/engine-architecture.md) that will replace SQLite and the agent harness are not implemented yet. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
+This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and the rules by which people draw conclusions. It answers a question separately for every combination of open readings that can hold together. [Difficult cases](research-artefacts/cases/catalogue/README.md) on texts, places, events, quantities and theory test it. They are invented. A further case holds one page of a real store book. A [comparison](research-artefacts/sql-comparison/README.md) with ten of the cases in SQLite shows what an existing database can and cannot take over. Records are kept in a file format of our own, which is tested against simulated crashes. The indexes and the selection of the [native engine](knowledge/engine-architecture.md) and the interface for agents are not implemented yet. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
 
 Start with the [scientific one-pager](research-artefacts/ivory-kleio-proposal.md) for the argument, the [knowledge index](knowledge/INDEX.md) for maintained documentation, or the [work plan](knowledge/plan.md) for next work.
 
@@ -46,7 +46,7 @@ The model can propose interpretations, query plans and explanations. The kernel 
 
 Model confidence does not directly quantify historical certainty. Retained model outputs document what occurred, while a new invocation may produce a different proposal. The kernel remains callable independently of an LLM.
 
-The [architecture](knowledge/architecture.md) describes these boundaries. Records are stored in SQLite until the native storage described in the [plan](knowledge/plan.md) replaces it. The general information model and the harness runtime remain open.
+The [architecture](knowledge/architecture.md) describes these boundaries. The [plan](knowledge/plan.md) names the next steps of the database. The general information model and the harness runtime remain open.
 
 ## Prototype and website
 

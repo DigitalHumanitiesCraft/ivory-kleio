@@ -54,7 +54,7 @@ The general specification retains provisional research requirements. The tempora
 
 `site/` contains the website source. Its preparation script renders selected canonical documents and the corpus into ignored generated Markdown. [Build this website](../site/src/content/docs/contributing/website.md) describes maintenance.
 
-`src/` contains the prototype, whose modules [Architecture](architecture.md#kernel-prototype) lists, and `src/bin/ivory.rs` makes it available on the command line. `cases/` holds its cases. `src/temporal.rs` and `src/bin/ivory-temporal.rs` contain the earlier year experiment. `tests/` checks both contracts, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`, where mutation reports also live. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
+`src/` contains the prototype, whose modules [Architecture](architecture.md#kernel-prototype) lists, and `src/bin/ivory.rs` makes it available on the command line. `cases/` holds its cases. `src/temporal.rs` and `src/bin/ivory-temporal.rs` contain the earlier year experiment. `examples/measure.rs` measures large invented collections, and `scripts/planted_faults.py` checks the tests. `tests/` checks both contracts, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`, where mutation reports also live. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
 
 The root [AGENTS.md](../AGENTS.md) provides the shared action layer. [CLAUDE.md](../CLAUDE.md) routes to it for runtimes that load that filename.
 

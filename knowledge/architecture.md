@@ -19,7 +19,7 @@ related: [engine-architecture, specification, temporal-specification, research-m
 
 # Architecture
 
-This document describes the code as it is. The Rust library contains a prototype of the general historical kernel with a query notation, stored in SQLite, and the earlier temporal experiment. The native storage and indexes that will replace SQLite are described in [Engine architecture](engine-architecture.md). The documentation website is implemented with Astro and Starlight.
+This document describes the code as it is. The Rust library contains a prototype of the general historical kernel with a query notation and a file format of its own, and the earlier temporal experiment. The indexes and the selection that are to follow are described in [Engine architecture](engine-architecture.md). The documentation website is implemented with Astro and Starlight.
 
 ## Components
 
@@ -27,9 +27,9 @@ This document describes the code as it is. The Rust library contains a prototype
 |---|---|---|
 | Temporal reference model | Synthetic year interpretations, validated possibility queries and JSON snapshots | Implemented |
 | General historical kernel | Claims with grounds, disputable rules, alternatives, contradictions and reasons | Prototype |
-| Persistence | SQLite file with revisions and records that are only ever added | Prototype, to be replaced by the native log |
+| Persistence | A log of our own to which commits are only ever added | Prototype |
 | Query notation | Records and questions as text | Prototype |
-| Native engine | Log, indexes, selection and changes | Proposed in [Engine architecture](engine-architecture.md) |
+| Native engine | Indexes, selection and changes | Proposed in [Engine architecture](engine-architecture.md) |
 | Agent interface | JSON, a guide and a protected mode for harnesses that already exist | Proposed in [Engine architecture](engine-architecture.md#use-through-an-agent) |
 | Agent harness of the project | Context selection, workflow state and recorded feedback beyond what existing harnesses offer | Idea, decided after experience with the interface |
 | LLM | Candidate interpretations, query plans and explanations | Proposed integration |
@@ -52,7 +52,9 @@ Invalid input, unsupported or undefined operations, absent evidence and valid re
 |---|---|
 | `record` | What is stored |
 | `state` | Content at one revision and the conditions a record must meet |
-| `store` | Commits, revisions and the file |
+| `store` | Commits, revisions and the state that follows from them |
+| `log` | The file, its lock and what is left of it after a crash. It knows nothing about records. |
+| `codec` | The form of a record in the file |
 | `view` | Which interpretations and alternatives count for whom |
 | `evaluate` | What follows from interpretations taken to hold, with reasons and contradictions |
 | `answer` | What matters for a question, the combinations of alternatives, and their summary |
@@ -61,13 +63,13 @@ Invalid input, unsupported or undefined operations, absent evidence and valid re
 
 Evaluation derives facts by applying every rule until nothing changes. Rules that count, or that conclude from what a complete record lacks, wait until everything they look at has been derived, and a rule that would count its own result is refused. Each fact keeps the smallest sets of interpretations that lead to it, as in the assumption-based system of de Kleer (1986), described in the [reading note](../research-artefacts/reading-notes/database-techniques.md).
 
-A question is evaluated twice. A first pass replaces every number and date by an unknown one and takes all alternatives together. It decides which interpretations and alternatives can matter, and is meant to err only by including too many. The exact pass then runs once for each combination of the alternatives that matter. The number of combinations is limited, and a question that exceeds the limit is refused.
+A question is evaluated twice. A first pass replaces every number and date by an unknown one, keeps the units that are recorded, and takes all alternatives together. It decides which interpretations and alternatives can matter, and is meant to err only by including too many. The exact pass then runs once for each combination of the alternatives that matter. The number of combinations is limited, and a question that exceeds the limit is refused.
 
-A database is one SQLite file. [Its schema](../src/schema.sql) has a table of revisions and a table of records, each record in JSON. Conclusions are never stored. A commit is one transaction, so after a crash it is there completely or not at all. Triggers refuse to change or delete what is stored, which keeps other programs from doing so by accident. On opening, the program reads all records and checks them again, because other programs can write to the file. Damage is reported without repair. SQLite keeps no checksums, so a changed letter inside a wording is not noticed. The program locks the file while it has it open.
+A database is one file. [Engine architecture](engine-architecture.md#log) describes its layout, the order of writing and what is accepted on opening. Conclusions are never stored. On opening, the program reads all records and checks them again, and afterwards it holds everything in memory. Damage is reported without repair. The program locks the file while it has it open, so that two programs cannot read it at the same time either.
 
-SQLite replaced a text file of our own on 2026-12-27 and stays until the native log has passed its checks. It takes over atomic writing, recovery and locking, and other programs can read the records with SQL. The database holds everything in memory after opening.
+The place where the log writes is a trait with four operations, namely length, read, write and synchronise. The program uses a file, and the tests use a simulated disk that forgets what was not synchronised.
 
-The SQLite source is compiled along with the program, which needs a C compiler. With `--no-default-features` the program uses an SQLite library that is already installed. Version 3.45.3 or later is required, built to initialise itself, which the library shipped with Python for Windows is not.
+Before a commit is stored, it is written in the notation, read again and compared. What does not come back unchanged is refused, so that `export` never fails on something stored.
 
 Numbers are exact fractions from `num-rational`, because sums of pence and dollars are not exact in floating point.
 
@@ -104,12 +106,14 @@ Shared Astro components and a custom stylesheet implement the specification layo
 | `research-artefacts/` | Corpus, proposal, reading notes and acceptance cases |
 | `src/` | Rust kernel prototype and temporal reference model |
 | `src/bin/ivory.rs` | Command line of the prototype |
+| `examples/measure.rs` | Large invented collections and how long they take |
+| `scripts/planted_faults.py` | Puts faults into copies of the code and checks that a test notices them |
 | `cases/` | Records, questions and expected answers in the notation |
 | `src/bin/ivory-temporal.rs` | File-based save, reopen and query program |
 | `tests/` | Contract, finite-model, fixed-reference and actual process checks |
 | `tests/fixtures/` | Frozen inputs and independently authored expected results |
 | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` | Package, resolved dependencies and compiler version |
-| `.github/workflows/rust.yml` | Linux and Windows checks for the temporal experiment |
+| `.github/workflows/rust.yml` | Checks on Linux and Windows, and the planted faults |
 | `.cargo/mutants.toml`, `.github/workflows/mutations.yml` | Bounded mutation audit configuration and manual workflow |
 | `site/src/` | Authored pages, components and styles |
 | `site/scripts/` | Source synchronisation, content checks and built-link validation |

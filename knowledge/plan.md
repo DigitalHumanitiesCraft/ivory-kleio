@@ -146,7 +146,9 @@ Exit condition. The measurement and the decision are in the journal.
 
 | Milestone | Status | Notes |
 |---|---|---|
-| M0 to M8 | pending | Proposed on 2026-12-27 |
+| M0 | done | 2026-12-27, results in the [journal](journal.md) |
+| M1 | done | 2026-12-27, SQLite is removed |
+| M2 to M8 | pending | Proposed on 2026-12-27 |
 
 ## Work beside the engine
 
@@ -161,11 +163,11 @@ Exit condition. The measurement and the decision are in the journal.
 | Decision | Needed before | Proposal |
 |---|---|---|
 | May the engine answer a question that the present evaluation refuses because of its limits on work? | M3 | Yes. The reverse is an error. |
-| May an unrelated contradiction take away an answer, as in the [example of the thaler](engine-architecture.md#selection)? | M0 | No. The first pass should keep units that are recorded exactly. |
-| Do alternatives put forward by a machine bind the view of a person who has not adopted them? | M0 | No. This changes rule 7 of the [core model](core-model.md#rules-of-the-kernel). |
 | Is the earlier temporal experiment retired? | none | Yes, after its case has been entered as a case file. The journal lists what has to be kept. |
 | Which grounds are named if several are correct? | M7 | All minimal ones, up to the limit |
 
 ## Deviations
+
+On 2026-12-27 the owner agreed to begin with M0 and M1, to the layout of the file, and to two changes of the reference. The first pass keeps recorded units, and alternatives of a machine bind a person only after adoption. No SQLite file with research data was known, so nothing had to be exported before the change.
 
 The order of M2 to M4 is fixed, because each uses the previous one. M5 and M6 can move. A milestone is never reported as finished while one of its checks fails or was left out.

@@ -77,7 +77,7 @@ A researcher asks an agent to propose an interpretation, inspects its evidence a
 
 ## Minimum prototype
 
-The [core model](core-model.md) and its [cases](../cases/) define the general prototype. The first native engine has to give the same answers from its own storage and indexes, and the [plan](plan.md) states how this is checked. The earlier temporal experiment addresses H01, H02, one possibility predicate under H05 and a JSON round trip under H08, and its [temporal specification](temporal-specification.md) owns that contract. General historical validity and adoption of a domain baseline remain open.
+The [core model](core-model.md) and its [cases](../cases/) define the general prototype. Its storage is native. The indexes and the selection to come have to give the same answers, and the [plan](plan.md) states how this is checked. The earlier temporal experiment addresses H01, H02, one possibility predicate under H05 and a JSON round trip under H08, and its [temporal specification](temporal-specification.md) owns that contract. General historical validity and adoption of a domain baseline remain open.
 
 ## Website and later integration
 
