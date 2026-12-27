@@ -47,7 +47,7 @@ The general specification retains provisional research requirements. The tempora
 
 ## Storage zones
 
-`knowledge/` contains maintained project knowledge. `research-artefacts/` contains the [corpus inventory](../research-artefacts/corpus.csv), reading records and synthetic cases. [Source material](../source-material/README.md) records acquisition and reuse. Local downloads use the ignored `source-material/local/` location.
+`knowledge/` contains maintained project knowledge. `research-artefacts/` contains the [corpus inventory](../research-artefacts/corpus.csv), reading records and cases. The temporal and agent cases are synthetic, and the [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) is a draft on a historical source. [Source material](../source-material/README.md) records acquisition and reuse. Local downloads use the ignored `source-material/local/` location.
 
 `site/` contains the website source. Its preparation script renders selected canonical documents and the corpus into ignored generated Markdown. [Build this website](../site/src/content/docs/contributing/website.md) describes maintenance.
 

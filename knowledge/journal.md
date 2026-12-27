@@ -13,7 +13,7 @@ template:
 status: active
 language: en
 created: 2026-09-05
-updated: 2026-12-17
+updated: 2026-12-27
 related: [project, specification, plan]
 ---
 
@@ -24,9 +24,16 @@ Entries record substantive transitions and the evidence behind them. Future work
 ## Open
 
 - The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
-- This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-17 showed no conflicts. Before the merge the exclusion list needs the Rust sources, tests and Cargo files, because the branch build would otherwise publish them.
+- This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-27 conflicts in the index, the journal and the specification, because `main` gained epics and user stories on 2026-12-25. Before the merge the exclusion list needs the Rust sources, tests and Cargo files, because the branch build would otherwise publish them.
+- The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review. The comparison with PostgreSQL and ProvSQL follows its acceptance.
 
 ## Entries
+
+### 2026-12-27 first contract on a historical source drafted
+
+The owner asked how to develop a database for historical information in Rust and commissioned the first step as a draft. `CASE-STAG-001` states six entries, five readings and five questions with expected answers on page 75 of the Stagville blotter. An LLM agent compared the entries with the page image. No person has verified them. The arithmetic is recomputed by a script beside the case. No operation was implemented, and the readings are not adopted.
+
+The contract places a comparison with existing database systems before the kernel. The approaches recorded so far in hist-info-model are mainly ontologies, graph and document models. Database research on uncertainty and lineage has not been read for this project.
 
 ### 2026-12-17 published pages checked
 
