@@ -1,0 +1,118 @@
+# Korn that crosses from one book into another: whose usage does a copied word follow?
+# All material is invented.
+
+on 2026-12-27
+agent Editor person "The editor of this case"
+agent Tollmar person "Agnes Tollmar"
+agent Eckloh person "Bertram Eckloh"
+context malter "Malter"
+
+source S1 synthetic "Rent book of the abbey of St Aegidien, 1487, folio 1"
+  S1.a "rule" wording "In disem buch haist korn rocken."
+source S2 synthetic "Book of the miller Hensel Prugk, 1487, front leaf"
+  S2.a "rule" wording "Korn haiss ich dinckel."
+source S3 synthetic "Rent book, folio 8"
+  S3.a "entry" wording "Item von Obernaw v malter korn."
+source S4 synthetic "Miller's book, folio 3"
+  S4.a "entry" wording "Item gen sant Gilgen iij malter korn."
+source S5 synthetic "Rent book, folio 9"
+  S5.a "entry" wording "Item auß des mulners buch geschriben, iij malter korn."
+source S6 synthetic "Letter of the abbot of St Aegidien to a bailiff, 1487"
+  S6.a "request" wording "Schick mir ij malter korn."
+
+claim Usage by Editor from S1.a, S2.a because "What each book says about its own word"
+  rent_book korn_means rye
+  millers_book korn_means spelt
+claim Meaning by Editor assumed because "A word means what it means in the usage that it follows"
+  ?entry grain ?grain if ?entry word korn, ?entry follows ?usage, ?usage korn_means ?grain
+claim Entries by Editor from S3.a, S4.a, S5.a because "The entries as written"
+  entry_S3 in_book rent_book
+  entry_S3 word korn
+  entry_S3 figure 5
+  entry_S3 records delivery_S3
+  entry_S4 in_book millers_book
+  entry_S4 word korn
+  entry_S4 figure 3
+  entry_S4 records delivery_S4
+  entry_S5 in_book rent_book
+  entry_S5 word korn
+  entry_S5 figure 3
+  entry_S5 records delivery_S5
+  distinct entry_S3, entry_S4, entry_S5
+  distinct delivery_S3, delivery_S4
+claim Letter by Editor from S6.a because "A request and no delivery"
+  letter_S6 word korn
+  letter_S6 requests 2
+claim W1 by Tollmar assumed because "Both books use the same Malter"
+  ?entry quantity ?n [malter] if ?entry figure ?n, ?entry in_book ?book
+  ?delivery delivered ?n [malter] if ?entry records ?delivery, ?entry quantity ?n [malter]
+claim W2 by Tollmar assumed because "Folios 8 and 9 contain only the entries S3 and S5"
+  entry_S3 on_leaves folios_8_and_9
+  entry_S5 on_leaves folios_8_and_9
+claim R1 by Tollmar from S3.a, S1.a because "The word follows the rule of the book"
+  entry_S3 follows rent_book
+claim R2 by Tollmar from S4.a, S2.a because "The word follows the miller's own usage"
+  entry_S4 follows millers_book
+claim R3 by Tollmar from S5.a, S4.a because "auß des mulners buch"
+  delivery_S5 is delivery_S4
+claim R4 by Tollmar from S5.a, S2.a given R3 because "The scribe copied the miller's word"
+  entry_S5 follows millers_book
+claim R5 by Eckloh from S5.a, S1.a because "The word follows the rule of the book in which it stands"
+  entry_S5 follows rent_book
+choice Word by Editor one of R4, R5 because "Each excludes the other"
+commit "before S7"
+
+source S7 synthetic "Slip belonging to the rent book, found later"
+  S7.a "sum" wording "Summa der zwaier bleter viij vnd ix, rocken v malter, dinckel iij malter."
+claim Slip by Editor from S7.a because "The sums as written"
+  slip total_of_rye 5
+  slip total_of_spelt 3
+claim R6 by Tollmar from S7.a given W2, Slip because "The rye of the slip is used up by folio 8, and the spelt equals folio 9"
+  entry_S5 grain spelt if entry_S3 grain rye, entry_S3 figure ?a, slip total_of_rye ?a, entry_S5 figure ?b, slip total_of_spelt ?b
+withdraw R5 by Eckloh because "He accepts R6"
+commit "S7"
+
+ask "1. How much rye do folios 8 and 9 record?" at "before S7"
+  find ?rye where ?rye := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain rye)
+  -> R4: ?rye = 5 [malter]
+  -> R5: ?rye = 8 [malter]
+# Not covered: question 1 in its direct form for spelt under R5. The expected answer is 0. A sum
+# over no entries is answered with `nothing`, and W2, that the leaves hold no other entries, cannot
+# be stated so that it makes the sum complete. The question below subtracts the rye from the whole.
+ask "1. How much is recorded that is not rye?" at "before S7"
+  find ?spelt where ?all := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain ?any), ?rye := sum ?f quantity of (?f on_leaves folios_8_and_9, ?f grain rye), ?spelt := ?all - ?rye
+  -> R4: ?spelt = 3 [malter]
+  -> R5: ?spelt = 0 [malter]
+ask "2. How much grain of any kind do they record?" at "before S7"
+  find ?n where ?n := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain ?any)
+  -> always: ?n = 8 [malter]
+ask "3. How much grain do the two books attest as delivered to the abbey?" at "before S7"
+  find ?n where ?n := sum ?d delivered of (?e records ?d)
+  -> always: ?n = 8 [malter]
+ask "3. In how many deliveries?" at "before S7"
+  find ?n where ?n := count ?d of (?e records ?d)
+  -> always: ?n = 2
+ask "4. Which grain does the abbot ask for?" at "before S7"
+  find ?grain where letter_S6 grain ?grain
+  -> always: nothing
+ask "5. How much rye?" at "S7"
+  find ?rye where ?rye := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain rye)
+  -> always: ?rye = 5 [malter]
+ask "5. How much spelt?" at "S7"
+  find ?spelt where ?spelt := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain spelt)
+  -> always: ?spelt = 3 [malter]
+ask "5. Which grain in which entry of the rent book?" at "S7"
+  find ?e, ?grain where ?e in_book rent_book, ?e grain ?grain
+  -> always: ?e = entry_S3, ?grain = rye; ?e = entry_S5, ?grain = spelt
+ask "5. Why spelt in S5?" at "S7"
+  find ?grain where entry_S5 grain ?grain
+  -> always: ?grain = spelt because Entries Meaning R1 R6 Slip Usage W2
+ask "5. Question 2 again" at "S7"
+  find ?n where ?n := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain ?any)
+  -> always: ?n = 8 [malter]
+ask "5. Question 3 again" at "S7"
+  find ?n where ?n := sum ?d delivered of (?e records ?d)
+  -> always: ?n = 8 [malter]
+ask "5. Question 4 again" at "S7"
+  find ?grain where letter_S6 grain ?grain
+  -> always: nothing

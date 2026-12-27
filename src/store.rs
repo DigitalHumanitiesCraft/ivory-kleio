@@ -12,11 +12,11 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::model::{Record, ValueKind};
-use super::state::{Invalid, State};
+use crate::record::Record;
+use crate::state::{Invalid, State};
 
 const FORMAT: &str = "ivory-history";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,10 +28,10 @@ struct Header {
 /// Records added together. Revisions count from 1; revision 0 is empty.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Commit<V> {
+pub struct Commit {
     pub revision: usize,
     pub note: String,
-    pub records: Vec<Record<V>>,
+    pub records: Vec<Record>,
 }
 
 #[derive(Debug)]
@@ -82,15 +82,15 @@ impl From<io::Error> for StoreError {
     }
 }
 
-pub struct Store<V> {
+pub struct Store {
     file: Option<File>,
-    commits: Vec<Commit<V>>,
-    state: State<V>,
+    commits: Vec<Commit>,
+    state: State,
     unwritable: bool,
     dropped_incomplete_commit: bool,
 }
 
-impl<V: ValueKind> Store<V> {
+impl Store {
     pub fn in_memory() -> Self {
         Self {
             file: None,
@@ -148,7 +148,7 @@ impl<V: ValueKind> Store<V> {
                 line: index + 2,
                 reason,
             };
-            let commit: Commit<V> =
+            let commit: Commit =
                 serde_json::from_slice(bytes).map_err(|error| damaged(error.to_string()))?;
             if commit.revision != store.revision() + 1 {
                 return Err(damaged(format!("unexpected revision {}", commit.revision)));
@@ -169,7 +169,7 @@ impl<V: ValueKind> Store<V> {
     }
 
     /// Adds all records or none, and returns the new revision once it is stored.
-    pub fn commit(&mut self, note: &str, records: Vec<Record<V>>) -> Result<usize, StoreError> {
+    pub fn commit(&mut self, note: &str, records: Vec<Record>) -> Result<usize, StoreError> {
         if self.unwritable {
             return Err(StoreError::Unwritable);
         }
@@ -201,7 +201,7 @@ impl<V: ValueKind> Store<V> {
     // Copies the state for every commit. That keeps a rejected commit from
     // leaving traces and is fast enough for a prototype. Large collections need
     // an undo list or a persistent map here.
-    fn checked(&self, records: &[Record<V>]) -> Result<State<V>, StoreError> {
+    fn checked(&self, records: &[Record]) -> Result<State, StoreError> {
         if records.is_empty() {
             return Err(StoreError::EmptyCommit);
         }
@@ -214,7 +214,7 @@ impl<V: ValueKind> Store<V> {
         Ok(state)
     }
 
-    pub fn state(&self) -> &State<V> {
+    pub fn state(&self) -> &State {
         &self.state
     }
 
@@ -222,12 +222,12 @@ impl<V: ValueKind> Store<V> {
         self.commits.len()
     }
 
-    pub fn commits(&self) -> &[Commit<V>] {
+    pub fn commits(&self) -> &[Commit] {
         &self.commits
     }
 
     /// The database as it was at an earlier revision, or `None` if there was none.
-    pub fn at(&self, revision: usize) -> Option<State<V>> {
+    pub fn at(&self, revision: usize) -> Option<State> {
         let mut state = State::default();
         for record in self
             .commits

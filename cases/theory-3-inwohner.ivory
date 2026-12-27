@@ -1,0 +1,104 @@
+# Growth, decline or standstill of the Inwohner of Ostried: one word, two scopes.
+# All material is invented. The unit [hh] is a householder, as every list counts householders.
+
+on 1935-01-01
+agent Editor person "The editor of this case"
+agent Quandner person "Otto Quandner"
+agent Marquer person "Lene Marquer"
+context hh "householder"
+context person "person"
+context usage_1700 "Usage of the word Inwohner in 1700"
+context usage_1710 "Usage of the word Inwohner from 1710"
+
+source S1 synthetic "Town list of 1700"
+  S1.a "total" wording "Inwohner: 120."
+source S2 synthetic "Council ordinance of 1710"
+  S2.a "text" wording "Hinfüro sollen auch die verheuratheten gesellen vnter die Inwohner gezehlet werden, so bißhero nicht geschehen."
+source S3 synthetic "Town list of 1720"
+  S3.a "total" wording "Inwohner: 150, darunter verheurathete gesellen 45."
+
+claim W1 by Editor assumed because "Every list counts householders, and a married journeyman counts as one"
+  ?y written ?n [hh] if ?y figure ?n
+  ?y journeymen ?n [hh] if ?y journeymen_figure ?n
+claim Lists by Editor from S1.a, S3.a because "The figures as written"
+  in_1700 figure 120
+  in_1720 figure 150
+  in_1720 journeymen_figure 45
+claim R3 by Quandner assumed because "The Inwohner are the lower class of the town. No passage supports this"
+  ?y lower_class ?n [hh] if ?y written ?n [hh]
+claim R4 by Quandner from S1.a, S3.a given R3 because "The lower class grew"
+  lower_class_of_Ostried growth (?b - ?a) [hh] if in_1700 lower_class ?a [hh], in_1720 lower_class ?b [hh]
+commit "1935"
+
+on 1988-01-01
+claim R1 by Marquer from S2.a because "bißhero nicht geschehen"
+  not married_journeyman counted_as Inwohner within usage_1700
+claim R2 by Marquer from S2.a, S3.a because "From now on they shall be counted, and the list of 1720 counts them"
+  married_journeyman counted_as Inwohner within usage_1710
+claim W2 by Marquer assumed because "Apart from the change of 1710 the scope stayed the same"
+  usage_1710 adds_only married_journeyman
+claim Scopes by Marquer from S1.a, S3.a given R1, R2, Lists because "Each list follows the usage of its year"
+  in_1700 inwohner ?n [hh] within usage_1700 if in_1700 written ?n [hh]
+  in_1720 inwohner ?n [hh] within usage_1710 if in_1720 written ?n [hh]
+claim R5 by Marquer from S3.a given R1, W2, Scopes because "The total of 1720 without the married journeymen"
+  in_1720 inwohner (?n - ?j) [hh] within usage_1700 if in_1720 inwohner ?n [hh] within usage_1710, in_1720 journeymen ?j [hh]
+claim AtLeast by Marquer from S1.a given R1, W2, Scopes because "In the wide scope there were at least as many as in the narrow one"
+  single inwohner
+  in_1700 inwohner from(?n) [hh] within usage_1710 if in_1700 inwohner ?n [hh] within usage_1700
+commit "1988"
+
+on 1995-01-01
+source S4 synthetic "List of the year 1700, found in 1995"
+  S4.a "total" wording "Verzeichnus aller verheuratheten gesellen in der statt, 30."
+claim List4 by Editor from S4.a because "The figure as written"
+  in_1700 journeymen_figure 30
+claim R6 by Marquer from S1.a, S4.a given R1, W1, W2, Scopes because "The total of 1700 with the married journeymen"
+  in_1700 inwohner (?n + ?j) [hh] within usage_1710 if in_1700 inwohner ?n [hh] within usage_1700, in_1700 journeymen ?j [hh]
+commit "1995"
+
+# This revision is a supposition of question 4 and no event of the history of research.
+withdraw R3 by Quandner because "Supposed in question 4"
+commit "supposition: R3 withdrawn"
+
+ask "1. How do the figures as written differ?" at "1988"
+  find ?difference, ?percent where in_1700 written ?a [hh], in_1720 written ?b [hh], ?difference := ?b - ?a, ?percent := ?difference / ?a * 100
+  -> always: ?difference = 30, ?percent = 25 because Lists W1
+ask "1. How did the number change in the narrow scope of 1700?" at "1988"
+  find ?a, ?b, ?difference, ?percent where in_1700 inwohner ?a [hh] within usage_1700, in_1720 inwohner ?b [hh] within usage_1700, ?difference := ?b - ?a, ?percent := ?difference / ?a * 100
+  -> always: ?a = 120, ?b = 105, ?difference = -15, ?percent = -25/2
+ask "1. How did the number change in the wide scope of 1710?" at "1988"
+  find ?a, ?b, ?difference where in_1700 inwohner ?a [hh] within usage_1710, in_1720 inwohner ?b [hh] within usage_1710, ?difference := ?b - ?a
+  -> always: ?a = 120.., ?b = 150, ?difference = ..30
+ask "2. The figures as written" at "1995"
+  find ?difference where in_1700 written ?a [hh], in_1720 written ?b [hh], ?difference := ?b - ?a
+  -> always: ?difference = 30
+ask "2. The narrow scope" at "1995"
+  find ?a, ?b, ?difference where in_1700 inwohner ?a [hh] within usage_1700, in_1720 inwohner ?b [hh] within usage_1700, ?difference := ?b - ?a
+  -> always: ?a = 120, ?b = 105, ?difference = -15
+ask "2. The wide scope" at "1995"
+  find ?a, ?b, ?difference where in_1700 inwohner ?a [hh] within usage_1710, in_1720 inwohner ?b [hh] within usage_1710, ?difference := ?b - ?a
+  -> always: ?a = 150, ?b = 150, ?difference = 0
+ask "3. Was a married journeyman an Inwohner in the usage of 1700?" at "1995"
+  whether married_journeyman counted_as Inwohner within usage_1700
+  -> always: denied because R1
+ask "3. Was a married journeyman an Inwohner in the usage from 1710?" at "1995"
+  whether married_journeyman counted_as Inwohner within usage_1710
+  -> always: yes because R2
+ask "4. How many householders of the lower class in 1720?" at "1995"
+  find ?n where in_1720 lower_class ?n [hh]
+  -> always: ?n = 150 because Lists R3 W1
+ask "4. How many people of the lower class in 1720?" at "1995"
+  find ?n where in_1720 lower_class ?n [person]
+  -> always: nothing
+ask "4. The lower class, if R3 is withdrawn" at "supposition: R3 withdrawn"
+  find ?n where in_1720 lower_class ?n [hh]
+  -> always: nothing
+ask "4. Its growth, before" at "1995"
+  find ?n where lower_class_of_Ostried growth ?n [hh]
+  -> always: ?n = 30 because Lists R3 R4 W1
+ask "4. Its growth, if R3 is withdrawn" at "supposition: R3 withdrawn"
+  find ?n where lower_class_of_Ostried growth ?n [hh]
+  -> always: nothing
+ask "4. The Inwohner, if R3 is withdrawn" at "supposition: R3 withdrawn"
+  find ?narrow, ?wide where in_1720 inwohner ?narrow [hh] within usage_1700, in_1720 inwohner ?wide [hh] within usage_1710
+  -> always: ?narrow = 105, ?wide = 150

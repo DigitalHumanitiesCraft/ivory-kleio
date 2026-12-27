@@ -1,0 +1,157 @@
+# The old man who was not yet sixty. All material is invented.
+
+on 2026-12-27
+agent Editor person "The editor"
+agent A person "Scholar A"
+agent B person "Scholar B"
+context modern "Julian calendar, year from 1 January"
+context day "day"
+context year "year"
+
+source S1 synthetic "Death notice in the parish book of Lauben"
+  S1.a "Ruedl" wording "Hanns Ruedl starb am 14 Martii 1531 im sibenzigsten jar seines alters."
+source S2 synthetic "Witness statement, 2 June 1512"
+  S2.a "Ruedl" wording "Hanns Ruedl, bey fünfzig jaren alt."
+source S3 synthetic "Watch ordinance of the town, 1505"
+  S3.a "old" wording "Alt sol in diser ordnung heissen, wer sechzig jar erfüllt hat."
+source S4 synthetic "List of householders of the market quarter, 1 May 1520, first half"
+  S4.a "whole text" wording "Hanns Ruedl, alt. Contz Pader, alt. Lienhart Voss."
+source S5 synthetic "Birth note in a family book"
+  S5.a "Voss" wording "Lienhart Voss, geborn am 10 Augusti 1456."
+
+# Each entry is a man of its own until someone identifies him with another.
+claim R1 by Editor assumed because "All dates are in modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+  year_1461 ends 1461-12-31 @modern
+claim Born by Editor assumed because "A man is born once"
+  single birth
+claim R2 by Editor from S1.a because "In the seventieth year: 69 years completed, 70 not. General rule"
+  notice_ruedl death 1531-03-14 @modern
+  notice_ruedl year_of_age 70
+  ?p birth span(?d - ?n [year] + 1 [day], ?d - (?n - 1) [year]) if ?p death ?d, ?p year_of_age ?n
+claim Witness by Editor from S2.a because "The wording gives no limits"
+  witness_ruedl stated 1512-06-02 @modern
+  witness_ruedl stated_age "bey fünfzig jaren"
+claim List by Editor from S4.a because "Entries of the list"
+  list written 1520-05-01 @modern
+  list names list_ruedl
+  list names pader
+  list names list_voss
+  list_ruedl marked "alt"
+  pader marked "alt"
+claim Ordinance by Editor from S3.a because "Whoever has completed sixty years"
+  ordinance old_from 60
+claim R3 by Editor from S1.a, S2.a, S4.a because "Only one bearer of the name is known"
+  notice_ruedl is witness_ruedl
+  notice_ruedl is list_ruedl
+claim R6 by Editor from S4.a, S5.a because "One man"
+  note_voss birth 1456-08-10 @modern
+  note_voss is list_voss
+claim R8 by Editor from S4.a because "The writer names every householder but did not mark everyone who was old"
+  list names_every_householder "yes"
+  not list marks_every_old_man "yes"
+
+# Question 4 decides the sense of "alt" entry by entry, so R4 and R5 are recorded for each entry.
+claim Senses by Editor assumed because "An entry uses the word in one sense"
+  single alt_means
+claim Sense_60 by Editor given Ordinance because "What the sense of the ordinance says about the birth"
+  ?p birth until(?d - ?n [year]) if ?p alt_means of_the_ordinance, list written ?d, ordinance old_from ?n
+  distinct of_the_ordinance, the_elder
+claim R4.ruedl by A from S4.a, S3.a because "Alt is used in the sense of the ordinance"
+  list_ruedl alt_means of_the_ordinance
+claim R4.pader by A from S4.a, S3.a because "Alt is used in the sense of the ordinance"
+  pader alt_means of_the_ordinance
+claim R5.ruedl by B from S4.a because "Alt means the elder"
+  list_ruedl alt_means the_elder
+claim R5.pader by B from S4.a because "Alt means the elder"
+  pader alt_means the_elder
+choice Alt.ruedl by Editor one of R4.ruedl, R5.ruedl because "Two senses of alt"
+choice Alt.pader by Editor one of R4.pader, R5.pader because "Two senses of alt"
+commit "S1 to S5"
+
+source S6 synthetic "Second half of the list of householders"
+  S6.a "Ruedl" wording "Hanns Ruedl der jung."
+  S6.b "whole text" feature "No other surname from the first half appears again."
+withdraw R3 by Editor because "Two men of the name are known, so its ground is gone"
+claim Namesakes by Editor from S4.a, S6.a because "Two entries of one list. The younger is marked as such, so alt marks the elder"
+  young_ruedl marked "der jung"
+  list_ruedl elder_of young_ruedl
+  list_ruedl alt_means the_elder
+  distinct list_ruedl, young_ruedl
+claim R7 by Editor assumed because "The elder of two namesakes was born before the younger"
+  ?p birth until(?d - 1 [day]) if ?p elder_of ?q, ?q birth ?d
+claim Elder_died by Editor from S1.a, S4.a because "The notice concerns the elder"
+  notice_ruedl is list_ruedl
+claim Younger_died by Editor from S1.a, S6.a because "The notice concerns the younger"
+  notice_ruedl is young_ruedl
+claim Third_man by Editor from S1.a because "The notice concerns neither"
+  distinct notice_ruedl, list_ruedl, young_ruedl
+choice Notice by Editor one of Elder_died, Younger_died, Third_man because "The name alone does not decide"
+commit "S6"
+
+ask "1. When was the Hanns Ruedl of the notice born?" at "S1 to S5"
+  find ?b where notice_ruedl birth ?b
+  -> always: ?b = 1461-03-15..1462-03-14 because R1 R2
+# A date written in a question cannot be compared, so the last day of 1461 is recorded in R1.
+ask "1. Was he born in the calendar year 1461?" at "S1 to S5"
+  whether notice_ruedl birth ?b, year_1461 ends ?end, ?b <= ?end
+  -> always: possibly
+ask "1. Had the witness completed 50 years?" at "S1 to S5"
+  whether witness_ruedl birth ?b, witness_ruedl stated ?d, ?b <= ?d - 50 [year]
+  -> always: yes because R1 R2 R3 Witness
+ask "1. Had the witness completed 51 years?" at "S1 to S5"
+  whether witness_ruedl birth ?b, witness_ruedl stated ?d, ?b <= ?d - 51 [year]
+  -> always: possibly
+ask "1. Had the witness completed 52 years?" at "S1 to S5"
+  whether witness_ruedl birth ?b, witness_ruedl stated ?d, ?b <= ?d - 52 [year]
+  -> always: no
+ask "2. Was Hanns Ruedl, alt, old in the sense of the ordinance?" at "S1 to S5"
+  whether list_ruedl birth ?b, list written ?d, ordinance old_from ?n, ?b <= ?d - ?n [year]
+  -> always: no
+  -> contradiction: Born List Ordinance R1 R2 R3 R4.ruedl Sense_60
+ask "2. Had he completed 58 years?" at "S1 to S5"
+  whether list_ruedl birth ?b, list written ?d, ?b <= ?d - 58 [year]
+  -> always: yes
+ask "2. Had he completed 59 years?" at "S1 to S5"
+  whether list_ruedl birth ?b, list written ?d, ?b <= ?d - 59 [year]
+  -> always: possibly
+ask "3. Who in the first half was certainly old in the sense of the ordinance?" at "S1 to S5"
+  find ?p where list names ?p, ?p birth ?b, list written ?d, ordinance old_from ?n, ?b <= ?d - ?n [year]
+  -> R4.pader: ?p = list_voss; ?p = pader
+  -> R5.pader: ?p = list_voss
+ask "3. When was Contz Pader born?" at "S1 to S5"
+  find ?b where pader birth ?b
+  -> R4.pader: ?b = ..1460-05-01
+  -> R5.pader: nothing
+ask "3. Had Voss completed 63 years?" at "S1 to S5"
+  whether list_voss birth ?b, list written ?d, ?b <= ?d - 63 [year]
+  -> always: yes
+ask "3. Had Voss completed 64 years?" at "S1 to S5"
+  whether list_voss birth ?b, list written ?d, ?b <= ?d - 64 [year]
+  -> always: no
+ask "3. Does the list call Voss old?" at "S1 to S5"
+  find ?mark where list_voss marked ?mark
+  -> always: nothing
+ask "4. What does alt mean in the two entries?" at "S6"
+  find ?ruedl, ?pader where list_ruedl alt_means ?ruedl, pader alt_means ?pader
+  -> R4.pader: ?ruedl = the_elder, ?pader = of_the_ordinance
+  -> R5.pader: ?ruedl = the_elder, ?pader = the_elder
+ask "4. Is the man of the notice the elder in the list?" at "S1 to S5"
+  whether notice_ruedl = list_ruedl
+  -> always: yes because R3
+ask "4. Is the man of the notice the elder in the list?" at "S6"
+  whether notice_ruedl = list_ruedl
+  -> Elder_died: yes
+  -> Younger_died or Third_man: no
+ask "4. Was Voss old in the sense of the ordinance?" at "S6"
+  whether list_voss birth ?b, list written ?d, ordinance old_from ?n, ?b <= ?d - ?n [year]
+  -> always: yes
+ask "5. Was the elder Hanns Ruedl old in the sense of the ordinance?" at "S6"
+  whether list_ruedl birth ?b, list written ?d, ordinance old_from ?n, ?b <= ?d - ?n [year]
+  -> Elder_died: no
+  -> Younger_died: possibly because List Namesakes Ordinance R1 R2 R7 Younger_died
+  -> Third_man: nothing
+ask "5. When was the man of the notice born?" at "S6"
+  find ?b where notice_ruedl birth ?b
+  -> always: ?b = 1461-03-15..1462-03-14 because R1 R2

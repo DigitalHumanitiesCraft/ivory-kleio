@@ -1,0 +1,99 @@
+# Persons: a disputed identity, contradicting judgements, reasons for absence,
+# linked hypotheses and a new find. All material is invented.
+
+on 2026-12-27
+agent Author machine "LLM agent that wrote the cases"
+agent ScholarA person "Invented scholar A"
+agent ScholarB person "Invented scholar B"
+context old_style "Julian calendar, year from 1 January"
+context year "year"
+
+source guild synthetic "Register of the weavers' guild"
+  t_guild "title" wording "Zunft der Weber"
+  t_hans "1690" wording "Hans Weber, Meister"
+  t_honourable "1702" wording "ehrbarer Meister"
+source council synthetic "Minutes of the city council"
+  t_fire "1681" wording "sind die Kirchenbücher verbrunnen"
+  t_heads "1695" wording "allein die Haushaltsvorstände"
+  t_johannes "1702" wording "Johannes Weber"
+  t_quarrel "1702, no. 4" wording "der streitbare Weber Meier"
+  t_last "1702, no. 9" wording "Meister Meier, zuletzt genannt"
+source church synthetic "Church books of St. Martin"
+  t_stain "1683, no. 4" feature "The day is covered by a stain."
+  t_mother "1683, no. 9" wording "mater Anna"
+  t_berger "1680, no. 2" wording "Anna, Tochter des Jörg Berger"
+  t_koch "1681, no. 5" wording "Anna, Tochter des Veit Koch"
+
+claim OneWeber by ScholarA from t_hans, t_johannes because "Same trade, and Hans is short for Johannes"
+  hans_weber is johannes_weber
+claim TwoWebers by ScholarB from t_hans, t_johannes because "The name is common in the town"
+  not hans_weber is johannes_weber
+choice Weber by Author one of OneWeber, TwoWebers because "Either one man or two"
+claim Names by Author from t_hans, t_johannes because "Both are masters of the guild"
+  hans_weber member weavers
+  johannes_weber member weavers
+claim Honourable by Author from t_honourable because "Paraphrase"
+  johann_meier described_as "honourable master"
+claim Quarrelsome by Author from t_quarrel because "Paraphrase"
+  johann_meier described_as "quarrelsome weaver"
+claim NoBirthJohann by Author from t_fire because "The church books up to 1680 burned"
+  johann_meier born absent destroyed
+claim NoBirthClara by Author from t_stain because "The entry exists but cannot be read"
+  clara_meier born absent illegible
+claim NoBirthAnna by Author from t_heads because "The list names heads of household"
+  anna_berger born absent not_recorded
+claim NoBirthGuild by Author from t_guild because "A guild is not born"
+  weavers born absent not_applicable
+claim MotherBerger by Author from t_mother, t_berger because "A woman of this name lived in the parish"
+  peter_meier mother anna_berger
+claim MotherKoch by Author from t_mother, t_koch because "A woman of this name lived in the parish"
+  peter_meier mother anna_koch
+choice Mother by Author one of MotherBerger, MotherKoch because "A child has one mother"
+claim Fathers by Author from t_berger, t_koch because "Named as daughters"
+  anna_berger father joerg_berger
+  anna_koch father veit_koch
+claim Kinship by Author assumed because "The father of the mother is the maternal grandfather"
+  ?x maternal_grandfather ?z if ?x mother ?y, ?y father ?z
+claim Calendar by Author assumed because "Reckoning of the city"
+  old_style calendar "julian"
+  old_style year_begins "01-01"
+claim Death1702 by Author from t_last because "He is not mentioned after 1702"
+  johann_meier died 1702..1703 @old_style
+claim Workshop by Author assumed because "A workshop closes within a year of the master's death"
+  workshop closed span(?d, ?d + 1 [year]) if johann_meier died ?d
+adopt OneWeber by ScholarA because "own reading"
+adopt Names by ScholarA because "named in the sources"
+commit "before the letter"
+
+source letter synthetic "Letter of Johann Meier"
+  t_letter "dated 1705" wording "geben im Jahr 1705, Johann Meier"
+claim DeathAfter1705 by ScholarA from t_letter replaces Death1702 because "He wrote a letter in 1705. No later sign of life after 1723"
+  johann_meier died 1705..1723 @old_style
+commit "after the letter"
+
+ask "How many men are Hans and Johannes Weber?" at "before the letter"
+  find ?n where ?n := count ?x of (?x member weavers)
+  -> OneWeber: ?n = 1
+  -> TwoWebers: ?n = 2
+ask "How many are they for scholar A?" at "before the letter" as ScholarA
+  find ?n where ?n := count ?x of (?x member weavers)
+  -> always: ?n = 1
+ask "How is Johann Meier described?" at "before the letter"
+  find ?how where johann_meier described_as ?how
+  -> always: ?how = "honourable master"; ?how = "quarrelsome weaver"
+ask "Why are there no dates of birth?" at "before the letter"
+  find ?who, ?why where ?who born ?why
+  -> always: ?who = johann_meier, ?why = absent destroyed; ?who = clara_meier, ?why = absent illegible; ?who = anna_berger, ?why = absent not_recorded; ?who = weavers, ?why = absent not_applicable
+ask "When was Peter born?" at "before the letter"
+  find ?when where peter_meier born ?when
+  -> always: nothing
+ask "Which mother goes with which grandfather?" at "before the letter"
+  find ?mother, ?grandfather where peter_meier mother ?mother, peter_meier maternal_grandfather ?grandfather
+  -> MotherBerger: ?mother = anna_berger, ?grandfather = joerg_berger
+  -> MotherKoch: ?mother = anna_koch, ?grandfather = veit_koch
+ask "When did the workshop close?" at "before the letter"
+  find ?when where workshop closed ?when
+  -> always: ?when = 1702-01-01..1704-12-31 because Calendar Death1702 Workshop
+ask "When did the workshop close, after the letter turned up?" at "after the letter"
+  find ?when where workshop closed ?when
+  -> always: ?when = 1705-01-01..1724-12-31 because Calendar DeathAfter1705 Workshop

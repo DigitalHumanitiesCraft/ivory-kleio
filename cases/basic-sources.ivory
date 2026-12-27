@@ -1,0 +1,70 @@
+# Sources: descent of manuscripts, a watermark, and a word that changes its
+# meaning. All material is invented.
+
+on 2026-12-27
+agent Author machine "LLM agent that wrote the cases"
+agent ScholarA person "Invented scholar A"
+context archive "Reckoning of the watermark catalogue"
+
+source ms_a synthetic "Chronicle, manuscript A"
+  t_a "fol. 23r" wording "do wart ain grozzer brant uf dem markte ze Brugstat"
+source ms_b synthetic "Chronicle, manuscript B"
+  t_b "fol. 30v" wording "da wart ein großer brand uff dem marckte zu Bruckstat"
+  t_mark "fol. 12" feature "Watermark: ox head with a star"
+source annals synthetic "Annals of a monastery"
+  t_annals "1298" wording "incendium magnum in foro"
+source catalogue synthetic "Catalogue of watermarks"
+  t_catalogue "no. 88" wording "ox head with a star, 1415-1425"
+source ledger synthetic "Household ledger, Augsburg"
+  t_kaufmann "fol. 3r" wording "Hans Fugger, Kaufmann"
+source council synthetic "Letter from Lübeck"
+  t_luebeck "line 2" wording "ein Kaufmann von Lübeck"
+
+claim Reports by Author from t_a, t_b, t_annals because "grozzer, großer, magnum"
+  ms_a reports large_fire
+  ms_b reports large_fire
+  annals reports large_fire
+claim Descent by Author from t_a, t_b because "A and B share the sentence word for word"
+  ms_a goes_back_to ms_x
+  ms_b goes_back_to ms_x
+claim Independent by Author from t_annals because "The annals have their own wording"
+  annals goes_back_to annals_original
+  distinct ms_x, annals_original
+claim Paper by Author from t_mark, t_catalogue because "The paper carries the catalogued mark and was used soon after it was made"
+  ms_b written 1415..1425 @archive
+claim Archive by Author from t_catalogue because "The catalogue keeps the dates of its sources"
+  archive calendar "julian"
+  archive year_begins "01-01"
+claim Decades by Author assumed because "Periods to ask about"
+  the_1420s period 1420..1429 @archive
+  the_1430s period 1430..1439 @archive
+claim Fugger by Author from t_kaufmann because "Term of the source"
+  hans_fugger called kaufmann
+  hans_fugger belongs_to fugger_house
+  fugger_house part_of augsburg
+claim Trader by Author from t_luebeck because "Term of the source"
+  luebeck_trader called kaufmann
+  luebeck_trader belongs_to luebeck
+claim Today by Author from t_kaufmann because "In Augsburg the word covered trade and lending"
+  ?x occupation_today merchant if ?x called kaufmann, ?x belongs_to ?house, ?house part_of augsburg
+  ?x occupation_today banker if ?x called kaufmann, ?x belongs_to ?house, ?house part_of augsburg
+commit "all"
+
+ask "How many independent witnesses report the fire?" at "all"
+  find ?n where ?n := count ?origin of (?witness reports large_fire, ?witness goes_back_to ?origin)
+  -> always: ?n = 2
+ask "Can manuscript B date from the 1420s?" at "all"
+  whether ms_b written ?d, the_1420s period ?p, ?d = ?p
+  -> always: possibly
+ask "Can manuscript B date from the 1430s?" at "all"
+  whether ms_b written ?d, the_1430s period ?p, ?d = ?p
+  -> always: no
+ask "What was Hans Fugger in present-day terms?" at "all"
+  find ?what where hans_fugger occupation_today ?what
+  -> always: ?what = merchant; ?what = banker
+ask "What was the trader of Lübeck in present-day terms?" at "all"
+  find ?what where luebeck_trader occupation_today ?what
+  -> always: nothing
+ask "How does the source call him?" at "all"
+  find ?what where luebeck_trader called ?what
+  -> always: ?what = kaufmann

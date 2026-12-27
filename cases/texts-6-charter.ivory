@@ -1,0 +1,130 @@
+# False charter, true gift, honest confirmation.
+# All material is invented.
+
+on 2026-12-27
+agent Stoll person "Palaeographer Stoll"
+agent Weyd person "Historian Weyd"
+agent Editor person "The editor"
+context modern "Dates in modern reckoning"
+
+source S1 synthetic "Single parchment sheet, calling itself a charter of Bishop Adalwin of 1083"
+  S1.gift "gift" feature "He gives the monastery of Sankt Emmen the mill at Erinbach."
+  S1.toll "toll" feature "He gives freedom from the bridge toll."
+  S1.year "year" feature "It gives the year 1083."
+  S1.abbot "witness" wording "presente Reginhero abbate"
+  S1.hand "whole sheet" feature "Written throughout by one hand"
+source S2 synthetic "Account book of Sankt Emmen"
+  S2.a "entries and hand" feature "Dated by its entries to 1168 to 1181, written by one monk"
+source S3 synthetic "Document of the bishop's judge, 1310"
+  S3.a "whole text" feature "He has seen and read S1, found it free of suspicion, and repeats its full text."
+source S4 synthetic "Tithe roll of Sankt Emmen, dated 1120"
+  S4.a "Erinbach" wording "molendinum in Erinbach quod Adalwinus episcopus dedit"
+source S5 synthetic "List of office holders"
+  S5.a "Adalwin" feature "Bishop 1079 to 1090"
+  S5.b "Reginher" feature "Abbot 1095 to 1107, no other abbot of this name"
+
+claim Modern by Editor assumed because "Dates already converted to modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim Written by Editor assumed because "A document is written once"
+  single written
+reported Mill Adalwin gave mill_at_Erinbach
+reported Toll Adalwin gave toll_freedom
+claim Contents by Editor from S1.gift, S1.toll, S1.year, S3.a, S4.a because "What the documents say"
+  S1 states Mill
+  S1 states Toll
+  S1 claims_date 1083 @modern
+  S3 repeats S1
+  ?x passes_on ?q if ?x repeats ?y, ?y states ?q
+  S4 states Mill
+  distinct S1, S2, S3, S4
+claim Dates by Editor from S2.a, S3.a, S4.a because "Dates of the undisputed documents"
+  S2 written 1168..1181 @modern
+  S3 written 1310 @modern
+  S4 written 1120 @modern
+claim Offices by Weyd from S5.a, S5.b because "The list is reliable"
+  Adalwin bishop_during 1079..1090 @modern
+  Reginher abbot_during 1095..1107 @modern
+claim Abbot by Weyd from S1.abbot because "Reginher is called abbot"
+  S1 names_as_abbot Reginher
+claim R1 by Stoll from S1.hand, S2.a because "S1 and S2 are by the same hand"
+  S1 written ?d if S2 written ?d
+claim R2 by Weyd assumed because "A text that calls a person abbot was written after that person became abbot"
+  ?s written from(?d) if ?s names_as_abbot ?p, ?p abbot_during ?d
+# R3 is not entered. It has to follow from the abbot, the list and R2.
+claim False by Weyd assumed because "A document that was written after the date it gives is not what it claims to be"
+  ?s false_date "yes" if ?s claims_date ?c, ?s written ?w, ?c < ?w
+claim R4 by Weyd from S3.a because "The judge saw S1 and believed it. S3 is genuine"
+  S1 written until(?d) if S3 repeats S1, S3 written ?d
+  S3 genuine "yes"
+  judge saw S1
+  judge repeated S1
+# A repeated text is passed on and not stated anew, so S3 confirms nothing.
+claim R5 by Weyd assumed because "A source cannot depend on one written later"
+  ?x independent_of ?y if ?x written ?a, ?y written ?b, ?x != ?y, ?a < ?b
+  ?q confirmed_by ?x if S1 states ?q, ?x states ?q, ?x independent_of S1
+claim R6 by Weyd from S4.a, S5.a given R5 because "A gift is accepted if it is attested independently of S1. A bishop gives as bishop"
+  Adalwin gave mill_at_Erinbach if Mill confirmed_by ?x
+  gift_of_mill date ?d if Mill confirmed_by ?x, Adalwin bishop_during ?d
+claim SameForToll by Editor given R5 because "The rule of R6 applied to the other gift"
+  Adalwin gave toll_freedom if Toll confirmed_by ?x
+# R7 needs no entry. That S1 is false is a statement about S1 and denies no gift.
+commit "before R8"
+
+withdraw R1 by Stoll because "The identification of the hands was mistaken"
+commit "after R8"
+
+ask "1. When was S1 written?" at "before R8"
+  find ?d where S1 written ?d
+  -> always: ?d = 1168-01-01..1181-12-31 because Dates Modern R1
+ask "1. Which source was written in the year that S1 gives?" at "before R8"
+  find ?s where S1 claims_date ?c, ?s written ?d, ?d = ?c
+  -> always: no ?s = S1; no ?s = S2; no ?s = S3; no ?s = S4
+ask "1. Which source gives the year 1083?" at "before R8"
+  find ?s, ?d where ?s claims_date ?d
+  -> always: ?s = S1, ?d = 1083-01-01..1083-12-31
+ask "1. Is S1 a charter of 1083?" at "before R8"
+  whether S1 false_date "yes"
+  -> always: yes because Contents Dates False Modern R1
+# Not covered: that this follows from R2 (R3 in the case text) independently of R1.
+# The program narrows the date of S1 to that of R1 and names only this ground. The
+# second ground appears in question 2, once R1 is withdrawn.
+ask "2. When was S1 written?" at "after R8"
+  find ?d where S1 written ?d
+  -> always: ?d = 1095-01-01..1310-12-31
+ask "2. Is it still not a charter of 1083?" at "after R8"
+  whether S1 false_date "yes"
+  -> always: yes because Abbot Contents Dates False Modern Offices R2 R4 Written
+ask "3. Did Bishop Adalwin give the mill?" at "before R8"
+  whether Adalwin gave mill_at_Erinbach
+  -> always: yes because Contents Dates Modern R1 R5 R6
+ask "3. On whose evidence, and when?" at "before R8"
+  find ?x, ?d where Mill confirmed_by ?x, gift_of_mill date ?d
+  -> always: ?x = S4, ?d = 1079-01-01..1090-12-31
+ask "3. Did Bishop Adalwin give the mill?" at "after R8"
+  whether Adalwin gave mill_at_Erinbach
+  -> always: possibly because Abbot Contents Dates Modern Offices R2 R4 R5 R6 Written
+ask "3. Who states the gift?" at "after R8"
+  find ?x where ?x states Mill
+  -> always: ?x = S1; ?x = S4
+ask "3. Is S4 independent of S1?" at "after R8"
+  whether S4 independent_of S1
+  -> always: possibly
+ask "4. Did Adalwin grant freedom from the bridge toll?" at "before R8"
+  whether Adalwin gave toll_freedom
+  -> always: nothing
+ask "4. Who states it, and who only passes it on?" at "before R8"
+  find ?x, ?y where ?x states Toll, ?y passes_on Toll
+  -> always: ?x = S1, ?y = S3
+ask "4. Did Adalwin grant freedom from the bridge toll?" at "after R8"
+  whether Adalwin gave toll_freedom
+  -> always: nothing
+ask "4. Who states it, and who only passes it on?" at "after R8"
+  find ?x, ?y where ?x states Toll, ?y passes_on Toll
+  -> always: ?x = S1, ?y = S3
+ask "5. Is S3 genuine?" at "after R8"
+  whether S3 genuine "yes"
+  -> always: yes because R4
+ask "5. Did the judge see and repeat S1?" at "after R8"
+  whether judge saw S1, judge repeated S1
+  -> always: yes

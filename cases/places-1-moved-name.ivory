@@ -1,0 +1,142 @@
+# The name that moved to another village. All material is invented.
+# O is the village by the lower brook, N the village in the upper wood. An entry in a source
+# denotes a village; the name belongs to the entry and never to the village itself.
+
+on 2026-12-27
+agent Editor person "The editor"
+context modern "Julian calendar, year from 1 January"
+
+source S1 synthetic "Rental of the abbey of Sankt Veit, 1380"
+  S1.a "Lindach" wording "Item in Lindach sunt mansi VI."
+source S2 synthetic "Rental of the abbey, 23 April 1455"
+  S2.a "Lindach" wording "Lindach desertum, nemo colit."
+source S3 synthetic "Charter of the abbot, 3 March 1471"
+  S3.a "permission to build" wording "ain new dorff im obern holcz, das sol auch Lindach haissen nach dem alten dorff am nidern pach, das yecz öd ligt"
+source S4 synthetic "Court roll, 1478"
+  S4.a "Hensel" wording "Hensel aus dem newen dorff im obern holcz, das die Teutschen Lindach und die Winden Lipa nennen"
+source S5 synthetic "Tax register of the abbey, 1502"
+  S5.lypa "entry Lypa" wording "Lypa, 9 huben"
+  S5.lindach "entry Lindach" wording "Lindach, 4 huben"
+source S6 synthetic "Undated letter by Ulrich Pranter, steward of Sankt Veit"
+  S6.a "closing" wording "Geben zu Lindach an sand Jacobs abent"
+source S7 synthetic "List of stewards of the abbey"
+  S7.a "Ulrich Pranter" feature "In office from 10 January 1449 to 2 December 1474"
+
+claim Modern by Editor assumed because "Dates already converted to modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim Entries by Editor from S1.a, S4.a, S5.lypa, S5.lindach because "What the sources write, without saying which village is meant"
+  lindach_1380 name Lindach
+  lindach_1380 year 1380
+  lindach_1380 holdings 6
+  lipa_1478 name Lipa
+  lipa_1478 year 1478
+  lypa_1502 name Lipa
+  lypa_1502 year 1502
+  lypa_1502 holdings 9
+  lypa_1502 register register_1502
+  lindach_1502 name Lindach
+  lindach_1502 year 1502
+  lindach_1502 holdings 4
+  lindach_1502 register register_1502
+  distinct lindach_1380, lipa_1478, lypa_1502, lindach_1502
+claim Villages by Editor from S3.a because "The charter tells the old village from the new one"
+  distinct O, N, third_village
+claim W1 by Editor assumed because "Only the villages O and N ever bore the name Lindach"
+  not ?e denotes third_village if ?e name Lindach
+claim W2 by Editor assumed because "The register of 1502 enters every inhabited village exactly once"
+  not ?e denotes ?v if ?f register ?r, ?f denotes ?v, ?e register ?r, ?e != ?f
+  ?v inhabited_1502 "yes" if ?e register register_1502, ?e denotes ?v
+  ?v holdings_1502 ?n if ?e register register_1502, ?e denotes ?v, ?e holdings ?n
+  single holdings_1502
+claim W3 by Editor assumed because "Given at a place is written only while the place is inhabited"
+  single date
+  single inhabited_again
+  letter date or(until(?end), from(?again)) if letter place ?v, ?v abandoned ?end, ?v inhabited_again ?again
+  letter date from(?start) if letter place ?v, ?v inhabited_from ?start
+claim W4 by Editor from S6.a, S7.a because "Pranter calls himself steward only while in office"
+  letter date 1449-01-10..1474-12-02 @modern
+claim Eve_of_St_James by Editor from S6.a because "Every 24 July of the years 1445 to 1500"
+  letter date 1445-07-24 | 1446-07-24 | 1447-07-24 | 1448-07-24 | 1449-07-24 | 1450-07-24 | 1451-07-24 | 1452-07-24 | 1453-07-24 | 1454-07-24 | 1455-07-24 | 1456-07-24 | 1457-07-24 | 1458-07-24 | 1459-07-24 | 1460-07-24 | 1461-07-24 | 1462-07-24 | 1463-07-24 | 1464-07-24 | 1465-07-24 | 1466-07-24 | 1467-07-24 | 1468-07-24 | 1469-07-24 | 1470-07-24 | 1471-07-24 | 1472-07-24 | 1473-07-24 | 1474-07-24 | 1475-07-24 | 1476-07-24 | 1477-07-24 | 1478-07-24 | 1479-07-24 | 1480-07-24 | 1481-07-24 | 1482-07-24 | 1483-07-24 | 1484-07-24 | 1485-07-24 | 1486-07-24 | 1487-07-24 | 1488-07-24 | 1489-07-24 | 1490-07-24 | 1491-07-24 | 1492-07-24 | 1493-07-24 | 1494-07-24 | 1495-07-24 | 1496-07-24 | 1497-07-24 | 1498-07-24 | 1499-07-24 | 1500-07-24 @modern
+
+# A date written in a question is not resolved into days, so the bounds of question 4 are recorded.
+claim Bounds by Editor assumed because "First and last 24 July about which question 4 asks"
+  excluded_years first 1455-07-24 @modern
+  excluded_years last 1470-07-24 @modern
+
+claim R1 by Editor from S1.a, S2.a, S3.a given W1 because "N did not exist before 1471"
+  lindach_1380 denotes O
+claim R2 by Editor from S2.a, S3.a because "Waste in 1455 and in 1471, with no unrecorded resettlement in between"
+  O abandoned ..1455-04-23 @modern
+  O inhabited_again 1471-03-03.. @modern
+claim R3 by Editor from S3.a because "Permission to build, with the name Lindach"
+  N inhabited_from 1471-03-03 @modern
+claim R4 by Editor from S4.a because "Lipa is a second name of the new village in 1478"
+  lipa_1478 denotes N
+claim R5 by Editor from S4.a because "Inhabited in 1478, no contrary evidence"
+  N inhabited_1502 "yes"
+claim R6a by Editor from S5.lypa, S5.lindach given R4 because "Lypa is still the new village, so Lindach is the old one"
+  lypa_1502 denotes N
+  lindach_1502 denotes O
+claim R6b by Editor from S5.lypa, S5.lindach given R3 because "Lindach is the new village, Lypa a third one"
+  lindach_1502 denotes N
+  lypa_1502 denotes third_village
+  not O inhabited_1502 "yes"
+claim R6c by Editor from S5.lypa, S5.lindach given R3 because "Lindach is the new village, Lypa the old one"
+  lindach_1502 denotes N
+  lypa_1502 denotes O
+choice C6 by Editor one of R6a, R6b, R6c because "N was inhabited and is entered once (W1, W2, R5)"
+claim At_O by Editor from S6.a given W1 because "Lindach by the lower brook"
+  letter place O
+claim At_N by Editor from S6.a given W1, R3 because "Lindach in the upper wood"
+  letter place N
+choice C_place by Editor one of At_O, At_N because "Only O and N ever bore the name Lindach"
+commit "S1 to S7"
+
+source S8 synthetic "Receipt, 1503"
+  S8.a "whole text" wording "vom alten Lindach am nidern pach, da nu sechs jar wider leut siczen, von neun huben, als sy im register vom vergangen jar stend"
+# "About 1497" is entered as one year either way.
+claim R7 by Editor from S8.a because "Six years before 1503, and nine holdings in last year's register"
+  O inhabited_again 1496..1498 @modern
+  O inhabited_1502 "yes"
+  O holdings_1502 9
+commit "S8"
+
+withdraw R6a by Editor because "The entry with nine holdings is Lypa, so Lindach with four is not O"
+withdraw R6b by Editor because "O was inhabited in 1502"
+commit "R6a and R6b withdrawn"
+
+ask "1. How many holdings did the village that S1 calls Lindach have in 1380?" at "S1 to S7"
+  find ?n where lindach_1380 denotes ?v, ?e denotes ?v, ?e year 1380, ?e holdings ?n
+  -> always: ?n = 6 because Entries R1 W1
+ask "1. How many holdings did it have in 1502?" at "S1 to S7"
+  find ?n where lindach_1380 denotes ?v, ?v holdings_1502 ?n
+  -> R6a: ?n = 4
+  -> R6b: nothing
+  -> R6c: ?n = 9
+ask "1. Was O, the village that S1 calls Lindach, inhabited in 1502?" at "S1 to S7"
+  whether O inhabited_1502 "yes"
+  -> R6a or R6c: yes
+  -> R6b: denied
+ask "2. How many holdings in 1380, after S8?" at "S8"
+  find ?n where lindach_1380 denotes ?v, ?e denotes ?v, ?e year 1380, ?e holdings ?n
+  -> always: ?n = 6
+ask "2. How many holdings in 1502, after S8?" at "S8"
+  find ?n where lindach_1380 denotes ?v, ?v holdings_1502 ?n
+  -> always: ?n = 9
+ask "2. How many holdings in 1502, after the withdrawal?" at "R6a and R6b withdrawn"
+  find ?n where lindach_1380 denotes ?v, ?v holdings_1502 ?n
+  -> always: ?n = 9
+ask "2. To which village does the entry Lindach with 4 holdings belong?" at "S8"
+  find ?v where lindach_1502 holdings 4, lindach_1502 denotes ?v
+  -> always: ?v = N because Entries R3 R6c
+ask "3. Which village is meant by Lipa or Lypa?" at "S8"
+  find ?year, ?v where ?e name Lipa, ?e year ?year, ?e denotes ?v
+  -> always: ?year = 1478, ?v = N; ?year = 1502, ?v = O
+ask "4. When and where can the letter have been written?" at "S8"
+  find ?v, ?d where letter place ?v, letter date ?d
+  -> At_O: ?v = O, ?d = 1449-07-24 | 1450-07-24 | 1451-07-24 | 1452-07-24 | 1453-07-24 | 1454-07-24
+  -> At_N: ?v = N, ?d = 1471-07-24 | 1472-07-24 | 1473-07-24 | 1474-07-24
+ask "4. Can it have been written between 24 July 1455 and 24 July 1470?" at "S8"
+  whether letter date ?d, excluded_years first ?a, excluded_years last ?b, ?d >= ?a, ?d <= ?b
+  -> always: no

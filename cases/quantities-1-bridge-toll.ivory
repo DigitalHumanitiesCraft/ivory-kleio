@@ -1,0 +1,126 @@
+# The bridge toll with a cut leaf, a blank and a "nothing". All material is invented.
+
+on 2026-12-27
+agent Editor person "The editor"
+agent Second person "A second scholar"
+context lb "pound of pence, Harnfurt"
+context sh "shilling of pence, Harnfurt"
+context d "penny"
+
+source S1 synthetic "Toll account of the bridge keeper of Harnfurt, fol. 3r"
+  S1.a "first quarter" wording "Erst quottember: in der puchsen funden 4 lb 3 ß d."
+source S2 synthetic "The same booklet, fol. 3v"
+  S2.a "second quarter" wording "Ander quottember: in der puchsen nichtz funden, wann die prugk zerprochen was."
+source S3 synthetic "The same booklet, fol. 4"
+  S3.a "whole leaf" feature "Cut out, only the stub remains"
+source S4 synthetic "The same booklet, fol. 5r, top"
+  S4.a "brought forward" wording "Von den plettern hievor pracht 9 lb 1 ß d."
+source S5 synthetic "The same booklet, fol. 5r, below"
+  S5.a "fourth quarter" wording "Vierd quottember: in der puchsen funden"
+  S5.b "after the words" feature "Empty space where the sum should stand. No total for the year follows."
+
+claim Quarters by Editor from S1.a, S2.a, S5.a because "The year is divided into four quarters, each with one receipt"
+  q1 quarter_of year
+  q2 quarter_of year
+  q3 quarter_of year
+  q4 quarter_of year
+  distinct q1, q2, q3, q4
+  single receipt
+claim R1 by Editor assumed because "Money rule for Harnfurt"
+  lb shillings 8
+  sh pence 30
+  lb pence ?s * ?p if lb shillings ?s, sh pence ?p
+claim R2 by Editor from S1.a because "4 lb 3 ß"
+  q1 receipt (4 * ?l + 3 * ?s) [d] if lb pence ?l, sh pence ?s
+claim R3 by Editor from S2.a because "Nothing was found, and the reason is given"
+  q2 receipt 0 [d]
+claim R4 by Editor from S4.a because "The sum brought forward is the correct total of all receipts entered on the preceding leaves"
+  leaves_before total (9 * ?l + 1 * ?s) [d] if lb pence ?l, sh pence ?s
+  leaf_4 total (?t - ?a - ?b) [d] if leaves_before total ?t [d], q1 receipt ?a [d], q2 receipt ?b [d]
+  year receipt (?t + ?n) [d] if leaves_before total ?t [d], q4 receipt ?n [d]
+  q4 receipt (?y - ?t) [d] if leaves_before total ?t [d], year receipt ?y [d]
+claim Lost by Editor from S3.a because "Only the stub remains"
+  leaf_4 entry absent destroyed
+claim R5 by Editor from S3.a because "Order of the entries"
+  leaf_4 held q3
+  q3 receipt until(?t) [d] if leaf_4 held q3, leaf_4 total ?t [d]
+claim R6 by Editor from S3.a given R5 because "Layout of the other leaves: the lost leaf held no other receipt"
+  q3 receipt ?t [d] if leaf_4 total ?t [d]
+claim R7 by Editor from S5.b because "The sum was never entered"
+  q4 entry absent not_recorded
+claim R8 by Second from S5.b because "The blank means that nothing was received"
+  q4 receipt 0 [d]
+choice Blank by Editor one of R7, R8 because "Two explanations of the blank"
+claim R10 by Editor assumed because "A receipt is never negative"
+  ?q receipt 0.. [d] if ?q quarter_of year
+commit "S1 to S5"
+
+source S6 synthetic "Account book of the town council, same year"
+  S6.a "bridge toll" wording "Von dem prugkner den prugkzol das gantz jar 12 lb d."
+claim R9 by Editor from S6.a because "The full total of the four quarters, without deductions or other income"
+  year receipt 12 * ?l [d] if lb pence ?l
+commit "S6"
+
+withdraw R6 by Editor because "The lost leaf may also have held an extraordinary receipt"
+commit "R6 withdrawn"
+
+ask "1. What was received in the first quarter?" at "S1 to S5"
+  find ?n where q1 receipt ?n
+  -> always: ?n = 1050 [d] because R1 R2
+ask "1. What was received in the second quarter?" at "S1 to S5"
+  find ?n where q2 receipt ?n
+  -> always: ?n = 0 [d] because R3
+ask "1. What was received in the third quarter?" at "S1 to S5"
+  find ?n where q3 receipt ?n
+  -> always: ?n = 1140 [d] because R1 R2 R3 R4 R5 R6
+ask "1. Which entry survives on the lost leaf?" at "S1 to S5"
+  find ?e where leaf_4 entry ?e
+  -> always: ?e = absent destroyed
+ask "1. What was received in the fourth quarter?" at "S1 to S5"
+  find ?n where q4 receipt ?n
+  -> R7: ?n = 0.. [d]
+  -> R8: ?n = 0 [d]
+ask "1. What does the entry of the fourth quarter say?" at "S1 to S5"
+  find ?e where q4 entry ?e
+  -> R7: ?e = absent not_recorded
+  -> R8: nothing
+ask "2. What was received in the whole year?" at "S1 to S5"
+  find ?n where year receipt ?n
+  -> R7: ?n = 2190.. [d] because Quarters R1 R4 R10
+  -> R8: ?n = 2190 [d] because R1 R4 R8
+# The quarter with the highest receipt is the one that exceeds three others.
+ask "3. Which quarter brought in the most?" at "S1 to S5"
+  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?less := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m < ?n), ?less = 3
+  -> R7: possibly ?q = q3; possibly ?q = q4
+  -> R8: ?q = q3
+ask "3. Does the third quarter exceed the first and the second?" at "S1 to S5"
+  whether q1 receipt ?a [d], q2 receipt ?b [d], q3 receipt ?c [d], ?c > ?a, ?c > ?b
+  -> always: yes because R1 R2 R3 R4 R5 R6
+ask "4. What was received in the whole year?" at "S6"
+  find ?n where year receipt ?n
+  -> always: ?n = 2880 [d] because R1 R9
+ask "4. What was received in the fourth quarter?" at "S6"
+  find ?n where q4 receipt ?n
+  -> always: ?n = 690 [d] because R1 R4 R9
+  -> contradiction: Quarters R1 R4 R8 R9
+ask "4. What was received in the first three quarters?" at "S6"
+  find ?a, ?b, ?c where q1 receipt ?a, q2 receipt ?b, q3 receipt ?c
+  -> always: ?a = 1050 [d], ?b = 0 [d], ?c = 1140 [d]
+ask "4. Which quarter brought in the most?" at "S6"
+  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?less := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m < ?n), ?less = 3
+  -> always: ?q = q3
+ask "5. What was received in the third quarter?" at "R6 withdrawn"
+  find ?n where q3 receipt ?n
+  -> always: ?n = 0..1140 [d] because Quarters R1 R2 R3 R4 R5 R10
+ask "5. What was received in the fourth quarter and in the whole year?" at "R6 withdrawn"
+  find ?n, ?y where q4 receipt ?n, year receipt ?y
+  -> always: ?n = 690 [d], ?y = 2880 [d] because R1 R4 R9
+ask "5. Which quarter brought in the most?" at "R6 withdrawn"
+  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?less := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m < ?n), ?less = 3
+  -> always: possibly ?q = q1; possibly ?q = q3
+ask "5. Can the second quarter have exceeded the first?" at "R6 withdrawn"
+  whether q1 receipt ?a [d], q2 receipt ?b [d], ?b > ?a
+  -> always: no
+ask "5. Can the fourth quarter have exceeded the first?" at "R6 withdrawn"
+  whether q1 receipt ?a [d], q4 receipt ?n [d], ?n > ?a
+  -> always: no

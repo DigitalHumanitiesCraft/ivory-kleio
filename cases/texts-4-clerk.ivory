@@ -1,0 +1,297 @@
+# The clerk who existed only across a page break.
+# All material is invented.
+
+on 2026-12-27
+agent Pell person "Editor Pell"
+agent Quist person "Editor Quist"
+
+source S1 synthetic "Two leaves of a verse romance"
+  S1.1v "end of folio 1 verso" wording "The lord rode out at prime of day His men him folwed on the way They mette a cl"
+  S1.2r "beginning of folio 2 recto" wording "erk that bar a book And of his hond the book they took"
+  S1.sign "both leaves" feature "Written continuously, without punctuation and without marks for the verses"
+
+# p1 to p31 are the words as the case text counts them. The page break divides the
+# nineteenth into p19a and p19b. A piece that is a word of its own is part of itself.
+claim Pieces by Pell from S1.1v, S1.2r because "The writing in its order on the two pages"
+  p1 text "The"
+  p1 page f1v
+  p1 number 1
+  p2 text "lord"
+  p2 page f1v
+  p2 number 2
+  p3 text "rode"
+  p3 page f1v
+  p3 number 3
+  p4 text "out"
+  p4 page f1v
+  p4 number 4
+  p5 text "at"
+  p5 page f1v
+  p5 number 5
+  p6 text "prime"
+  p6 page f1v
+  p6 number 6
+  p7 text "of"
+  p7 page f1v
+  p7 number 7
+  p8 text "day"
+  p8 page f1v
+  p8 number 8
+  p9 text "His"
+  p9 page f1v
+  p9 number 9
+  p10 text "men"
+  p10 page f1v
+  p10 number 10
+  p11 text "him"
+  p11 page f1v
+  p11 number 11
+  p12 text "folwed"
+  p12 page f1v
+  p12 number 12
+  p13 text "on"
+  p13 page f1v
+  p13 number 13
+  p14 text "the"
+  p14 page f1v
+  p14 number 14
+  p15 text "way"
+  p15 page f1v
+  p15 number 15
+  p16 text "They"
+  p16 page f1v
+  p16 number 16
+  p17 text "mette"
+  p17 page f1v
+  p17 number 17
+  p18 text "a"
+  p18 page f1v
+  p18 number 18
+  p19a text "cl"
+  p19a page f1v
+  p19a number 19
+  p19b text "erk"
+  p19b page f2r
+  p19b number 19
+  p20 text "that"
+  p20 page f2r
+  p20 number 20
+  p21 text "bar"
+  p21 page f2r
+  p21 number 21
+  p22 text "a"
+  p22 page f2r
+  p22 number 22
+  p23 text "book"
+  p23 page f2r
+  p23 number 23
+  p24 text "And"
+  p24 page f2r
+  p24 number 24
+  p25 text "of"
+  p25 page f2r
+  p25 number 25
+  p26 text "his"
+  p26 page f2r
+  p26 number 26
+  p27 text "hond"
+  p27 page f2r
+  p27 number 27
+  p28 text "the"
+  p28 page f2r
+  p28 number 28
+  p29 text "book"
+  p29 page f2r
+  p29 number 29
+  p30 text "they"
+  p30 page f2r
+  p30 number 30
+  p31 text "took"
+  p31 page f2r
+  p31 number 31
+  p1 part_of p1
+  p2 part_of p2
+  p3 part_of p3
+  p4 part_of p4
+  p5 part_of p5
+  p6 part_of p6
+  p7 part_of p7
+  p8 part_of p8
+  p9 part_of p9
+  p10 part_of p10
+  p11 part_of p11
+  p12 part_of p12
+  p13 part_of p13
+  p14 part_of p14
+  p15 part_of p15
+  p16 part_of p16
+  p17 part_of p17
+  p18 part_of p18
+  p20 part_of p20
+  p21 part_of p21
+  p22 part_of p22
+  p23 part_of p23
+  p24 part_of p24
+  p25 part_of p25
+  p26 part_of p26
+  p27 part_of p27
+  p28 part_of p28
+  p29 part_of p29
+  p30 part_of p30
+  p31 part_of p31
+  distinct f1v, f2r
+  distinct p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, p15, p16, p17, p18, p20, p21, p22, p23, p24, p25, p26, p27, p28, p29, p30, p31, clerk, clothyer, lost_word
+claim R1 by Pell from S1.1v, S1.2r because "The rhymes day and way, book and took"
+  verse_1 kind verse
+  verse_2 kind verse
+  verse_3 kind verse
+  verse_4 kind verse
+  verse_1 first p1
+  verse_1 last p8
+  verse_2 first p9
+  verse_2 last p15
+  verse_3 first p16
+  verse_3 last p23
+  verse_4 first p24
+  verse_4 last p31
+claim R2 by Pell from S1.1v, S1.2r because "On the way they mette a clerk"
+  sentence_1 kind sentence
+  sentence_2 kind sentence
+  sentence_1 first p1
+  sentence_1 last p12
+  sentence_2 first p13
+  sentence_2 last p31
+claim R3 by Quist from S1.1v, S1.2r because "His men him folwed on the way. They mette a clerk"
+  sentence_1 kind sentence
+  sentence_2 kind sentence
+  sentence_1 first p1
+  sentence_1 last p15
+  sentence_2 first p16
+  sentence_2 last p31
+choice Sentences by Quist one of R2, R3 because "The manuscript has no punctuation"
+claim R4 by Quist from S1.1v, S1.2r because "Folio 2 follows folio 1 directly. Pell agrees"
+  f2r follows f1v
+  p19a part_of clerk
+  p19b part_of clerk
+  they is takers
+claim Units by Pell assumed because "A unit is whole if nothing is missing between its first and its last piece"
+  ?u whole "yes" if ?u first ?a, ?u last ?b, ?a page ?f, ?b page ?f
+  ?u whole "yes" if ?u first ?a, ?u last ?b, ?a page ?f, ?b page ?g, ?g follows ?f
+  not ?u whole "yes" if ?u first ?a, ?u last ?b, ?a page ?f, ?b page ?g, ?f text_lost_before ?g
+  ?p in ?u if ?u whole "yes", ?u first ?a, ?u last ?b,
+    ?a number ?from, ?b number ?to, ?p number ?n, ?n >= ?from, ?n <= ?to
+  ?p in_beginning_of ?u if not ?u whole "yes", ?u first ?a, ?a page ?f, ?p page ?f,
+    ?a number ?from, ?p number ?n, ?n >= ?from
+  ?p in_end_of ?u if not ?u whole "yes", ?u last ?b, ?b page ?f, ?p page ?f,
+    ?b number ?to, ?p number ?n, ?n <= ?to
+  ?w entirely_on ?f if ?w part_of ?w, ?w page ?f
+  ?w divided "yes" if ?p part_of ?w, ?q part_of ?w, ?p page ?f, ?q page ?g, ?f != ?g
+claim Grammar by Pell assumed because "An indication of place belongs to what its own sentence tells"
+  p12 tells following
+  p17 tells meeting
+  ?e place on_the_way if p15 in ?s, ?s kind sentence, ?p in ?s, ?p tells ?e
+claim Meaning by Pell assumed because "What the words mean, and whom the text names at this place"
+  clerk means a_clerk
+  clothyer means a_clothier
+  they met ?x if p19a part_of ?w, ?w means ?x
+  book taken_from ?x if p19b part_of ?w, ?w means ?x
+claim R5 by Quist assumed because "A catchword repeats the beginning of the page that originally followed"
+  ?f text_lost_before ?g if ?f catchword ?c, ?g begins_with ?b, ?c != ?b
+  not ?g follows ?f if ?f catchword ?c, ?g begins_with ?b, ?c != ?b
+claim Begins by Pell from S1.2r because "First letters of folio 2 recto"
+  f2r begins_with "erk"
+commit "before S2"
+
+source S2 synthetic "Foot of folio 1 verso under a paper repair"
+  S2.a "foot of the page" wording "othyer"
+claim Catchword by Quist from S2.a because "Written alone at the foot of the page by the scribe"
+  f1v catchword "othyer"
+claim R6 by Quist from S1.1v, S1.2r, S2.a given R5, Catchword replaces R4 because "cl and othyer give clothyer"
+  p19a part_of clothyer
+  p19b part_of lost_word
+  lost_word means bearer
+  bearer described_as "erk that bar a book"
+adopt R6 by Pell because "Accepted"
+commit "after R6"
+
+ask "1. On which page is the word clerk?" at "before S2"
+  find ?f where ?p part_of clerk, ?p page ?f
+  -> always: ?f = f1v; ?f = f2r because Pieces R4
+ask "1. On which page is verse 3?" at "before S2"
+  find ?f where ?p in verse_3, ?p page ?f
+  -> always: ?f = f1v; ?f = f2r because Pieces R1 R4 Units
+ask "1. Which words of verse 3 are entirely on one page?" at "before S2"
+  find ?w, ?f where ?w in verse_3, ?w entirely_on ?f
+  -> always: ?w = p16, ?f = f1v; ?w = p17, ?f = f1v; ?w = p18, ?f = f1v; ?w = p20, ?f = f2r; ?w = p21, ?f = f2r; ?w = p22, ?f = f2r; ?w = p23, ?f = f2r
+ask "1. Which word of verse 3 is divided?" at "before S2"
+  find ?w where ?p in verse_3, ?p part_of ?w, ?w divided "yes"
+  -> always: ?w = clerk
+ask "2. How many words has the second sentence?" at "before S2"
+  find ?n where ?n := count ?w of (?p in sentence_2, ?p part_of ?w)
+  -> R2: ?n = 19
+  -> R3: ?n = 16
+ask "2. How many of them are entirely on folio 1 verso?" at "before S2"
+  find ?n where ?n := count ?w of (?w in sentence_2, ?w entirely_on f1v)
+  -> R2: ?n = 6
+  -> R3: ?n = 3
+ask "2. How many of them are entirely on folio 2 recto?" at "before S2"
+  find ?n where ?n := count ?w of (?w in sentence_2, ?w entirely_on f2r)
+  -> always: ?n = 12
+ask "2. How many of them are divided?" at "before S2"
+  find ?n where ?n := count ?w of (?p in sentence_2, ?p part_of ?w, ?w divided "yes")
+  -> always: ?n = 1
+ask "2. Where do the verses begin and end?" at "before S2"
+  find ?v, ?a, ?b where ?v kind verse, ?v first ?a, ?v last ?b
+  -> always: ?v = verse_1, ?a = p1, ?b = p8; ?v = verse_2, ?a = p9, ?b = p15; ?v = verse_3, ?a = p16, ?b = p23; ?v = verse_4, ?a = p24, ?b = p31
+ask "3. Does the text say that the meeting took place on the way?" at "before S2"
+  whether meeting place on_the_way
+  -> R2: yes
+  -> R3: nothing
+ask "3. What took place on the way?" at "before S2"
+  find ?e where ?e place on_the_way
+  -> R2: ?e = meeting
+  -> R3: ?e = following
+ask "4. Whom did the men meet?" at "before S2"
+  find ?x where they met ?x
+  -> always: ?x = a_clerk
+ask "4. Whom did the men meet?" at "after R6"
+  find ?x where they met ?x
+  -> always: ?x = a_clothier because Meaning R5 R6 Catchword
+ask "4. From whom was the book taken?" at "after R6"
+  find ?x, ?d where book taken_from ?x, ?x described_as ?d
+  -> always: ?x = bearer, ?d = "erk that bar a book"
+ask "4. Was it taken from the clothier?" at "after R6"
+  whether bearer is a_clothier
+  -> always: nothing
+ask "4. Are those who took the book the men who met the clothier?" at "before S2"
+  whether they is takers
+  -> always: yes
+ask "4. Are those who took the book the men who met the clothier?" at "after R6"
+  whether they is takers
+  -> always: nothing
+ask "4. Is a clerk attested?" at "after R6"
+  find ?w where ?p part_of ?w, ?w means a_clerk
+  -> always: nothing
+ask "5. Which verses remain?" at "after R6"
+  find ?v where ?v whole "yes", ?v kind verse
+  -> always: ?v = verse_1; ?v = verse_2; ?v = verse_4
+ask "5. Is verse 3 still one verse?" at "after R6"
+  whether verse_3 whole "yes"
+  -> always: denied because Catchword Pieces R1 R5 Begins Units
+ask "5. What is the beginning of a verse?" at "after R6"
+  find ?p where ?p in_beginning_of verse_3
+  -> always: ?p = p16; ?p = p17; ?p = p18; ?p = p19a
+ask "5. What is the end of another?" at "after R6"
+  find ?p where ?p in_end_of verse_3
+  -> always: ?p = p19b; ?p = p20; ?p = p21; ?p = p22; ?p = p23
+ask "5. Which sentence remains, and where does it end?" at "after R6"
+  find ?s, ?b where ?s kind sentence, ?s whole "yes", ?s last ?b
+  -> R2: ?s = sentence_1, ?b = p12
+  -> R3: ?s = sentence_1, ?b = p15
+ask "5. Is the second sentence still one sentence?" at "after R6"
+  whether sentence_2 whole "yes"
+  -> always: denied
+ask "5. Where does the text of the second sentence break off and resume?" at "after R6"
+  find ?a, ?b where not sentence_2 whole "yes", sentence_2 first ?a, sentence_2 last ?b
+  -> R2: ?a = p13, ?b = p31
+  -> R3: ?a = p16, ?b = p31

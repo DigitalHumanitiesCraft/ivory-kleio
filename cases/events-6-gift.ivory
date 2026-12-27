@@ -1,0 +1,141 @@
+# One gift, four documents, one of them forged. All material is invented.
+
+on 2026-12-27
+agent A person "Editor A"
+agent B person "Editor B"
+context hide "hide"
+context modern "Julian calendar, year from 1 January"
+
+source S2 synthetic "Necrology of the monastery"
+  S2.a "4 November" wording "II. non. Novembris obiit Gotfridus comes anno domini MCCXLII."
+source S3 synthetic "Cartulary, about 1330"
+  S3.a "hides" wording "decem mansos in Buchse monasterio sancti Petri contuli"
+  S3.b "presence and date" wording "presentibus Gotfrido comite et Hainrico plebano. Datum anno domini MCCXLIII in octava Epiphanie."
+source S4 synthetic "Charter in a hand of about 1300"
+  S4.a "hides" wording "quindecim mansos"
+  S4.b "hand and seal" feature "Hand of about 1300, seal detached and reattached"
+source S5 synthetic "Royal confirmation, 1310, original"
+  S5.a "confirmation" wording "omnia prescripta"
+  S5.b "inserted text" feature "Inserts S4 word for word"
+
+claim Modern by A assumed because "Dates already converted to modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim OneDate by A assumed because "A gift is made on one day"
+  single date
+claim Obit by A from S2.a because "The second day before the nones of November is 4 November"
+  Gotfrid died 1242-11-04 @modern
+claim DeadMan by A assumed because "A dead man cannot be present"
+  not ?act present ?p if ?act date ?d, ?p died ?e, ?d > ?e
+  ?act date until(?e) if ?act present ?p, ?p died ?e
+claim Documents by A from S3.a, S4.a, S5.a because "Separate pieces of writing"
+  distinct original, cartulary, forgery, confirmation, necrology
+claim R6 by A from S3.a, S4.a, S5.b because "Same donor, same place, same recipient"
+  gift_of_cartulary is gift
+  gift_of_forgery is gift
+  gift_of_confirmation is gift
+  cartulary records gift_of_cartulary
+  forgery records gift_of_forgery
+  confirmation records gift_of_confirmation
+claim Hides by A from S3.a, S4.a, S5.b because "Numbers in the documents"
+  cartulary says_hides 10 [hide]
+  forgery says_hides 15 [hide]
+  confirmation says_hides 15 [hide]
+  confirmation text_from forgery
+claim DateRule by A assumed because "A charter's date is the date of the act unless it says otherwise"
+  ?act date ?d if ?doc dated ?d, ?doc without_date_of_act ?act
+# R1 consists of two parts, because R2 says that one of them must be wrong.
+claim R1.date by A from S3.b given DateRule because "The cartulary dates the gift to the octave of Epiphany, 13 January 1243"
+  cartulary dated 1243-01-13 @modern
+  cartulary without_date_of_act gift
+claim R1.list by A from S3.b because "The cartulary lists Gotfrid among those present"
+  gift present Gotfrid
+claim R4 by A from S4.b because "Hand and seal show a forgery of about 1300"
+  forgery made_about 1300
+  not forgery evidence_for_gift "yes"
+claim Descent by A assumed because "A text is as good a witness as the text it was taken from"
+  ?x evidence_for_gift "yes" if ?x text_from ?y, ?y evidence_for_gift "yes"
+  not ?x evidence_for_gift "yes" if ?x text_from ?y, not ?y evidence_for_gift "yes"
+  ?act hides ?n if ?x records ?act, ?x says_hides ?n, ?x evidence_for_gift "yes"
+claim R5 by A from S5.a because "Described as an original"
+  confirmation genuine "yes"
+  confirmation date 1310 @modern
+commit "S3 as it stands"
+
+choice R2 by A at most one of R1.date, R1.list because "The date or the list of those present is corrupt or invented, or both"
+commit "before"
+
+source S1 synthetic "Original charter with the bishop's seal"
+  S1.a "hides" wording "Ego Rudolfus miles de Altwiler decem mansos in Buchse monasterio sancti Petri contuli."
+  S1.b "act" wording "Acta sunt hec anno domini MCCXLI in die beati Georgii, presentibus Gotfrido comite et Hainrico plebano."
+  S1.c "sealing" wording "Datum et sigillatum anno domini MCCXLIII in octava Epiphanie."
+withdraw R1.date by A because "The original names another date for the act"
+withdraw R1.list by A because "Replaced by the list of the original"
+release R2 by A because "The copy is abridged, so neither part was invented"
+claim R3 by A from S1.b, S1.c, S3.b because "Act on St George's day, 23 April 1241, document on 13 January 1243. The cartulary left out the words between"
+  gift date 1241-04-23 @modern
+  gift present Gotfrid
+  original sealed 1243-01-13 @modern
+  cartulary text_from original
+claim Original by A from S1.a because "Sealed original of the donor"
+  original evidence_for_gift "yes"
+  original says_hides 10 [hide]
+claim R6.original by A from S1.a given R6 because "Same donor, same place, same recipient"
+  original records gift_of_original
+  gift_of_original is gift
+claim Title by A assumed because "Until the king confirmed it, the title rested on the gift alone"
+  ?x title ?n if ?x falls_on ?d, gift hides ?n, gift date ?g, ?g <= ?d, confirmation date ?c, ?d < ?c
+claim R7 by A from S5.a given R5 because "The king's confirmation creates a right by itself"
+  ?x title ?n if ?x falls_on ?d, confirmation date ?c, ?c <= ?d, confirmation says_hides ?n
+claim R8 by B from S5.a given R4 because "A confirmation obtained by a false document is void to that extent"
+  ?x title ?n if ?x falls_on ?d, confirmation date ?c, ?c <= ?d, gift hides ?n
+choice C1 by A one of R7, R8 because "The sources do not say which rule was in force"
+claim Asked by A assumed because "The days asked about"
+  day_1250 falls_on 1250-01-01 @modern
+  day_1311 falls_on 1311-01-01 @modern
+commit "after"
+
+ask "1. When was the gift made, if the cartulary is taken as it stands?" at "S3 as it stands"
+  find ?d where gift date ?d
+  -> contradiction: R1.date R1.list DateRule DeadMan Obit Modern
+ask "1. When was the gift made?" at "before"
+  find ?d where gift date ?d
+  -> R1.date: ?d = 1243-01-13
+  -> R1.list: ?d = ..1242-11-04
+  -> neither R1.date R1.list: nothing
+ask "1. Was Count Gotfrid present?" at "before"
+  whether gift present Gotfrid
+  -> R1.date: denied because R1.date DateRule DeadMan Obit Modern
+  -> R1.list: yes because R1.list
+  -> neither R1.date R1.list: nothing
+ask "1. When was the gift made?" at "after"
+  find ?d where gift date ?d
+  -> always: ?d = 1241-04-23 because R3 Modern
+ask "1. Was Count Gotfrid present?" at "after"
+  whether gift present Gotfrid
+  -> always: yes because R3
+ask "1. Was he dead when the charter was sealed?" at "after"
+  whether original sealed ?s, Gotfrid died ?e, ?e < ?s
+  -> always: yes because Modern Obit R3
+ask "2. How many gifts do the documents record?" at "after"
+  find ?n where ?n := count ?g of (?x records ?g)
+  -> always: ?n = 1
+ask "2. In how many documents is the gift recorded?" at "after"
+  find ?n where ?n := count ?x of (?x records gift)
+  -> always: ?n = 4
+ask "2. Does the necrology mention it?" at "after"
+  whether necrology records gift
+  -> always: nothing
+ask "3. How many hides did Rudolf give?" at "after"
+  find ?n where gift hides ?n
+  -> always: ?n = 10 [hide] because Descent Hides Original R3 R6
+ask "3. Is the royal confirmation evidence for the size of the gift?" at "after"
+  whether confirmation evidence_for_gift "yes"
+  -> always: denied because Descent Hides R4
+ask "4. To how many hides did the monastery have a title on 1 January 1250?" at "after"
+  find ?n where day_1250 title ?n
+  -> always: ?n = 10 [hide]
+ask "4. To how many hides did the monastery have a title on 1 January 1311?" at "after"
+  find ?n where day_1311 title ?n
+  -> R7: ?n = 15 [hide]
+  -> R8: ?n = 10 [hide]

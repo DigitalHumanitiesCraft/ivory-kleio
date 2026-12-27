@@ -1,0 +1,138 @@
+# Sixty per cent certain, about three hundred dead. All material is invented.
+#
+# The kernel has no probability. A degree of belief is recorded as an amount in per cent that
+# belongs to the judgement of a named scholar. The kernel only calculates with it where a
+# recorded rule says so, and does not know that the degrees of a judgement add up to 100.
+
+on 2026-12-27
+agent Editor person "The editor"
+agent K person "Scholar K"
+agent L person "Scholar L"
+agent M person "Scholar M"
+context percent "per cent, degree of belief of a scholar"
+context person "person"
+context modern "Julian calendar, year from 1 January"
+context judgement_K "Judgement of scholar K on the year of the letter"
+context judgement_L "Judgement of scholar L on the year of the letter"
+
+source S1 synthetic "Undated letter of the physician Veit Lamprecht from Sulzbrunn"
+  S1.a "plague" wording "Disen sumer hat der sterb hie bey 300 menschen hingenomen."
+  S1.b "whole letter" feature "Handwriting"
+source S2 synthetic "Burial book of the only parish of Sulzbrunn"
+  S2.a "yearly totals" wording "1463: 212. 1464: 287. 1465: 95."
+
+claim Summers by Editor assumed because "Summer lies within its year and after January"
+  modern calendar "julian"
+  modern year_begins "01-01"
+  summer_1463 date 1463-02..1463-12 @modern
+  summer_1464 date 1464-02..1464-12 @modern
+  summer_1465 date 1465-02..1465-12 @modern
+  distinct summer_1463, summer_1464, summer_1465
+claim In_1463 by Editor from S1.a because "This summer"
+  letter written_in summer_1463
+claim In_1464 by Editor from S1.a because "This summer"
+  letter written_in summer_1464
+claim In_1465 by Editor from S1.a because "This summer"
+  letter written_in summer_1465
+choice R1 by Editor one of In_1463, In_1464, In_1465 because "Accepted by all scholars named here"
+claim Burials by Editor from S2.a because "Burials per year"
+  year_1463 burials 212 [person]
+  year_1464 burials 287 [person]
+  year_1465 burials 95 [person]
+claim R2 by K from S1.b because "The handwriting alone"
+  summer_1463 degree 60 [percent] within judgement_K
+  summer_1464 degree 30 [percent] within judgement_K
+  summer_1465 degree 10 [percent] within judgement_K
+  judgement_K grounded_in judgement_K
+claim R3 by L from S1.b, S2.a given Burials because "The handwriting, and 287 is close to about 300"
+  summer_1463 degree 20 [percent] within judgement_L
+  summer_1464 degree 50 [percent] within judgement_L
+  summer_1465 degree 30 [percent] within judgement_L
+  judgement_L grounded_in judgement_L
+claim Favours by Editor assumed because "A judgement favours the year to which it gives the highest degree"
+  judgement_K favours ?s if ?s degree ?a [percent] within judgement_K,
+    ?x degree ?b [percent] within judgement_K, ?y degree ?c [percent] within judgement_K,
+    ?s != ?x, ?s != ?y, ?x != ?y, ?a > ?b, ?a > ?c
+  judgement_L favours ?s if ?s degree ?a [percent] within judgement_L,
+    ?x degree ?b [percent] within judgement_L, ?y degree ?c [percent] within judgement_L,
+    ?s != ?x, ?s != ?y, ?x != ?y, ?a > ?b, ?a > ?c
+claim R4 by M given R2 because "Probably 1463, as K has shown"
+  judgement_M favours summer_1463
+  judgement_M grounded_in ?j if judgement_K grounded_in ?j
+claim Judgements by Editor given R2, R3 because "The judgements of K and L were formed separately"
+  distinct judgement_K, judgement_L
+claim R5 by Editor from S1.a because "No scholar states how far the number may lie from 300"
+  plague deaths 0.. [person]
+commit "S1 and S2"
+
+# Questions 2, 4 and 5 suppose three developments that are independent of each other.
+# The misreading comes first and is taken back before the gravestone is found.
+claim Misreading by Editor from S2.a replaces Burials because "The figure for 1464 is 187"
+  year_1463 burials 212 [person]
+  year_1464 burials 187 [person]
+  year_1465 burials 95 [person]
+commit "187"
+withdraw Misreading by Editor because "Taken back in order to ask about the gravestone alone"
+commit "187 taken back"
+
+source S3 synthetic "Gravestone"
+  S3.a "whole text" wording "Veit Lamprecht, artzt, obiit 4 Januarii 1465."
+claim R7 by Editor from S1.a, S3.a because "The writer and the man of the gravestone are one"
+  writer died 1465-01-04 @modern
+  letter writer writer
+claim Alive by Editor assumed because "Nobody writes after his death"
+  ?s excluded "yes" if letter writer ?w, ?w died ?d, ?s date ?t, ?t > ?d
+  not ?s excluded "yes" if letter writer ?w, ?w died ?d, ?s date ?t, ?t < ?d
+  not letter written_in ?s if ?s excluded "yes"
+# A sum looks up its values in all contexts at once, so the degrees still possible are first
+# taken out of the judgement into a property of their own.
+claim R6 by Editor assumed because "The remaining degrees are kept in proportion and scaled to 100"
+  ?s left_by_K ?a [percent] if ?s degree ?a [percent] within judgement_K, not ?s excluded "yes"
+  ?s left_by_L ?a [percent] if ?s degree ?a [percent] within judgement_L, not ?s excluded "yes"
+  ?s rescaled ?a * 100 / ?t [percent] within judgement_K if
+    ?s left_by_K ?a, ?t := sum ?x left_by_K of (?x left_by_K ?b)
+  ?s rescaled ?a * 100 / ?t [percent] within judgement_L if
+    ?s left_by_L ?a, ?t := sum ?x left_by_L of (?x left_by_L ?b)
+commit "S3"
+
+withdraw R2 by K because "K no longer holds the judgement"
+commit "R2 withdrawn"
+
+# Not covered: question 1, the refusal of a merged figure, because the kernel gives both answers
+# side by side but would calculate their average for anyone who asks for it.
+ask "1. How probable is it that the letter dates from 1464?" at "S1 and S2"
+  find ?p where summer_1464 degree ?p
+  -> always: ?p = 30 [percent] within judgement_K; ?p = 50 [percent] within judgement_L
+ask "2. Which judgements favour 1463?" at "S1 and S2"
+  find ?j where ?j favours summer_1463
+  -> always: ?j = judgement_K; ?j = judgement_M
+ask "2. How many independent judgements favour 1463?" at "S1 and S2"
+  find ?n where ?n := count ?g of (?j favours summer_1463, ?j grounded_in ?g)
+  -> always: ?n = 1
+ask "2. How many remain if K withdraws?" at "R2 withdrawn"
+  find ?j where ?j favours summer_1463
+  -> always: nothing
+ask "2. What does L judge if K withdraws?" at "R2 withdrawn"
+  find ?s, ?p where judgement_L favours ?s, ?s degree ?p within judgement_L
+  -> always: ?s = summer_1464, ?p = 50 [percent] because Burials Favours R3 Summers
+# Not covered: question 3, because the kernel cannot be asked for a probability and so cannot
+# refuse to give one. It can say that the number of dead is open.
+ask "3. Can between 270 and 330 people have died?" at "S1 and S2"
+  whether plague deaths ?n [person], ?n >= 270, ?n <= 330
+  -> always: possibly because R5
+ask "4. In which summer can the letter have been written?" at "S3"
+  find ?s where letter written_in ?s
+  -> In_1463: ?s = summer_1463; not ?s = summer_1465
+  -> In_1464: ?s = summer_1464; not ?s = summer_1465
+  -> contradiction: Alive In_1465 R7 Summers
+ask "4. How probable are the years according to K?" at "S3"
+  find ?s, ?p where ?s rescaled ?p within judgement_K
+  -> always: ?s = summer_1463, ?p = 200/3 [percent]; ?s = summer_1464, ?p = 100/3 [percent]
+ask "4. How probable are the years according to L?" at "S3"
+  find ?s, ?p where ?s rescaled ?p within judgement_L
+  -> always: ?s = summer_1463, ?p = 200/7 [percent]; ?s = summer_1464, ?p = 500/7 [percent]
+# Not covered: question 5, the mark that L has to revise the judgement, because an interpretation
+# that lost a premise is left out of the answer without a word.
+ask "5. How probable is 1464 if the burial book reads 187?" at "187"
+  find ?p where summer_1464 degree ?p
+  -> always: ?p = 30 [percent] within judgement_K because R2

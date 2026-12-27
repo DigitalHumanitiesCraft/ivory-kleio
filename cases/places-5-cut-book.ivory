@@ -1,0 +1,150 @@
+# The book cut in three. All material is invented.
+# A volume is a thing of its own for each state in which it was bound. The pieces of text
+# pass from one volume to the next, and statements about a volume reach them through it.
+
+on 2026-12-27
+agent Editor person "The editor"
+
+source S1 synthetic "Library catalogue of the abbey of Welden, 1480"
+  S1.a "Gregory" wording "Item ein puch, darinn Gregorius, darnach ein kreuterpuch, zuletzt ein computus, hat 160 pleter."
+source S2 synthetic "Note at the head of the first page of the herbal"
+  S2.a "whole text" wording "Liber fratris Conradi, quem emit anno 1431."
+source S3 synthetic "Old leaf numbers"
+  S3.12 "MS 12" feature "Gregory, leaves numbered 1 to 70 in one hand of about 1475"
+  S3.40a "MS 40, herbal" feature "Leaves numbered 71 to 118 in the same hand"
+  S3.40b "MS 40, town chronicle" feature "Leaves numbered 1 to 32 in a different hand"
+source S4 synthetic "Bill of a bookbinder to the abbey, 1612"
+  S4.a "whole text" wording "Das alte Gregorienbuch in drey zerschnitten, das ander Stück mit der Chronik zusammen gebunden, das dritt ungebunden gelassen."
+source S5 synthetic "Note on the first page of the chronicle in MS 40"
+  S5.a "whole text" wording "Martin Hauff, Pfarrer, besitzt mich 1590."
+
+claim W1 by Editor assumed because "An ownership note applies to the volume as it was bound when the note was written"
+  ?who owned ?volume if ?note names ?who, ?note written_in ?volume
+  ?who owned ?piece if ?who owned ?volume, ?volume contains ?piece
+claim W2 by Editor assumed because "One continuous numbering in one hand shows one volume"
+  ?volume contains ?piece if ?piece numbered_by ?hand, ?volume numbered_through_by ?hand
+claim W3 by Editor from S1.a because "The catalogue counts the numbered leaves, and correctly"
+  volume_1480 leaves 160
+claim W4 by Editor assumed because "What the abbey had in 1480 and paid to have rebound in 1612 it owned in between"
+  ?who owned ?volume if ?who catalogued ?volume, ?who had_rebound ?volume
+claim Abbey_book by Editor from S1.a, S4.a because "The old Gregory book of the bill is the book of the catalogue"
+  abbey catalogued volume_1480
+  abbey had_rebound volume_1480
+claim Leaves by Editor from S3.12, S3.40a, S3.40b because "Leaf numbers as found today"
+  gregory first_leaf 1
+  gregory last_leaf 70
+  gregory numbered_by hand_1475
+  herbal first_leaf 71
+  herbal last_leaf 118
+  herbal numbered_by hand_1475
+  chronicle first_leaf 1
+  chronicle last_leaf 32
+  chronicle numbered_by other_hand
+  ?piece leaves ?last - ?first + 1 if ?piece first_leaf ?first, ?piece last_leaf ?last
+claim Pieces by Editor from S1.a, S3.12, S3.40a, S3.40b because "Different texts"
+  distinct gregory, herbal, computus, chronicle
+claim Today by Editor from S3.12, S3.40a, S3.40b because "Shelf marks of today"
+  MS_12 kept "today"
+  MS_12 contains gregory
+  MS_40 kept "today"
+  MS_40 contains herbal
+  MS_40 contains chronicle
+claim R1 by Editor from S1.a, S3.12, S3.40a given W2, W3 because "Gregory, then herbal, last computus, numbered through in one hand"
+  volume_1480 numbered_through_by hand_1475
+  volume_1480 bound_from 1480
+  volume_1480 contains computus
+  computus first_leaf ?n + 1 if herbal last_leaf ?n
+  computus last_leaf ?n if volume_1480 leaves ?n
+claim R2 by Editor from S3.40a, S4.a because "Cut and bound anew in 1612"
+  volume_1480 bound_until 1612
+  MS_40 bound_from 1612
+claim Note_1431 by Editor from S2.a because "The note names its owner and stands in the herbal"
+  note_1431 names Conrad
+  note_1431 written_in volume_1431
+  volume_1431 contains herbal
+claim R3a by Editor from S2.a given W1 because "The herbal was already bound with the Gregory"
+  volume_1431 contains gregory
+claim R3b by Editor from S2.a given W1 because "The herbal was a separate book"
+  volume_1431 bound_as "herbal alone"
+choice C3 by Editor one of R3a, R3b because "Bound together or separate in 1431"
+claim R4 by Editor from S5.a given R2, W1 because "The chronicle was bound with the herbal only in 1612"
+  note_1590 names Hauff
+  note_1590 written_in volume_1590
+  volume_1590 contains chronicle
+  volume_1590 bound_from ..1590
+  volume_1590 bound_until 1590..1612
+# A leaf that is missing at the end has a number after the last leaf of every piece that is kept.
+claim Lost by Editor given W2, W3 because "The pieces follow each other without a gap from leaf 1"
+  single lost_leaf
+  volume_1480 lost_leaf from(?n + 1) if ?ms kept "today", ?ms contains ?piece, volume_1480 contains ?piece, ?piece last_leaf ?n
+  volume_1480 lost_leaf until(?n) if volume_1480 leaves ?n
+commit "S1 to S5"
+
+source S6 synthetic "MS 77 in another library"
+  S6.a "leaf numbers" feature "A computus, leaves numbered 119 to 158 in the same hand of about 1475"
+claim R5 by Editor from S6.a, S4.a given W2 because "The third piece, left unbound in 1612"
+  MS_77 kept "today"
+  MS_77 contains computus_kept
+  computus_kept numbered_by hand_1475
+  computus_kept first_leaf 119
+  computus_kept last_leaf 158
+  distinct computus_kept, gregory, herbal, chronicle
+commit "S6"
+
+source S7 synthetic "Conservation report"
+  S7.a "worm holes" feature "Worm holes in the last leaves of the Gregory have no continuation on leaf 71"
+  S7.b "herbal" feature "The first page is soiled like an outer page, and the quire marks begin with a"
+claim R6 by Editor from S7.a, S7.b because "The herbal was for a time a separate book before about 1475"
+  herbal once_separate "before about 1475"
+withdraw R3a by Editor because "The herbal shows the traces of a separate book (R6)"
+# Not covered: that R3b is only probable. Adopting it does not grade it.
+adopt R3b by Editor because "Probable after the conservation report"
+commit "S7"
+
+ask "1. How many leaves of the volume of 1480 are missing, before S6?" at "S1 to S5"
+  find ?n where volume_1480 leaves ?all, ?kept := sum ?piece leaves of (?ms kept "today", ?ms contains ?piece, volume_1480 contains ?piece), ?n := ?all - ?kept
+  -> always: ?n = 42
+ask "1. Which leaves, before S6?" at "S1 to S5"
+  find ?leaf where volume_1480 lost_leaf ?leaf
+  -> always: ?leaf = 119..160
+ask "1. Which leaves held the computus?" at "S1 to S5"
+  find ?a, ?b where computus first_leaf ?a, computus last_leaf ?b
+  -> always: ?a = 119, ?b = 160 because Leaves R1 W2 W3
+ask "1. How many leaves of the volume of 1480 are missing, after S6?" at "S6"
+  find ?n where volume_1480 leaves ?all, ?kept := sum ?piece leaves of (?ms kept "today", ?ms contains ?piece, volume_1480 contains ?piece), ?n := ?all - ?kept
+  -> always: ?n = 2
+ask "1. Which leaves, after S6?" at "S6"
+  find ?leaf where volume_1480 lost_leaf ?leaf
+  -> always: ?leaf = 159..160
+ask "2. Did Conrad own the Gregory in 1431, before S7?" at "S6"
+  whether Conrad owned gregory
+  -> R3a: yes because Note_1431 R3a W1
+  -> R3b: nothing
+ask "2. Did Conrad own the Gregory in 1431, after S7?" at "S7"
+  whether Conrad owned gregory
+  -> always: nothing
+ask "2. Did he own the herbal, before S7?" at "S6"
+  whether Conrad owned herbal
+  -> always: yes because Note_1431 W1
+ask "2. Did he own the herbal, after S7?" at "S7"
+  whether Conrad owned herbal
+  -> always: yes because Note_1431 W1
+# Not covered: question 3 as a refusal. The database cannot say that a question presupposes a
+# volume which did not exist. It finds no owner, and the reason has to be asked for separately.
+ask "3. Who owned MS 40 in 1590?" at "S7"
+  find ?who where MS_40 bound_from ?a, ?a <= 1590, ?who owned MS_40
+  -> always: nothing
+ask "3. Did MS 40 exist in 1590?" at "S7"
+  whether MS_40 bound_from ?a, ?a <= 1590
+  -> always: no because R2
+ask "3. Who owned its present parts in 1590?" at "S7"
+  find ?piece, ?who where MS_40 contains ?piece, ?volume contains ?piece, ?volume bound_from ?a, ?volume bound_until ?b, ?a <= 1590, ?b >= 1590, ?who owned ?volume
+  -> always: ?piece = herbal, ?who = abbey; ?piece = chronicle, ?who = Hauff
+ask "4. How many leaves does MS 40 have, and how many come from the volume of 1480?" at "S7"
+  find ?all, ?old where
+    ?all := sum ?piece leaves of (MS_40 contains ?piece),
+    ?old := sum ?piece leaves of (MS_40 contains ?piece, volume_1480 contains ?piece)
+  -> always: ?all = 80, ?old = 48
+ask "4. Which part does not come from it?" at "S7"
+  find ?n where MS_40 contains chronicle, chronicle leaves ?n
+  -> always: ?n = 32

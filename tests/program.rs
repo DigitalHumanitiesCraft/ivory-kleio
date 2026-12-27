@@ -1,0 +1,105 @@
+//! The built `ivory` program, run as a separate process.
+
+use std::path::Path;
+use std::process::{Command, Output};
+
+use tempfile::tempdir;
+
+fn run(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_ivory"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn text(args: &[&str]) -> String {
+    let output = run(args);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn case() -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("cases/basic-persons.ivory");
+    path.to_str().unwrap().into()
+}
+
+#[test]
+fn a_loaded_database_answers_and_explains() {
+    let folder = tempdir().unwrap();
+    let file = folder.path().join("db");
+    let file = file.to_str().unwrap();
+    text(&["load", &case(), file]);
+    assert_eq!(text(&["log", file]).lines().count(), 2);
+
+    let question = "find ?when where johann_meier died ?when";
+    assert!(text(&["ask", file, question]).contains("DeathAfter1705"));
+    assert!(text(&["ask", file, question, "--at", "1"]).contains("Death1702"));
+    assert!(text(&["ask", file, question, "--as", "ScholarB"]).contains("always: nothing"));
+
+    let why = text(&["why", file, "Death1702"]);
+    for part in [
+        "LLM agent",
+        "not mentioned after 1702",
+        "zuletzt genannt",
+        "no longer used",
+    ] {
+        assert!(why.contains(part), "{part} is missing in {why}");
+    }
+    assert!(
+        !run(&["load", &case(), file]).status.success(),
+        "an existing file is not overwritten"
+    );
+}
+
+#[test]
+fn a_wrong_answer_fails_the_check() {
+    let folder = tempdir().unwrap();
+    let script = folder.path().join("wrong.ivory");
+    let content = std::fs::read_to_string(case()).unwrap().replacen(
+        "OneWeber: ?n = 1",
+        "OneWeber: ?n = 3",
+        1,
+    );
+    std::fs::write(&script, content).unwrap();
+    assert_eq!(run(&["check", &case()]).status.code(), Some(0));
+    let output = run(&["check", script.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(1));
+    let shown = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        shown.contains("missing     OneWeber: ?n = 3")
+            && shown.contains("unexpected  OneWeber: ?n = 1"),
+        "{shown}"
+    );
+}
+
+#[test]
+fn wrong_calls_fail_with_a_message() {
+    let folder = tempdir().unwrap();
+    let file = folder.path().join("db");
+    let file = file.to_str().unwrap();
+    text(&["load", &case(), file]);
+    let question = "whether johann_meier died ?x";
+    for args in [
+        &[][..],
+        &["check"],
+        &["check", "missing-file"],
+        &["ask", file, "when did he die"],
+        &["ask", file, "whether nobody died ?x"],
+        &["ask", file, question, "--at"],
+        &["ask", file, question, "--at", "99"],
+        &["ask", file, question, "--as", "nobody"],
+        &["why", file, "nothing"],
+        &["why", "missing-file", "nothing"],
+    ] {
+        let output = run(args);
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(
+            !output.stderr.is_empty() && output.stdout.is_empty(),
+            "{args:?}"
+        );
+    }
+}

@@ -1,0 +1,106 @@
+# Cheap rye in a shrunken bushel. All material is invented.
+
+on 2026-12-27
+agent Editor person "The editor"
+context fl "gulden of 60 kreuzer"
+context kr "kreuzer"
+context arnsee "scheffel of Arnsee, as used in 1498"
+context bruck "scheffel of Bruck, as used in 1498"
+context clausen "scheffel of Clausen, as used in 1498"
+context arnsee_1530 "scheffel of Arnsee, as used in 1530"
+context bruck_1530 "scheffel of Bruck, as used in 1530"
+
+source S1 synthetic "Account book of the hospital at Arnsee, 1498"
+  S1.a "Arnsee" wording "Kauft 40 scheffel rocken Arnseer mass umb 10 gulden."
+source S2 synthetic "Letter of the hospital cellarer about another purchase of 1498"
+  S2.a "Bruck" wording "60 scheffel rocken von Bruck, Brucker mass, hat gestanden zwischen 13 und 15 gulden, eigentlich waiss ich es nit."
+source S3 synthetic "Account book of the hospital at Arnsee, 1498"
+  S3.a "Clausen" wording "12 scheffel rocken von Clausen, Clausner mass, umb 3 gulden."
+source S4 synthetic "Toll ordinance of 1530"
+  S4.a "measures" wording "5 Brucker scheffel tuen 4 Arnseer."
+
+claim R1 by Editor from S1.a, S2.a, S3.a because "These are all rye purchases of 1498, paid in the same gulden"
+  hospital bought rye_arnsee
+  hospital bought rye_bruck
+  hospital bought rye_clausen
+  distinct rye_arnsee, rye_bruck, rye_clausen
+  rye_arnsee quantity 40 [arnsee]
+  rye_bruck quantity 60 [bruck]
+  rye_clausen quantity 12 [clausen]
+  rye_arnsee cost 10 [fl]
+  rye_clausen cost 3 [fl]
+  fl kreuzer 60
+claim R7 by Editor from S2.a because "The cellarer is unsure about one price"
+  single cost
+  rye_bruck cost 13..15 [fl]
+claim Ordinance by Editor from S4.a because "Ratio of 1530"
+  bruck_1530 worth_in_1530 4/5 [arnsee_1530]
+claim R2 by Editor assumed because "The Arnsee scheffel did not change between 1498 and 1530"
+  arnsee_1530 share_of_1498 1
+claim R3 by Editor assumed because "No evidence that the Bruck scheffel changed between 1498 and 1530"
+  bruck_1530 share_of_1498 1
+claim R4 by Editor from S4.a given Ordinance, R2, R3 because "The ratio of 1530 holds for 1498"
+  bruck in_arnsee ?r * ?a / ?b if
+    bruck_1530 worth_in_1530 ?r [arnsee_1530], arnsee_1530 share_of_1498 ?a, bruck_1530 share_of_1498 ?b
+claim Prices by Editor assumed because "Quantity in Arnsee measure and price per scheffel"
+  arnsee in_arnsee 1
+  ?p in_arnsee_measure ?q * ?r [arnsee] if ?p quantity ?q [?unit], ?unit in_arnsee ?r
+  ?p price_per_arnsee_scheffel ?c * ?k / ?q [kr] if
+    ?p cost ?c [fl], fl kreuzer ?k, ?p in_arnsee_measure ?q [arnsee]
+  ?p price_per_own_scheffel ?c * ?k / ?q [kr] if
+    ?p cost ?c [fl], fl kreuzer ?k, ?p quantity ?q [?unit]
+commit "S1 to S4"
+
+source S5 synthetic "Council minutes of Bruck, 1510"
+  S5.a "scheffel" wording "Der scheffel ist umb den zehenden tail kleiner gemacht."
+claim R5 by Editor from S5.a replaces R3 because "The new scheffel is 9/10 of the old one. This was the only change between 1498 and 1530"
+  bruck_1530 share_of_1498 9/10
+claim R6 by Editor from S4.a given Ordinance, R2, R5 replaces R4 because "The ratio of 1530 is corrected by the change"
+  bruck in_arnsee ?r * ?a / ?b if
+    bruck_1530 worth_in_1530 ?r [arnsee_1530], arnsee_1530 share_of_1498 ?a, bruck_1530 share_of_1498 ?b
+commit "S5"
+
+ask "1. How much did the hospital pay for rye?" at "S1 to S4"
+  find ?n where ?n := sum ?p cost of (hospital bought ?p)
+  -> always: ?n = 26..28 [fl] because R1 R7
+ask "1. How much did the hospital pay for rye?" at "S5"
+  find ?n where ?n := sum ?p cost of (hospital bought ?p)
+  -> always: ?n = 26..28 [fl] because R1 R7
+ask "2. How much rye did it buy, in Arnsee scheffel?" at "S1 to S4"
+  find ?n where ?n := sum ?p in_arnsee_measure of (hospital bought ?p)
+  -> always: nothing
+  -> gap: 88 [arnsee] without rye_clausen
+ask "2. How much, added up without conversion?" at "S1 to S4"
+  find ?n where ?n := sum ?p quantity of (hospital bought ?p)
+  -> always: nothing
+ask "2. How much of it can be converted?" at "S1 to S4"
+  find ?n where ?n := sum ?p in_arnsee_measure of (hospital bought ?p, ?p in_arnsee_measure ?q)
+  -> always: ?n = 88 [arnsee] because Ordinance Prices R1 R2 R3 R4
+ask "2. How much was bought from Clausen?" at "S1 to S4"
+  find ?n where rye_clausen quantity ?n
+  -> always: ?n = 12 [clausen]
+ask "3. What did an Arnsee scheffel of rye cost?" at "S1 to S4"
+  find ?p, ?n where ?p price_per_arnsee_scheffel ?n
+  -> always: ?p = rye_arnsee, ?n = 15 [kr]; ?p = rye_bruck, ?n = 65/4..75/4 [kr]
+ask "3. Was rye from Bruck dearer?" at "S1 to S4"
+  whether rye_bruck price_per_arnsee_scheffel ?b, rye_arnsee price_per_arnsee_scheffel ?a, ?b > ?a
+  -> always: yes because Ordinance Prices R1 R2 R3 R4 R7
+ask "4. How much of the rye can be converted?" at "S5"
+  find ?n where ?n := sum ?p in_arnsee_measure of (hospital bought ?p, ?p in_arnsee_measure ?q)
+  -> always: ?n = 280/3 [arnsee] because Ordinance Prices R1 R2 R5 R6
+ask "4. How much rye did it buy, in Arnsee scheffel?" at "S5"
+  find ?n where ?n := sum ?p in_arnsee_measure of (hospital bought ?p)
+  -> always: nothing
+  -> gap: 280/3 [arnsee] without rye_clausen
+ask "4. What did an Arnsee scheffel of rye cost?" at "S5"
+  find ?p, ?n where ?p price_per_arnsee_scheffel ?n
+  -> always: ?p = rye_arnsee, ?n = 15 [kr]; ?p = rye_bruck, ?n = 117/8..135/8 [kr]
+ask "4. Was rye from Bruck dearer?" at "S5"
+  whether rye_bruck price_per_arnsee_scheffel ?b, rye_arnsee price_per_arnsee_scheffel ?a, ?b > ?a
+  -> always: possibly because Ordinance Prices R1 R2 R5 R6 R7
+ask "5. What did a scheffel of the place cost at Clausen and at Arnsee?" at "S5"
+  find ?a, ?c where rye_arnsee price_per_own_scheffel ?a, rye_clausen price_per_own_scheffel ?c
+  -> always: ?a = 15 [kr], ?c = 15 [kr]
+ask "5. Was rye from Clausen as cheap as rye from Arnsee?" at "S5"
+  whether rye_clausen price_per_arnsee_scheffel ?c, rye_arnsee price_per_arnsee_scheffel ?a, ?c = ?a
+  -> always: nothing

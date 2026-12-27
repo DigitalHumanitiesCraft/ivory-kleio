@@ -1,0 +1,71 @@
+# A gap and an abbreviation that cannot be filled separately. All material is invented.
+
+on 2026-12-27
+agent Editor person "The editor"
+agent Brenn person "Scholar Brenn"
+agent Tolm person "Excavator Tolm"
+
+source S1 synthetic "Inscription on a statue base from Tarvena"
+  S1.2 "line 2" wording "STATVAM D D"
+  S1.3 "line 3" wording "ET VARRONE MAG"
+  S1.gap "line 3, beginning" feature "Broken off, room for 5 letters, give or take one"
+source S2 synthetic "List of the magistrates of Tarvena"
+  S2.12 "year 12" wording "CELSO ET VARRONE"
+  S2.27 "year 27" wording "NERVA ET VARRONE"
+  S2.31 "year 31" wording "POSTVMIANO ET VARRONE"
+source S3 synthetic "Town law of year 20"
+  S3.a "whole text" feature "From this year the council may grant by decree a place for a statue."
+
+claim Gap by Editor from S1.gap because "Room for 5 letters, give or take one"
+  gap letters 4..6
+  single letters
+claim List by Editor from S2.12, S2.27, S2.31 because "Varro holds office in these years only"
+  CELSO letters 5
+  CELSO year 12
+  NERVA letters 5
+  NERVA year 27
+  POSTVMIANO letters 10
+  POSTVMIANO year 31
+claim Fits by Editor assumed because "The lost name fills the gap and dates the statue"
+  gap letters ?n if gap name ?name, ?name letters ?n
+  statue year ?y if gap name ?name, ?name year ?y
+claim Celso by Editor from S1.3, S2.12 because "Colleague of Varro"
+  gap name CELSO
+claim Nerva by Editor from S1.3, S2.27 because "Colleague of Varro"
+  gap name NERVA
+claim Postumiano by Editor from S1.3, S2.31 because "Colleague of Varro"
+  gap name POSTVMIANO
+choice Name by Editor one of Celso, Nerva, Postumiano because "The list is complete"
+claim Gift by Editor from S1.2 because "dono dedit"
+  statue abbreviation gift
+claim Decree by Editor from S1.2 because "decreto decurionum"
+  statue abbreviation decree
+choice Abbreviation by Editor one of Gift, Decree because "No other expansion is considered"
+claim R3 by Editor from S3.a because "No decree was possible before year 20"
+  not statue abbreviation decree if statue year ?y, ?y < 20
+commit "S1 to S3"
+
+source S4 synthetic "Small stone fragment"
+  S4.a "whole text" wording "SO"
+claim R6 by Tolm from S4.a because "The fragment joins the break directly before ET"
+  gap ends_in "SO"
+claim Endings by Editor assumed because "Last letters of the three names"
+  not gap name NERVA if gap ends_in "SO"
+  not gap name POSTVMIANO if gap ends_in "SO"
+commit "S4"
+withdraw R6 by Tolm because "The laboratory reports a different marble"
+commit "laboratory"
+
+ask "1. Which complete readings are possible?" at "S1 to S3"
+  find ?name, ?dd, ?year where gap name ?name, statue abbreviation ?dd, statue year ?year
+  -> Celso: ?name = CELSO, ?dd = gift, ?year = 12
+  -> Nerva + Gift: ?name = NERVA, ?dd = gift, ?year = 27
+  -> Nerva + Decree: ?name = NERVA, ?dd = decree, ?year = 27
+ask "3. Which reading remains?" at "S4"
+  find ?name, ?dd, ?year where gap name ?name, statue abbreviation ?dd, statue year ?year
+  -> always: ?name = CELSO, ?dd = gift, ?year = 12
+ask "4. The same after the fragment is rejected" at "laboratory"
+  find ?name, ?dd where gap name ?name, statue abbreviation ?dd
+  -> Celso + Gift: ?name = CELSO, ?dd = gift
+  -> Nerva + Gift: ?name = NERVA, ?dd = gift
+  -> Nerva + Decree: ?name = NERVA, ?dd = decree

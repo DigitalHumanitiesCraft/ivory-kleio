@@ -1,0 +1,80 @@
+# The mill sale: one event, three sources, three casts. All material is invented.
+
+on 2026-12-27
+agent A person "Editor A"
+agent B person "Editor B"
+context lb "pound of haller"
+
+source S1 synthetic "Sale charter, 16 October 1412"
+  S1.sale "whole text" wording "Ich Cunrat der Pfister han verkouft min müli am Bach mit gunst und willen miner elichen husfrowen Adelheit. Die hat kouft Ulrich Sailer an statt und in namen des spitals umb viertzig pfund haller."
+  S1.people "whole text" wording "Des ist bürg Haintz Vogel. Gezügen: Haintz Vogel, Peter Smit. Und wan ich aigens insigels nit han, han ich gebetten Burkart den amman, dass er sin insigel gehenkt hat."
+source S2 synthetic "Account book of the hospital, 1412"
+  S2.a "Pfister" wording "Item dem Pfister umb die müli 36 lb. Item Ulrich Sailer für sin müe 2 lb."
+source S3 synthetic "Court book, 1415"
+  S3.a "complaint of Adelheit" wording "Si sig umb die müli nie gefraget worden, und Ulrich Sailer hab si im selber kouft."
+
+claim R1 by A from S1.sale, S2.a, S3.a because "Same seller, same mill, same intermediary"
+  sale_charter is sale
+  sale_account is sale
+  sale_complaint is sale
+claim R2 by A from S1.sale, S2.a because "Named as seller, and paid for the mill"
+  sale seller Cunrat
+claim R3 by A from S1.sale, S2.a given R1 because "Whoever buys in the name of another does not become the owner"
+  sale buyer hospital
+  sale proxy Ulrich
+claim R4 by B from S3.a given R1 because "Adelheit says that he bought it for himself"
+  sale buyer Ulrich
+choice C1 by A one of R3, R4 because "Either he bought for the hospital or for himself"
+claim R5 by A from S1.sale because "The charter names her consent"
+  sale consent Adelheit
+claim R6 by B from S3.a given R1 because "She says that she was never asked"
+  not sale consent Adelheit
+choice C2 by A one of R5, R6 because "She was asked or she was not"
+claim R7 by A from S1.people because "One name twice in one document without a distinguishing addition"
+  sale guarantor Haintz
+  sale witness Haintz
+  sale witness Peter
+claim R8 by A from S1.people because "He sealed on request"
+  sale sealer Burkart
+claim People by A from S1.sale, S1.people because "Different names with different roles in one document"
+  distinct Cunrat, Adelheit, Ulrich, Haintz, Peter, Burkart
+claim Roles by A assumed because "These are the roles in which persons take part"
+  ?e person ?p if ?e seller ?p
+  ?e person ?p if ?e consent ?p
+  ?e person ?p if ?e guarantor ?p
+  ?e person ?p if ?e witness ?p
+  ?e person ?p if ?e sealer ?p
+claim Paid by A from S1.sale, S2.a because "Agreed price and recorded payment are different things"
+  sale agreed_price 40 [lb]
+  sale paid_to_seller 36 [lb]
+  sale paid_to_proxy 2 [lb]
+commit "before"
+
+source S4 synthetic "Letter of Ulrich Sailer to the hospital master, 1413"
+  S4.a "whole text" wording "Die müli, die ich üch kouft han mit des spitals gelt, da han ich kain recht an."
+withdraw R4 by B because "The letter shows that he claimed no right"
+claim R3b by A from S4.a given R1 because "He says that he bought it for the hospital"
+  sale buyer hospital
+commit "after"
+
+ask "1. Who bought the mill?" at "before"
+  find ?who where sale buyer ?who
+  -> R3: ?who = hospital because R1 R3
+  -> R4: ?who = Ulrich because R1 R4
+ask "1. Who bought the mill?" at "after"
+  find ?who where sale buyer ?who
+  -> always: ?who = hospital because R1 R3b
+ask "1. Who bought the mill that the complaint speaks of?" at "after"
+  find ?who where sale_complaint buyer ?who
+  -> always: ?who = hospital
+ask "2. Did Adelheit consent?" at "before"
+  whether sale consent Adelheit
+  -> R5: yes
+  -> R6: denied
+ask "2. Did Adelheit consent?" at "after"
+  whether sale consent Adelheit
+  -> R5: yes
+  -> R6: denied because R1 R6
+ask "4. What was agreed, and what was paid?" at "after"
+  find ?agreed, ?paid where sale agreed_price ?agreed, sale paid_to_seller ?paid
+  -> always: ?agreed = 40 [lb], ?paid = 36 [lb]

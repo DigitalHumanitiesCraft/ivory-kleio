@@ -1,0 +1,77 @@
+# Half a mile from Marken: a distance whose unit and starting point are both open.
+# All material is invented. Positions are metres from the old church site.
+
+on 2026-12-27
+agent Editor person "The editor"
+context m "metre"
+context rod "rod"
+
+source S1 synthetic "Undated letter of a travelling merchant"
+  S1.a "whole text" wording "Das Hochgericht stehet ein halbe Meil von der Kirchen zu Marken an der Strassen gen Tolz, jenseit des Bachs, so man von Marken kompt."
+source S2 synthetic "Ordinance of the territory"
+  S2.a "mile" wording "Die Landmeil soll haben 4000 Ruthen."
+source S3 synthetic "Merchants' handbook"
+  S3.a "mile" wording "Die kleine Meil, so die Fuhrleut brauchen, helt 3000 Ruthen."
+source S4 synthetic "Chronicle of Marken"
+  S4.a "1601 and 1604" feature "The church burned in 1601. The new one was consecrated in 1604 further out on the Tolz road."
+source S5 synthetic "Modern survey"
+  S5.a "road to Tolz" feature "Measured from the old church site, the new church stands at 400 m and the brook crosses at 3150 m."
+
+claim W1 by Editor assumed because "Length of the rod"
+  rod length 1.875 [m]
+claim W2 by Editor assumed because "A stated half mile is accurate to within 10 per cent. There was one gallows, always at one spot"
+  single position
+  gallows position ?start + ?rods * ?rod / 2 * 0.9..1.1 if
+    letter mile ?mile, ?mile rods ?rods, rod length ?rod, letter church ?church, ?church position ?start
+claim Miles by Editor from S2.a, S3.a because "The two miles in use"
+  land_mile rods 4000
+  small_mile rods 3000
+claim Churches by Editor from S5.a because "Survey"
+  old_church position 0 [m]
+  new_church position 400 [m]
+claim R1 by Editor from S1.a because "The writer uses the land mile"
+  letter mile land_mile
+claim R2 by Editor from S1.a because "The writer uses the small mile"
+  letter mile small_mile
+choice Mile by Editor one of R1, R2 because "Only two miles were in use"
+claim R3 by Editor from S1.a, S4.a because "Written before the fire of 1601"
+  letter church old_church
+claim R4 by Editor from S1.a, S4.a because "Written in or after 1604"
+  letter church new_church
+choice Church by Editor one of R3, R4 because "No letter names a church between 1601 and 1604"
+claim R5 by Editor from S1.a, S5.a because "Beyond the brook, which has not changed its course"
+  gallows position 3150.. [m]
+commit "S1 to S5"
+
+source S6 synthetic "Excavation report"
+  S6.a "3400 m" feature "Post pits of a gallows with human remains at 3400 m from the old church site"
+claim R6 by Editor from S6.a because "Excavated"
+  gallows position 3400 [m]
+commit "S6"
+
+source S7 synthetic "Cover of the letter"
+  S7.a "date" wording "1595"
+claim R7 by Editor from S7.a given R3 because "In 1595 the old church was standing"
+  letter written_before_fire "yes"
+withdraw R4 by Editor because "The cover is dated 1595"
+commit "S7"
+
+withdraw R6 by Editor because "The pits belong to a barn"
+commit "S6 rejected"
+
+ask "1. Where did the gallows stand?" at "S1 to S5"
+  find ?where where gallows position ?where
+  -> R1 + R3: ?where = 3375..4125 [m] because W1 W2 Miles Churches R1 R3
+  -> R1 + R4: ?where = 3775..4525 [m]
+  -> R2 + R4: ?where = 3150..13975/4 [m]
+  -> contradiction: Churches Miles R2 R3 R5 W1 W2
+ask "2. Which mile and which church did the writer mean?" at "S6"
+  find ?mile, ?church where letter mile ?mile, letter church ?church
+  -> R1: ?mile = land_mile, ?church = old_church
+  -> R2: ?mile = small_mile, ?church = new_church
+ask "3. Which mile did the writer use?" at "S7"
+  find ?mile where letter mile ?mile
+  -> always: ?mile = land_mile
+ask "4. What remains when the excavation is rejected?" at "S6 rejected"
+  find ?mile, ?where where letter mile ?mile, gallows position ?where
+  -> always: ?mile = land_mile, ?where = 3375..4125 [m]

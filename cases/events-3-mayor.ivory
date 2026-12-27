@@ -1,0 +1,131 @@
+# The mayor who was not mayor in between. All material is invented.
+
+on 2026-12-27
+agent A person "Editor A"
+context day "day"
+context year "year"
+context modern "Julian calendar, year from 1 January"
+
+source S1 synthetic "Charter, 3 February 1431"
+  S1.a "issuer" wording "Johans Kolb, schulthaiss"
+source S2 synthetic "Charter, 10 May 1434"
+  S2.a "issuer" wording "Rudolf Stain, schulthaiss"
+  S2.b "witness" wording "Johans Kolb, alt schulthaiss"
+source S3 synthetic "Charter, 3 March 1437"
+  S3.a "issuer" wording "Johans Kolb, schulthaiss"
+source S4 synthetic "Letter without date"
+  S4.a "sender" wording "Johans Kolb, schulthaiss"
+  S4.b "addressee" wording "herrn Peter, abt"
+source S5 synthetic "Town ordinance of 1420"
+  S5.a "election" wording "Man sol alle jar uf sant Johans tag ze sunnwenden ain schulthaissen welen, und sol kainer zwai jar nach enander sin."
+source AL synthetic "Abbots' list of the monastery"
+  AL.a "Peter" feature "Peter, 1 September 1429 to his death on 12 March 1436. No other abbot of this name."
+
+claim Modern by A assumed because "Dates already converted to modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim R1 by A from S1.a, S2.a, S2.b, S3.a, S4.a because "All mentions of Kolb mean one person, as do those of Stain"
+  charter_1431 mayor_named Kolb
+  charter_1431 date 1431-02-03 @modern
+  charter_1434 mayor_named Stain
+  charter_1434 former_mayor_named Kolb
+  charter_1434 date 1434-05-10 @modern
+  charter_1437 mayor_named Kolb
+  charter_1437 date 1437-03-03 @modern
+  letter mayor_named Kolb
+  letter addressee Peter
+claim Two by A from S2.a, S2.b because "Two persons in one document"
+  distinct Kolb, Stain
+claim Terms by A from S5.a because "A term begins each year on St John's day at midsummer, 24 June"
+  term_1429 first 1429-06-24 @modern
+  term_1429 next term_1430
+  term_1430 next term_1431
+  term_1431 next term_1432
+  term_1432 next term_1433
+  term_1433 next term_1434
+  term_1434 next term_1435
+  term_1435 next term_1436
+  ?u first ?a + 1 [year] if ?t next ?u, ?t first ?a
+  ?t last ?a + 1 [year] - 1 [day] if ?t first ?a
+claim R2 by A from S5.a given Terms because "Whoever is elected holds the whole term, without replacement"
+  ?t holder ?p if ?c mayor_named ?p, ?c date ?d, ?t first ?a, ?t last ?b, ?a <= ?d, ?d <= ?b
+  ?t holder ?p if ?c mayor_named ?p, ?c written_in ?t
+  not ?t holder ?q if ?t holder ?p, ?u holder ?q, ?p != ?q
+  ?x mayor ?p if ?x falls_on ?d, ?t first ?a, ?t last ?b, ?a <= ?d, ?d <= ?b, ?t holder ?p
+  not ?x mayor ?p if ?x falls_on ?d, ?t first ?a, ?t last ?b, ?a <= ?d, ?d <= ?b, not ?t holder ?p
+# R3 is not entered. It follows from S1, S2 and S3 with R2.
+claim R4 by A from S5.a because "The ban on successive terms was observed in practice"
+  not ?u holder ?p if ?t next ?u, ?t holder ?p
+  not ?t holder ?p if ?t next ?u, ?u holder ?p
+claim R5 by A from AL.a because "Taken as given"
+  Peter abbot_from 1429-09-01 @modern
+  Peter abbot_until 1436-03-12 @modern
+claim Letter by A from S4.a, S4.b because "Written during a term of its sender and while its addressee was abbot"
+  single written
+  ?c written span(?a, ?b) if ?c written_in ?t, ?t first ?a, ?t last ?b
+  ?c written span(?a, ?b) if ?c addressee ?p, ?p abbot_from ?a, ?p abbot_until ?b
+claim L1429 by A from S4.a because "Written in the term 1429/30"
+  letter written_in term_1429
+claim L1430 by A from S4.a because "Written in the term 1430/31"
+  letter written_in term_1430
+claim L1431 by A from S4.a because "Written in the term 1431/32"
+  letter written_in term_1431
+claim L1432 by A from S4.a because "Written in the term 1432/33"
+  letter written_in term_1432
+claim L1433 by A from S4.a because "Written in the term 1433/34"
+  letter written_in term_1433
+claim L1434 by A from S4.a because "Written in the term 1434/35"
+  letter written_in term_1434
+claim L1435 by A from S4.a because "Written in the term 1435/36"
+  letter written_in term_1435
+choice Written by A one of L1429, L1430, L1431, L1432, L1433, L1434, L1435 because "The terms that overlap with Peter's time as abbot"
+claim Asked by A assumed because "The days asked about"
+  day_1432 falls_on 1432-02-03 @modern
+  day_1435 falls_on 1435-01-01 @modern
+commit "before"
+
+source S6 synthetic "Council book, St John's day 1433"
+  S6.a "election" wording "Ist Rudolf Stain erwelt zem dritten mal nach enander."
+claim R6 by A from S6.a given R2 because "The third election in succession in 1433 implies those of 1431 and 1432"
+  term_1431 holder Stain
+  term_1432 holder Stain
+  term_1433 holder Stain
+withdraw R4 by A because "Stain was elected three times in succession"
+commit "after"
+
+ask "1. Was Kolb mayor on 3 February 1432?" at "before"
+  whether day_1432 mayor Kolb
+  -> always: denied because Asked Modern R1 R2 R4 Terms
+ask "1. Who was mayor on 3 February 1432?" at "before"
+  find ?who where day_1432 mayor ?who
+  -> always: not ?who = Kolb
+ask "1. Was Kolb mayor on 3 February 1432?" at "after"
+  whether day_1432 mayor Kolb
+  -> always: denied because Asked Modern R1 R2 R6 Terms Two
+ask "1. Who was mayor on 3 February 1432?" at "after"
+  find ?who where day_1432 mayor ?who
+  -> always: ?who = Stain; not ?who = Kolb
+ask "2. When can the letter have been written?" at "before"
+  find ?d where letter written ?d
+  -> L1430: ?d = 1430-06-24..1431-06-23
+  -> L1432: ?d = 1432-06-24..1433-06-23
+  -> L1434: ?d = 1434-06-24..1435-06-23
+  -> contradiction: L1431 R1 R2 R4 Terms Modern
+# The case names two periods. Each consists of two adjoining terms here.
+ask "2. When can the letter have been written?" at "after"
+  find ?d where letter written ?d
+  -> L1429: ?d = 1429-09-01..1430-06-23
+  -> L1430: ?d = 1430-06-24..1431-06-23
+  -> L1434: ?d = 1434-06-24..1435-06-23
+  -> L1435: ?d = 1435-06-24..1436-03-12
+  -> contradiction: L1431 R1 R2 R6 Terms Two
+# The case answers "unknown". By its own answer to question 2 the letter can belong
+# to the term 1434/35, and in that event Kolb was mayor on this day.
+ask "3. Who was mayor on 1 January 1435?" at "before"
+  find ?who where day_1435 mayor ?who
+  -> L1430 or L1432: not ?who = Stain
+  -> L1434: ?who = Kolb; not ?who = Stain
+ask "3. Who was mayor on 1 January 1435?" at "after"
+  find ?who where day_1435 mayor ?who
+  -> L1429 or L1430 or L1435: nothing
+  -> L1434: ?who = Kolb; not ?who = Stain

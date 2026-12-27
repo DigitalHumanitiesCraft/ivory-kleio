@@ -1,0 +1,112 @@
+# "My father Jörg": kinship words, remarriage and a guild right.
+# All material is invented.
+
+on 2026-12-27
+agent A person "Editor A"
+context day "day"
+context modern "Julian calendar, year from 1 January"
+
+source S1 synthetic "Guild book of the mercers, 1502"
+  S1.a "Hans Rot" wording "Hans Rot hat die zunft von Elsen sinem wib."
+source S2 synthetic "Guild book, 2 May 1509"
+  S2.a "Els" wording "Els, Hansen Roten säligen witwe, haltet die zunft."
+source S4 synthetic "Will of Bartli, 1520"
+  S4.a "bequests" wording "Minem vatter Jörg Beck zehen guldin, miner swöster Ursel fünf guldin."
+source S5 synthetic "Guild ordinance"
+  S5.a "widows" wording "Ain witwe mag die zunft halten, als lang si unverendert belibt."
+source S6 synthetic "Division of an inheritance, 1498"
+  S6.a "heirs" wording "Hainrich Beck und Jörg sin elicher sun."
+
+claim Modern by A assumed because "Dates already converted to modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim Will by A from S4.a because "The words of the will"
+  Bartli calls_vatter Joerg
+  Bartli calls_swoester Ursel
+claim Grandfather by A assumed because "The father of a father is a grandfather"
+  ?x paternal_grandfather ?z if ?x father ?y, ?y father ?z
+claim R1 by A from S4.a because "Vatter is read literally"
+  Bartli father Joerg
+claim R2 by A from S6.a because "Jörg is his legitimate son, and the Jörg Beck of the will"
+  Joerg father Hainrich
+# R3 is not entered. It follows from R1, R2 and Grandfather.
+claim Widow by A from S1.a, S2.a because "The entry shows her as a widow holding the right"
+  Els widow_of Hans
+  Els held_as_widow_on 1509-05-02 @modern
+  ?x widow_right_of ?w if ?w held_as_widow_on ?d, ?x falls_on ?d
+claim R6 by A from S5.a because "The guild applied the ordinance in practice"
+  ?x widow_right_of ?w if ?x falls_on ?d, ?w held_as_widow_on ?s, ?s <= ?d, ?m bride ?w, ?m date ?e, ?d < ?e
+  not ?x widow_right_of ?w if ?x falls_on ?d, ?m bride ?w, ?m date ?e, ?d >= ?e
+claim Asked by A assumed because "The days asked about"
+  day_1509 falls_on 1509-05-02 @modern
+  day_1510 falls_on 1510-06-01 @modern
+  day_1511 falls_on 1511-11-11 @modern
+commit "before"
+
+source S3 synthetic "Tax book, 11 November 1511"
+  S3.a "household" wording "Jörg Beck, Els sin wib, Hansen Roten witwe gewesen, und Bartli, irs vordrigen mans sun."
+claim R4 by A from S3.a because "Her previous husband's son, and that husband was Hans Rot"
+  Bartli father Hans
+claim Usage by A assumed because "In this town vatter and swöster are also used for step-relatives"
+  vatter used_for stepfather
+  swoester used_for stepsister
+claim R5 by A from S3.a, S4.a given R4, Usage replaces R1 because "Jörg was married to the widow of Bartli's father"
+  Bartli stepfather Joerg
+# R7 records the marriage. That Els lost her right follows with R6.
+claim R7 by A from S2.a, S3.a given Widow because "Still a widow on 2 May 1509, wife of Jörg on 11 November 1511"
+  marriage bride Els
+  marriage groom Joerg
+  Els wife_on 1511-11-11 @modern
+  single date
+  marriage date from(?d + 1 [day]) if Els held_as_widow_on ?d
+  marriage date until(?d) if Els wife_on ?d
+claim MotherEls by A from S3.a because "He may be her child"
+  Bartli mother Els
+claim MotherOther by A from S3.a because "The entry calls him her husband's son and not hers"
+  Bartli mother another_woman
+choice Mother by A one of MotherEls, MotherOther because "The entry names no mother"
+claim Kin by A assumed because "Blood relationship needs a common parent"
+  full_sister common_parents 2
+  half_sister common_parents 1
+  stepsister common_parents 0
+  ?x blood_relative ?y if ?x sister_as ?k, ?x sister_of ?y, ?k common_parents ?n, ?n >= 1
+  not ?x blood_relative ?y if ?x sister_as ?k, ?x sister_of ?y, ?k common_parents ?n, ?n < 1
+  Ursel sister_of Bartli
+claim Full by A from S4.a given Usage because "Swöster as full sister"
+  Ursel sister_as full_sister
+claim Half by A from S4.a given Usage because "Swöster as half-sister"
+  Ursel sister_as half_sister
+claim Step by A from S4.a given Usage because "Swöster as stepsister, for instance a daughter of Jörg by another wife"
+  Ursel sister_as stepsister
+choice Sister by A one of Full, Half, Step because "The word covers all three"
+commit "after"
+
+ask "1. Who was Bartli's paternal grandfather?" at "before"
+  find ?who where Bartli paternal_grandfather ?who
+  -> always: ?who = Hainrich because R1 R2 Grandfather
+ask "1. Who was Bartli's paternal grandfather?" at "after"
+  find ?who where Bartli paternal_grandfather ?who
+  -> always: nothing
+ask "1. Who was the father of Jörg Beck?" at "after"
+  find ?who where Joerg father ?who
+  -> always: ?who = Hainrich because R2
+ask "1. Who was the father of Hans Rot?" at "after"
+  find ?who where Hans father ?who
+  -> always: nothing
+ask "2. Who was Bartli's mother?" at "after"
+  find ?who where Bartli mother ?who
+  -> MotherEls: ?who = Els
+  -> MotherOther: ?who = another_woman
+ask "3. Was Ursel related to Bartli by blood?" at "after"
+  whether Ursel blood_relative Bartli
+  -> Full or Half: yes
+  -> Step: denied
+ask "4. Did Els hold the guild right as a widow on 2 May 1509?" at "after"
+  whether day_1509 widow_right_of Els
+  -> always: yes because Asked Modern Widow
+ask "4. Did Els hold the guild right as a widow on 1 June 1510?" at "after"
+  whether day_1510 widow_right_of Els
+  -> always: possibly; possibly not
+ask "4. Did Els hold the guild right as a widow on 11 November 1511?" at "after"
+  whether day_1511 widow_right_of Els
+  -> always: denied because Asked Modern R6 R7 Widow

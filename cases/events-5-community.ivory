@@ -1,0 +1,105 @@
+# The community of Nidertal decides, is fined and divides. All material is invented.
+
+on 2026-12-27
+agent A person "Editor A"
+agent B person "Editor B"
+context gulden "gulden"
+
+source S1 synthetic "Letter to the abbey, spring 1525"
+  S1.a "whole text" wording "Wir die gantz gemaind ze Nidertal, rich und arm, habent ainhelliklich beschlossen, den klainen zehenden nit me ze geben."
+source S2 synthetic "Interrogation of Claus Huber, householder of Nidertal, autumn 1525"
+  S2.a "statement" wording "Er sig den tag im holtz gesin und hab sin willen nie darzu geben."
+source S3 synthetic "Fine register of the abbey, end of 1525"
+  S3.a "Nidertal" wording "Die gemaind Nidertal hundert guldin, trifft ieglich herdstatt zwen guldin. Claus Huber zwen guldin."
+source S4 synthetic "Abbey chronicle, 1526"
+  S4.a "1526" wording "Diss jars habent sich zwaintzig herdstetten von Nidertal geschaiden und haissen nun Obertal, ain gemaind für sich."
+source S5 synthetic "Abbey rental, 1540"
+  S5.a "fine" wording "An den hundert guldin sind noch viertzig unbezalt. Stat im register die gemaind Nidertal."
+
+claim R1 by A from S1.a because "The community decided as a body"
+  Nidertal_1525 decided refusal
+claim Claus by A from S2.a because "Named as householder of Nidertal"
+  Claus householder_of Nidertal_1525
+claim R2 by A from S1.a given R1 because "Whole and unanimously are taken at their word"
+  ?h consented_to refusal if ?h householder_of Nidertal_1525
+claim R3 by B from S2.a because "He denies it, though this served his own defence"
+  not Claus consented_to refusal
+choice C1 by A one of R2, R3 because "He consented or he did not"
+claim Fine by A from S3.a because "Entry of the register"
+  fine imposed_on Nidertal_1525
+  fine total 100 [gulden]
+  fine per_hearth 2 [gulden]
+  Claus fined 2 [gulden]
+claim R4 by A from S3.a because "Apportioned equally over all hearths, nobody exempt"
+  ?c hearths ?t / ?s if ?f imposed_on ?c, ?f total ?t [gulden], ?f per_hearth ?s [gulden]
+claim Persons by A assumed because "Persons can be counted from hearths only if the size of a hearth is known"
+  ?c persons ?h * ?s if ?c hearths ?h, ?c persons_per_hearth ?s
+claim Division by A from S4.a because "Twenty hearths left, the others remained"
+  distinct Nidertal_1525, Nidertal_1526, Obertal
+  Obertal hearths_1526 20
+  Nidertal_1526 hearths_1526 ?h - 20 if Nidertal_1525 hearths ?h
+  Obertal hearth_group hearths_of_Obertal
+  Nidertal_1526 hearth_group hearths_of_Nidertal
+  Nidertal_1525 hearth_group hearths_of_Nidertal
+  Nidertal_1525 hearth_group hearths_of_Obertal
+claim Unpaid by A from S5.a because "Entry of the rental"
+  fine unpaid 40 [gulden]
+claim Demand by A assumed because "The hearths of the debtor named in the register are liable to the abbey"
+  ?f demandable_from ?g if ?f debtor ?c, ?c hearth_group ?g
+claim R5 by A from S4.a, S5.a because "In 1540 the name means the remaining community"
+  fine debtor Nidertal_1526
+claim R6 by B from S3.a, S4.a, S5.a because "The rental repeats the old heading of 1525"
+  fine debtor Nidertal_1525
+choice C2 by A one of R5, R6 because "The name means the community of 1540 or that of 1525"
+claim Bearing by A assumed because "Whoever bears a fraction of a debt bears that part of what is unpaid"
+  ?c bears ?r * ?k if ?c fraction_of ?f, ?c fraction ?k, ?f unpaid ?r
+commit "before"
+
+source S6 synthetic "Agreement between Nidertal and Obertal, 1526"
+  S6.a "whole text" wording "Was an der straff ie unbezalt ist, söllent baid gemainden mit enander haben nach zal der herdstetten, als si hüt sind, drissig hie und zwaintzig dort."
+claim R7 by A from S6.a because "By the number of hearths, still in force in 1540, binding the two communities and not the abbey"
+  Nidertal_1526 party_to agreement
+  Obertal party_to agreement
+  Nidertal_1526 hearths_1526 30
+  Obertal hearths_1526 20
+  ?c fraction_of fine if ?c party_to agreement
+  ?c fraction ?h / ?n if
+    ?c party_to agreement, ?c hearths_1526 ?h, ?n := sum ?x hearths_1526 of (?x party_to agreement)
+commit "after"
+
+ask "1. Did Claus Huber consent to the refusal?" at "after"
+  whether Claus consented_to refusal
+  -> R2: yes because R1 R2 Claus
+  -> R3: denied because R3
+ask "1. Did the community decide?" at "after"
+  whether Nidertal_1525 decided refusal
+  -> always: yes because R1
+ask "2. What was imposed on Claus Huber?" at "after"
+  find ?n where Claus fined ?n
+  -> always: ?n = 2 [gulden] because Fine
+ask "2. Did Claus Huber pay?" at "after"
+  whether Claus paid ?n
+  -> refused: no record mentions paid
+ask "3. How many hearths did the community have when it was fined?" at "after"
+  find ?n where Nidertal_1525 hearths ?n
+  -> always: ?n = 50 because Fine R4
+ask "3. How many persons did the community have?" at "after"
+  find ?n where Nidertal_1525 persons ?n
+  -> always: nothing
+ask "4. What did Obertal have to bear of the forty gulden?" at "before"
+  find ?n where Obertal bears ?n
+  -> always: nothing
+ask "4. What did Obertal have to bear of the forty gulden?" at "after"
+  find ?n where Obertal bears ?n
+  -> always: ?n = 16 [gulden]
+ask "4. What did Nidertal have to bear of the forty gulden?" at "after"
+  find ?n where Nidertal_1526 bears ?n
+  -> always: ?n = 24 [gulden]
+ask "5. From whom could the abbey demand the forty gulden?" at "before"
+  find ?who where fine demandable_from ?who
+  -> R5: ?who = hearths_of_Nidertal
+  -> R6: ?who = hearths_of_Nidertal; ?who = hearths_of_Obertal
+ask "5. From whom could the abbey demand the forty gulden?" at "after"
+  find ?who where fine demandable_from ?who
+  -> R5: ?who = hearths_of_Nidertal because Demand Division R5
+  -> R6: ?who = hearths_of_Nidertal; ?who = hearths_of_Obertal

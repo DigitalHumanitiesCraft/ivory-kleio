@@ -1,0 +1,130 @@
+# The mill with a border through it. All material is invented.
+# Years are contexts that belong to the period before or after the exchange of 1 May 1570.
+# Every right is a property of its own (W2), and high justice is held over the two parts of the mill.
+
+on 2026-12-27
+agent Editor person "The editor"
+agent Grafenberg_side person "The County of Grafenberg in 1563"
+agent Abbey_side person "The Abbey of St Olai in 1563"
+context before_1570 "1560 to 1 May 1570"
+context after_1570 "From 1 May 1570"
+context y1561 "1561" in before_1570
+context y1563 "1563" in before_1570
+context y1565 "1565" in before_1570
+context y1575 "1575" in after_1570
+
+source S1 synthetic "Record of a boundary walk, 1560"
+  S1.a "border of high justice" wording "mitten durch die Mühl am Stein, also daß der Herdt Grafenbergisch und der Stall des Abts ist"
+source S2 synthetic "Baptismal register of the parish of Holm, 1561"
+  S2.a "baptism" wording "Veit Sarner, miller at the Stone, our parishioner"
+source S3 synthetic "Visitation record, 1558"
+  S3.a "Holm" wording "The village of Holm is under the Abbey of St Olai with high and low justice. Its parish reaches beyond the village and beyond the abbey's border."
+source S4 synthetic "Rent book of the hospital at Tarn, 1559"
+  S4.a "Veit Sarner" wording "Veit Sarner from the mill at the Stone 30 pence ground rent, the ground being the hospital's own."
+source S5 synthetic "Letter of the abbot, 1563"
+  S5.a "stabbing" wording "in der Mühl am Stein ... ist todt im Stall gelegen"
+source S7 synthetic "Deed of exchange, 1 May 1570"
+  S7.a "cession" wording "high justice in all parts of the mill at the Stone, every other right of every party remaining as it was"
+
+claim W1 by Editor assumed because "A killing is tried by the holder of high justice at the relevant spot"
+  killing tried_by ?lord if killing relevant_spot ?spot, ?spot high_justice ?lord within y1563
+claim W3 by Editor from S1.a, S5.a because "The mill is the hearth part and the stable part, and the attack happened inside it"
+  hearth part_of mill
+  stable part_of mill
+  distinct hearth, stable
+  single blow_at
+claim Lordships by Editor from S1.a because "Two parties to the border. High justice over one part has one holder"
+  distinct Grafenberg, Abbey
+  Grafenberg kind lordship
+  Abbey kind lordship
+  not ?part high_justice ?other if ?part high_justice ?lord, ?other kind lordship, ?other != ?lord
+claim Holm by Editor from S3.a because "The village and the parish are two things"
+  distinct Holm_village, Holm_parish
+  Holm_village high_justice Abbey
+  Holm_village low_justice Abbey
+claim R1 by Editor from S1.a, S7.a because "The border of 1560 stood until the exchange"
+  hearth high_justice Grafenberg within before_1570
+  stable high_justice Abbey within before_1570
+claim R2 by Editor from S2.a because "The miller is a parishioner"
+  mill parish Holm_parish within y1561
+claim R3 by Editor from S4.a because "Ground rent, the ground being the hospital's own"
+  mill ground_owner hospital_at_Tarn
+claim Parish_unchanged by Editor from S7.a given R2 because "Assumed for later years, the exchange leaves every other right as it was"
+  mill parish Holm_parish
+# Not covered: that R4 is only probable before S6. A claim has no grade, so the answer
+# under R5b looks the same before and after S6, apart from its grounds.
+claim R4 by Editor from S5.a because "He lay dead in the stable. Probable only, he may have been moved"
+  killing death_at stable
+claim R5a by Grafenberg_side assumed because "The spot where the blow fell is decisive"
+  killing relevant_spot ?spot if killing blow_at ?spot
+claim R5b by Abbey_side assumed because "The spot where the victim died is decisive"
+  killing relevant_spot ?spot if killing death_at ?spot
+choice Rule by Editor one of R5a, R5b because "Disputed between the two lordships"
+claim Blow_hearth by Editor from S5.a given W3 because "In the mill, in this part"
+  killing blow_at hearth
+claim Blow_stable by Editor from S5.a given W3 because "In the mill, in this part"
+  killing blow_at stable
+choice Blow by Editor one of Blow_hearth, Blow_stable because "The place is not known more closely than in the mill"
+claim R7 by Editor from S7.a because "High justice in all parts of the mill"
+  hearth high_justice Grafenberg within after_1570
+  stable high_justice Grafenberg within after_1570
+commit "before S6"
+
+source S6 synthetic "Witness statement, 1563"
+  S6.a "whole text" wording "The blow fell by the hearth. He ran into the stable and died there."
+claim R6 by Editor from S6.a because "The witness names the hearth"
+  killing blow_at hearth
+claim R4_certain by Editor from S5.a, S6.a replaces R4 because "The witness confirms that he died in the stable"
+  killing death_at stable
+commit "after S6"
+
+# Not covered: question 1 as asked. "Belong to" names no property, so it is refused as a name
+# that no record mentions, and the refusal does not say that the kind of right is missing.
+ask "1. Which lordship did the mill belong to in 1565?" at "after S6"
+  find ?who where mill belongs_to ?who within y1565
+  -> refused: no record mentions belongs_to
+ask "1. By right: high justice, parish and ground" at "after S6"
+  find ?hearth, ?stable, ?parish, ?ground where
+    hearth high_justice ?hearth within y1565, stable high_justice ?stable within y1565,
+    mill parish ?parish within y1565, mill ground_owner ?ground within y1565
+  -> always: ?hearth = Grafenberg, ?stable = Abbey, ?parish = Holm_parish, ?ground = hospital_at_Tarn because Parish_unchanged R1 R2 R3
+ask "1. Low justice over the mill or a part of it" at "after S6"
+  find ?part, ?who where ?part part_of mill, ?part low_justice ?who within y1565
+  -> always: nothing
+ask "1. Low justice over the mill" at "after S6"
+  find ?who where mill low_justice ?who within y1565
+  -> always: nothing
+ask "2. Who was entitled to try the killing of 1563, before S6?" at "before S6"
+  find ?who where killing tried_by ?who
+  -> R5a + Blow_hearth: ?who = Grafenberg
+  -> R5a + Blow_stable or R5b: ?who = Abbey
+ask "2. Who was entitled to try the killing of 1563, after S6?" at "after S6"
+  find ?who where killing tried_by ?who
+  -> R5a: ?who = Grafenberg because R1 R5a R6 W1
+  -> R5b: ?who = Abbey because R1 R4_certain R5b W1
+ask "3. Was the hearth under the abbey's high justice in 1561?" at "after S6"
+  whether hearth high_justice Abbey within y1561
+  -> always: denied because Lordships R1
+ask "3. Under whose high justice was it?" at "after S6"
+  find ?who where hearth part_of mill, hearth high_justice ?who within y1561
+  -> always: ?who = Grafenberg
+ask "4. How many mills lay wholly or partly under Grafenberg in 1565?" at "after S6"
+  find ?n where ?n := count ?mill of (?part part_of ?mill, ?part high_justice Grafenberg within y1565)
+  -> always: ?n = 1 because R1 W3
+ask "4. Under the abbey in 1565?" at "after S6"
+  find ?n where ?n := count ?mill of (?part part_of ?mill, ?part high_justice Abbey within y1565)
+  -> always: ?n = 1 because R1 W3
+ask "4. Under Grafenberg in 1575?" at "after S6"
+  find ?n where ?n := count ?mill of (?part part_of ?mill, ?part high_justice Grafenberg within y1575)
+  -> always: ?n = 1 because R7 W3
+ask "4. How many mills were there?" at "after S6"
+  find ?n where ?n := count ?mill of (?part part_of ?mill)
+  -> always: ?n = 1
+# Not covered: question 4, the abbey in 1575. The expected number is 0. Finding nothing to count
+# gives no answer, although both parts of the mill are known not to be under the abbey:
+ask "4. Was the hearth under the abbey in 1575?" at "after S6"
+  whether hearth high_justice Abbey within y1575
+  -> always: denied because Lordships R7
+ask "4. Was the stable under the abbey in 1575?" at "after S6"
+  whether stable high_justice Abbey within y1575
+  -> always: denied because Lordships R7

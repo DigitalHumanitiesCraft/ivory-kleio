@@ -1,0 +1,756 @@
+//! The notation for claims, questions and answers.
+//!
+//! A statement reads `subject property value`, a rule adds `if` and its
+//! conditions. Bare words are things, `?words` are variables, and quoted words
+//! are text. `40 [lb]` is an amount in a unit, `13..15` a range, `3 | 5` a choice
+//! of numbers, `1412-10-16 @modern` a date in a style of dating.
+
+use std::collections::BTreeSet;
+use std::fmt::Write;
+
+use crate::answer::{Answer, Found, Outcome, Pick, Question};
+use crate::calendar::Calendar;
+use crate::evaluate::Gap;
+use crate::extent::{Comparison, Extent, Holds, Interval, Number};
+use crate::record::*;
+use crate::value::{Absence, Label, Span, Value};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Token {
+    Word(String),
+    Text(String),
+    Variable(String),
+    Sign(&'static str),
+}
+
+/// Longer signs come first, so that `<=` is not read as `<`.
+const SIGNS: [&str; 19] = [
+    ":=", "<=", ">=", "!=", "..", "<", ">", "=", ",", "(", ")", "[", "]", "@", "|", "+", "*", ":",
+    "-",
+];
+
+pub struct Reader {
+    tokens: Vec<Token>,
+    at: usize,
+}
+
+type Read<T> = Result<T, String>;
+
+pub fn parse_question(text: &str) -> Read<Question> {
+    let mut reader = Reader::new(text)?;
+    let question = reader.question()?;
+    reader.end()?;
+    Ok(question)
+}
+
+pub fn parse_claim(text: &str) -> Read<Claim> {
+    let mut reader = Reader::new(text)?;
+    let claim = reader.claim()?;
+    reader.end()?;
+    Ok(claim)
+}
+
+fn tokens(text: &str) -> Read<Vec<Token>> {
+    let mut found = Vec::new();
+    let mut rest = text.trim_start();
+    while let Some(first) = rest.chars().next() {
+        if first == '#' {
+            break;
+        }
+        if let Some(quoted) = rest.strip_prefix('"') {
+            let end = quoted.find('"').ok_or("a quotation mark is not closed")?;
+            found.push(Token::Text(quoted[..end].into()));
+            rest = &quoted[end + 1..];
+        } else if let Some(name) = rest.strip_prefix('?') {
+            let end = word_end(name);
+            if end == 0 {
+                return Err("a variable needs a name".into());
+            }
+            found.push(Token::Variable(name[..end].into()));
+            rest = &name[end..];
+        } else if first.is_alphanumeric() || negative(rest) {
+            let end = first.len_utf8() + word_end(&rest[first.len_utf8()..]);
+            found.push(Token::Word(rest[..end].into()));
+            rest = &rest[end..];
+        } else if let Some(sign) = SIGNS.iter().find(|sign| rest.starts_with(**sign)) {
+            found.push(Token::Sign(sign));
+            rest = &rest[sign.len()..];
+        } else if let Some(after) = rest.strip_prefix('/') {
+            found.push(Token::Sign("/"));
+            rest = after;
+        } else {
+            return Err(format!("{first:?} has no meaning here"));
+        }
+        rest = rest.trim_start();
+    }
+    Ok(found)
+}
+
+fn negative(text: &str) -> bool {
+    text.strip_prefix('-')
+        .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+fn word_end(text: &str) -> usize {
+    let inside = |c: char| c.is_alphanumeric() || "_-'./".contains(c);
+    let end = text.find(|c| !inside(c)).unwrap_or(text.len());
+    text[..end].find("..").unwrap_or(end)
+}
+
+fn numeric(word: &str) -> bool {
+    word.starts_with(|c: char| c.is_ascii_digit()) || negative(word)
+}
+
+impl Reader {
+    pub fn new(text: &str) -> Read<Self> {
+        Ok(Self {
+            tokens: tokens(text)?,
+            at: 0,
+        })
+    }
+
+    fn peek(&self) -> Option<&Token> {
+        self.tokens.get(self.at)
+    }
+
+    fn sign(&mut self, sign: &str) -> bool {
+        let found = matches!(self.peek(), Some(Token::Sign(next)) if *next == sign);
+        self.at += usize::from(found);
+        found
+    }
+
+    fn need(&mut self, sign: &str) -> Read<()> {
+        if self.sign(sign) {
+            Ok(())
+        } else {
+            Err(self.unexpected(&format!("{sign:?}")))
+        }
+    }
+
+    pub fn keyword(&mut self, word: &str) -> bool {
+        let found = matches!(self.peek(), Some(Token::Word(next)) if next == word);
+        self.at += usize::from(found);
+        found
+    }
+
+    pub fn need_keyword(&mut self, word: &str) -> Read<()> {
+        if self.keyword(word) {
+            Ok(())
+        } else {
+            Err(self.unexpected(&format!("{word:?}")))
+        }
+    }
+
+    pub fn word(&mut self) -> Read<String> {
+        match self.peek() {
+            Some(Token::Word(word)) => {
+                let word = word.clone();
+                self.at += 1;
+                Ok(word)
+            }
+            _ => Err(self.unexpected("a word")),
+        }
+    }
+
+    /// A word that names something. Names do not begin with a digit.
+    pub fn name(&mut self) -> Read<Id> {
+        match self.peek() {
+            Some(Token::Word(word)) if !numeric(word) => Ok(Id::from(self.word()?)),
+            _ => Err(self.unexpected("a name")),
+        }
+    }
+
+    pub fn names(&mut self) -> Read<BTreeSet<Id>> {
+        let mut names = BTreeSet::from([self.name()?]);
+        while self.sign(",") {
+            if !names.insert(self.name()?) {
+                return Err("a name is listed twice".into());
+            }
+        }
+        Ok(names)
+    }
+
+    pub fn text(&mut self) -> Read<String> {
+        match self.peek() {
+            Some(Token::Text(text)) => {
+                let text = text.clone();
+                self.at += 1;
+                Ok(text)
+            }
+            _ => Err(self.unexpected("quoted text")),
+        }
+    }
+
+    pub fn end(&self) -> Read<()> {
+        if self.at == self.tokens.len() {
+            Ok(())
+        } else {
+            Err(self.unexpected("the end"))
+        }
+    }
+
+    fn unexpected(&self, wanted: &str) -> String {
+        match self.peek() {
+            Some(token) => format!("expected {wanted}, found {token:?}"),
+            None => format!("expected {wanted}, found the end"),
+        }
+    }
+
+    pub fn claim(&mut self) -> Read<Claim> {
+        let start = self.at;
+        if self.keyword("single")
+            && let Ok(property) = self.word()
+            && self.at == self.tokens.len()
+        {
+            return Ok(Claim::Single(property));
+        }
+        self.at = start;
+        if self.keyword("distinct") {
+            return Ok(Claim::Distinct(self.names()?));
+        }
+        let denied = self.keyword("not");
+        let subject = self.subject()?;
+        let property = self.word()?;
+        let value = self.expression()?;
+        let mut within = BTreeSet::new();
+        if self.keyword("within") {
+            while !matches!(self.peek(), None | Some(Token::Word(_)))
+                || matches!(self.peek(), Some(Token::Word(word)) if word != "if")
+            {
+                within.insert(self.name()?);
+            }
+            if within.is_empty() {
+                return Err(self.unexpected("a context"));
+            }
+        }
+        if self.keyword("if") {
+            let conditions = self.conditions()?;
+            return Ok(Claim::Rule(Rule {
+                subject,
+                property,
+                value,
+                denied,
+                within,
+                conditions,
+            }));
+        }
+        match (subject, value) {
+            (Term::Fixed(Value::Thing(subject)), Expression::Term(Term::Fixed(value))) => {
+                Ok(Claim::Statement(Statement {
+                    subject,
+                    property,
+                    value,
+                    denied,
+                    within,
+                }))
+            }
+            _ => Err("a statement without conditions needs a fixed subject and value".into()),
+        }
+    }
+
+    /// `find ?x, ?y where ...` or `whether ...`
+    pub fn question(&mut self) -> Read<Question> {
+        let mut select = Vec::new();
+        if !self.keyword("whether") {
+            self.need_keyword("find")?;
+            loop {
+                select.push(self.variable()?);
+                if !self.sign(",") {
+                    break;
+                }
+            }
+            self.need_keyword("where")?;
+        }
+        Ok(Question {
+            select,
+            conditions: self.conditions()?,
+        })
+    }
+
+    fn variable(&mut self) -> Read<String> {
+        match self.peek() {
+            Some(Token::Variable(name)) => {
+                let name = name.clone();
+                self.at += 1;
+                Ok(name)
+            }
+            _ => Err(self.unexpected("a variable")),
+        }
+    }
+
+    fn subject(&mut self) -> Read<Term> {
+        match self.peek() {
+            Some(Token::Variable(_)) => Ok(Term::Variable(self.variable()?)),
+            _ => Ok(Term::Fixed(Value::Thing(self.name()?))),
+        }
+    }
+
+    fn conditions(&mut self) -> Read<Vec<Condition>> {
+        let mut found = vec![self.condition()?];
+        while self.sign(",") {
+            found.push(self.condition()?);
+        }
+        Ok(found)
+    }
+
+    fn condition(&mut self) -> Read<Condition> {
+        let named = matches!(self.tokens.get(self.at + 1), Some(Token::Sign(":=")));
+        if named {
+            let result = self.variable()?;
+            self.need(":=")?;
+            if self.keyword("count") {
+                let counted = Term::Variable(self.variable()?);
+                return Ok(Condition::Count {
+                    result,
+                    counted,
+                    of: self.inner()?,
+                });
+            }
+            if self.keyword("sum") {
+                let item = Term::Variable(self.variable()?);
+                let property = self.word()?;
+                return Ok(Condition::Sum {
+                    result,
+                    item,
+                    property,
+                    of: self.inner()?,
+                });
+            }
+            return Ok(Condition::Named(result, self.expression()?));
+        }
+        let denied = self.keyword("not");
+        let stated = denied || matches!(self.tokens.get(self.at + 1), Some(Token::Word(_)));
+        if stated {
+            let subject = self.subject()?;
+            let property = self.word()?;
+            let value = self.expression()?;
+            let within = if self.keyword("within") {
+                Some(self.name()?)
+            } else {
+                None
+            };
+            return Ok(Condition::Stated {
+                subject,
+                property,
+                value,
+                denied,
+                within,
+            });
+        }
+        let left = self.expression()?;
+        let comparisons = [
+            ("<", Comparison::Less),
+            ("<=", Comparison::AtMost),
+            ("=", Comparison::Equal),
+            ("!=", Comparison::Different),
+            (">=", Comparison::AtLeast),
+            (">", Comparison::Greater),
+        ];
+        let comparison = comparisons
+            .into_iter()
+            .find(|(sign, _)| self.sign(sign))
+            .ok_or_else(|| self.unexpected("a comparison"))?
+            .1;
+        Ok(Condition::Compared(left, comparison, self.expression()?))
+    }
+
+    fn inner(&mut self) -> Read<Vec<Condition>> {
+        self.need_keyword("of")?;
+        self.need("(")?;
+        let conditions = self.conditions()?;
+        self.need(")")?;
+        Ok(conditions)
+    }
+
+    fn expression(&mut self) -> Read<Expression> {
+        let mut left = self.product()?;
+        loop {
+            let function = if self.sign("+") {
+                Function::Add
+            } else if self.sign("-") {
+                Function::Subtract
+            } else {
+                return Ok(left);
+            };
+            left = Expression::Apply(function, vec![left, self.product()?]);
+        }
+    }
+
+    fn product(&mut self) -> Read<Expression> {
+        let mut left = self.measured()?;
+        loop {
+            let function = if self.sign("*") {
+                Function::Multiply
+            } else if self.sign("/") {
+                Function::Divide
+            } else {
+                return Ok(left);
+            };
+            // A unit after a product counts the product.
+            let product = Expression::Apply(function, vec![left, self.single_value()?]);
+            left = self.in_unit(product)?;
+        }
+    }
+
+    fn measured(&mut self) -> Read<Expression> {
+        let value = self.single_value()?;
+        self.in_unit(value)
+    }
+
+    fn in_unit(&mut self, value: Expression) -> Read<Expression> {
+        if !self.sign("[") {
+            return Ok(value);
+        }
+        let unit = self.subject()?;
+        self.need("]")?;
+        Ok(match (value, unit) {
+            (
+                Expression::Term(Term::Fixed(Value::Quantity { number, unit: None })),
+                Term::Fixed(Value::Thing(unit)),
+            ) => Expression::Term(Term::Fixed(Value::Quantity {
+                number,
+                unit: Some(unit),
+            })),
+            (value, unit) => Expression::InUnit(Box::new(value), unit),
+        })
+    }
+
+    fn single_value(&mut self) -> Read<Expression> {
+        if self.sign("(") {
+            let inner = self.expression()?;
+            self.need(")")?;
+            return Ok(inner);
+        }
+        let called = matches!(self.tokens.get(self.at + 1), Some(Token::Sign("(")));
+        let fixed = |value| Ok(Expression::Term(Term::Fixed(value)));
+        match self.peek() {
+            Some(Token::Variable(_)) => Ok(Expression::Term(Term::Variable(self.variable()?))),
+            Some(Token::Text(_)) => fixed(Value::Text(self.text()?)),
+            Some(Token::Sign("..")) => self.literal(),
+            Some(Token::Word(word)) if numeric(word) => self.literal(),
+            Some(Token::Word(_)) if called => self.call(),
+            Some(Token::Word(word)) if word == "absent" => {
+                self.at += 1;
+                fixed(Value::Absent(absence(&self.word()?)?))
+            }
+            Some(Token::Word(_)) => fixed(Value::Thing(self.name()?)),
+            _ => Err(self.unexpected("a value")),
+        }
+    }
+
+    fn call(&mut self) -> Read<Expression> {
+        let function = match self.word()?.as_str() {
+            "span" => Function::Span,
+            "from" => Function::From,
+            "until" => Function::Until,
+            "or" => Function::Or,
+            other => return Err(format!("there is no function {other:?}")),
+        };
+        self.need("(")?;
+        let mut arguments = vec![self.expression()?];
+        while self.sign(",") {
+            arguments.push(self.expression()?);
+        }
+        self.need(")")?;
+        Ok(Expression::Apply(function, arguments))
+    }
+
+    /// Numbers or dates, with ranges and choices between them.
+    fn literal(&mut self) -> Read<Expression> {
+        let mut parts: Vec<(Option<String>, Option<String>)> = Vec::new();
+        loop {
+            let from = self.digits()?;
+            let to = if self.sign("..") {
+                self.digits()?
+            } else {
+                from.clone()
+            };
+            if from.is_none() && to.is_none() {
+                return Err(self.unexpected("a number or date"));
+            }
+            parts.push((from, to));
+            if !self.sign("|") {
+                break;
+            }
+        }
+        let value = if self.sign("@") {
+            let style = self.name()?;
+            let possible = parts
+                .into_iter()
+                .map(|(first, last)| {
+                    Ok(Span {
+                        first: first.map(|text| label(&text)).transpose()?,
+                        last: last.map(|text| label(&text)).transpose()?,
+                    })
+                })
+                .collect::<Read<_>>()?;
+            Value::Dates { possible, style }
+        } else {
+            let intervals = parts
+                .into_iter()
+                .map(|(low, high)| {
+                    let low = low.map(|text| number(&text)).transpose()?;
+                    let high = high.map(|text| number(&text)).transpose()?;
+                    if matches!((low, high), (Some(low), Some(high)) if low > high) {
+                        return Err("a range ends before it begins".to_string());
+                    }
+                    Ok(Interval::new(low, high))
+                })
+                .collect::<Read<_>>()?;
+            let number = Extent::of(intervals).ok_or("no number is possible")?;
+            Value::Quantity { number, unit: None }
+        };
+        Ok(Expression::Term(Term::Fixed(value)))
+    }
+
+    fn digits(&mut self) -> Read<Option<String>> {
+        match self.peek() {
+            Some(Token::Word(word)) if numeric(word) => self.word().map(Some),
+            _ => Ok(None),
+        }
+    }
+}
+
+fn number(text: &str) -> Read<Number> {
+    let wrong =
+        || format!("{text:?} is not a number. A date needs its style, as in {text} @modern");
+    if let Some((above, below)) = text.split_once('/') {
+        let below: i64 = below.parse().map_err(|_| wrong())?;
+        let above: i64 = above.parse().map_err(|_| wrong())?;
+        if below <= 0 || above == i64::MIN {
+            return Err(wrong());
+        }
+        return Ok(Number::new(above, below));
+    }
+    let (whole, part) = text.split_once('.').unwrap_or((text, ""));
+    if part.len() > 9 || !part.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(wrong());
+    }
+    let scale = 10i64.pow(part.len() as u32);
+    let digits: i64 = format!("{whole}{part}").parse().map_err(|_| wrong())?;
+    Ok(Number::new(digits, scale))
+}
+
+fn label(text: &str) -> Read<Label> {
+    let wrong = || format!("{text:?} is not a date such as 1412, 1412-10 or 1412-10-16");
+    let mut parts = text.split('-');
+    let year = parts
+        .next()
+        .and_then(|year| year.parse().ok())
+        .ok_or_else(wrong)?;
+    let mut two = || {
+        parts
+            .next()
+            .map(|part| part.parse().map_err(|_| wrong()))
+            .transpose()
+    };
+    let (month, day) = (two()?, two()?);
+    if parts.next().is_some() {
+        return Err(wrong());
+    }
+    Ok(Label { year, month, day })
+}
+
+const ABSENCES: [(&str, Absence); 5] = [
+    ("destroyed", Absence::Destroyed),
+    ("not_recorded", Absence::NotRecorded),
+    ("illegible", Absence::Illegible),
+    ("not_applicable", Absence::NotApplicable),
+    ("not_found", Absence::NotFound),
+];
+
+fn absence(word: &str) -> Read<Absence> {
+    let found = ABSENCES.iter().find(|(name, _)| *name == word);
+    found
+        .map(|(_, reason)| *reason)
+        .ok_or_else(|| format!("{word:?} is no reason for absence"))
+}
+
+/// Writes a value in the notation. Days appear as dates of a year that begins on
+/// 1 January, in the calendar in which the first of them was written.
+pub fn show(value: &Value) -> String {
+    match value {
+        Value::Text(text) => format!("{text:?}"),
+        Value::Thing(id) => id.to_string(),
+        Value::Quantity { number, unit } => {
+            let shown = extent(number, |number| number.to_string());
+            match unit {
+                Some(unit) => format!("{shown} [{unit}]"),
+                None => shown,
+            }
+        }
+        Value::Days { number, shown } => {
+            let day = |number: Number| {
+                let date = shown.date(number.to_integer());
+                format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+            };
+            let days = extent(number, day);
+            match shown {
+                Calendar::Julian => days,
+                Calendar::Gregorian => format!("{days} @gregorian"),
+            }
+        }
+        Value::Dates { possible, style } => {
+            let end = |label: Option<Label>| {
+                let Some(Label { year, month, day }) = label else {
+                    return String::new();
+                };
+                let mut text = year.to_string();
+                for part in [month, day].into_iter().flatten() {
+                    let _ = write!(text, "-{part:02}");
+                }
+                text
+            };
+            let spans: Vec<String> = possible
+                .iter()
+                .map(|span| {
+                    if span.first == span.last {
+                        end(span.first)
+                    } else {
+                        format!("{}..{}", end(span.first), end(span.last))
+                    }
+                })
+                .collect();
+            format!("{} @{style}", spans.join(" | "))
+        }
+        Value::Absent(reason) => {
+            let name = ABSENCES.iter().find(|(_, known)| known == reason);
+            format!("absent {}", name.map_or("", |(name, _)| name))
+        }
+        Value::Unknown => "unknown".into(),
+    }
+}
+
+fn extent(extent: &Extent, show: impl Fn(Number) -> String) -> String {
+    let end = |number: Option<Number>| number.map(&show).unwrap_or_default();
+    let parts: Vec<String> = extent
+        .intervals()
+        .iter()
+        .map(|part| {
+            if part.low.is_some() && part.low == part.high {
+                end(part.low)
+            } else {
+                format!("{}..{}", end(part.low), end(part.high))
+            }
+        })
+        .collect();
+    parts.join(" | ")
+}
+
+fn list<'a>(ids: impl IntoIterator<Item = &'a Id>) -> String {
+    ids.into_iter()
+        .map(Id::as_str)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+pub fn show_found(found: &Found) -> String {
+    let values: Vec<String> = found
+        .values
+        .iter()
+        .map(|(name, value)| format!("?{name} = {}", show(value)))
+        .collect();
+    let values = values.join(", ");
+    let mut text = match (found.holds, found.denied, values.is_empty()) {
+        (Holds::No, ..) if values.is_empty() => "no".into(),
+        (Holds::No, ..) => format!("no {values}"),
+        (Holds::Possibly, false, true) => "possibly".into(),
+        (Holds::Possibly, false, false) => format!("possibly {values}"),
+        (Holds::Possibly, true, _) => format!("possibly not {values}").trim_end().into(),
+        (Holds::Yes, true, true) => "denied".into(),
+        (Holds::Yes, true, false) => format!("not {values}"),
+        (Holds::Yes, false, true) => "yes".into(),
+        (Holds::Yes, false, false) => values,
+    };
+    if !found.within.is_empty() {
+        let _ = write!(text, " within {}", list(&found.within));
+    }
+    text
+}
+
+pub fn show_pick(pick: &Pick) -> String {
+    match pick {
+        Pick::Member(id) => id.to_string(),
+        Pick::Neither(members) => format!("neither {}", list(members)),
+    }
+}
+
+/// What was found, without the combinations under which it follows.
+pub fn show_findings(outcome: &Outcome) -> String {
+    let found: Vec<String> = outcome
+        .found
+        .iter()
+        .map(|(found, _)| show_found(found))
+        .collect();
+    if found.is_empty() {
+        "nothing".into()
+    } else {
+        found.join("; ")
+    }
+}
+
+pub fn show_outcome(outcome: &Outcome) -> String {
+    let under: Vec<String> = outcome
+        .under
+        .iter()
+        .map(|picks| picks.iter().map(show_pick).collect::<Vec<_>>().join(" + "))
+        .collect();
+    let under = if under.iter().all(String::is_empty) {
+        "always".into()
+    } else {
+        under.join(" or ")
+    };
+    format!("{under}: {}", show_findings(outcome))
+}
+
+pub fn show_gap(gap: &Gap) -> String {
+    match gap {
+        Gap::StyleOfDating(style) => {
+            format!("calendar or beginning of the year of {style} is not established")
+        }
+        Gap::NoSuchDate(id) => format!("the date of {id} does not exist in its style of dating"),
+        Gap::Incomparable(a, b) => format!("{} and {} cannot be compared", show(a), show(b)),
+        Gap::Incalculable(a, b) => format!("{} and {} cannot be combined", show(a), show(b)),
+        Gap::NothingFound => "nothing was found to count or add".into(),
+        Gap::PossiblySame(a, b) => format!("{a} and {b} might be one thing"),
+        Gap::PossiblyIncluded(id) => format!("{id} might not belong here"),
+        Gap::Incomplete {
+            sum: Some(sum),
+            missing,
+        } => {
+            format!("{} without {}", show(sum), list(missing))
+        }
+        Gap::Incomplete { sum: None, missing } => format!("no value for {}", list(missing)),
+    }
+}
+
+/// Writes an answer with one line for each outcome, contradiction and gap.
+pub fn show_answer(answer: &Answer, reasons: bool) -> String {
+    let mut text = String::new();
+    for outcome in &answer.outcomes {
+        let _ = writeln!(text, "{}", show_outcome(outcome));
+        if reasons {
+            for (found, reasons) in &outcome.found {
+                let ways: Vec<String> = reasons.supports().iter().map(list).collect();
+                let _ = writeln!(
+                    text,
+                    "  {} because {}",
+                    show_found(found),
+                    ways.join(" or ")
+                );
+            }
+        }
+    }
+    for conflict in &answer.conflicts {
+        let _ = writeln!(text, "contradiction: {}", list(conflict));
+    }
+    let gaps: BTreeSet<&Gap> = answer
+        .outcomes
+        .iter()
+        .flat_map(|outcome| &outcome.gaps)
+        .collect();
+    for gap in gaps {
+        let _ = writeln!(text, "gap: {}", show_gap(gap));
+    }
+    text
+}

@@ -1,0 +1,104 @@
+# A date that confirms itself: an assumption returns as evidence through the dating of a hand.
+# All material is invented. Years are plain numbers, as the case names no style of dating.
+
+on 1974-01-01
+agent Editor person "The editor of this case"
+agent Brandtner person "Ida Brandtner"
+agent Onkerd person "Paul Onkerd"
+agent Library person "Cataloguer of the library"
+agent Enzigk person "Rolf Enzigk"
+
+source S1 synthetic "Letter A, undated, by an unnamed writer in Wernau"
+  S1.a "text" wording "Der new turn ist schir gedeckt."
+  S1.hand "letter forms" feature "The hand of letter A"
+source S2 synthetic "Letter B, undated"
+  S2.hand "letter forms" feature "The hand of letter B"
+source S3 synthetic "Building account of Wernau, 1468"
+  S3.a "roofer" wording "Item dem decker vom newen turn."
+
+claim W1 by Editor assumed because "A letter saying that a tower is almost roofed was written in the year in which that tower was roofed"
+  ?letter written ?year if ?letter almost_roofed ?tower, ?tower roofed ?year
+claim Account by Brandtner from S3.a because "The roofer is paid for the new tower"
+  tower_of_the_account roofed 1468
+claim R1 by Brandtner from S1.hand, S2.hand because "The same letter forms"
+  letter_A hand hand_1
+  letter_B hand hand_1
+claim R2 by Brandtner assumed because "Her own working assumption: Wernau built only one new tower in that century"
+  Wernau new_towers 1
+claim R3 by Brandtner from S1.a, S3.a given R2, W1, Account because "If there was only one new tower, the letter speaks of the tower of the account"
+  letter_A almost_roofed tower_of_the_account
+claim R4 by Brandtner from S1.hand given R3 because "Letter A is the only dated specimen of the hand"
+  hand_1 year ?year if letter_A hand hand_1, letter_A written ?year
+claim R5 by Brandtner from S2.hand given R1, R4 because "The same hand"
+  letter_B written_about ?year if letter_B hand ?hand, ?hand year ?year
+claim R6 by Brandtner from S1.hand given R4 because "The hand confirms the date"
+  letter_A written ?year if letter_A hand ?hand, ?hand year ?year
+commit "1974"
+
+on 1990-01-01
+source Handbook synthetic "Handbook of Paul Onkerd, 1990"
+  Handbook.a "letter A" feature "Dates letter A to 1468 and cites only Brandtner"
+claim R7 by Onkerd from Handbook.a given R3 because "Cites only Brandtner"
+  letter_A written 1468
+commit "1990"
+
+on 2005-01-01
+source Catalogue synthetic "Library catalogue, 2005"
+  Catalogue.a "letter A" feature "Dates letter A to 1468 and cites only Onkerd"
+claim R8 by Library from Catalogue.a given R7 because "Cites only Onkerd"
+  letter_A written 1468
+commit "2005"
+
+on 2007-01-01
+source S4 synthetic "Town chronicle, first read in 2007"
+  S4.a "1468 and 1483" wording "Anno 1468 ward der new turn am obern thor gedeckt, vnd anno 1483 der new turn am vndern thor."
+withdraw R2 by Brandtner because "The chronicle names two new towers"
+claim Chronicle by Brandtner from S4.a because "Two towers"
+  upper_tower roofed 1468
+  lower_tower roofed 1483
+  distinct upper_tower, lower_tower
+claim Upper by Brandtner from S1.a, S4.a given W1 because "The letter speaks of the tower at the upper gate"
+  letter_A almost_roofed upper_tower
+claim Lower by Brandtner from S1.a, S4.a given W1 because "The letter speaks of the tower at the lower gate"
+  letter_A almost_roofed lower_tower
+choice R9 by Brandtner one of Upper, Lower because "Only the two towers named in the chronicle are counted"
+commit "2007"
+
+on 2012-01-01
+source S2back synthetic "Letter B, back, noticed only in 2012"
+  S2back.a "note" wording "praes. 1483"
+claim R10 by Enzigk from S2back.a because "Received in 1483, so written in that year or earlier"
+  letter_B received 1483
+  letter_B written until(?year) if letter_B received ?year
+commit "2012"
+
+# Not covered: question 1 in its number, because supports cannot be counted in a question, and
+# `because` is satisfied by one matching support even if there are others. `ivory ask` lists the
+# one below as the only support. R6, R7 and R8 add none, as each depends on R3.
+ask "1. Which arguments support 1468 for letter A?" at "2005"
+  find ?year where letter_A written ?year
+  -> always: ?year = 1468 because Account R2 R3 W1
+ask "2. When was A written?" at "2007"
+  find ?year where letter_A written ?year
+  -> Upper: ?year = 1468 because Chronicle Upper W1
+  -> Lower: ?year = 1483 because Chronicle Lower W1
+ask "2. When was B written, before 2007?" at "2005"
+  find ?year where letter_B written_about ?year
+  -> always: ?year = 1468
+ask "2. When was B written?" at "2007"
+  find ?year where letter_B written_about ?year
+  -> always: nothing
+ask "2. Are both by one hand?" at "2007"
+  find ?hand where letter_A hand ?hand, letter_B hand ?hand
+  -> always: ?hand = hand_1 because R1
+ask "3. Is 1468 still possible for A?" at "2007"
+  whether letter_A written ?year, ?year = 1468
+  -> Upper: yes
+  -> Lower: no
+ask "4. When was B written?" at "2012"
+  find ?year where letter_B written ?year
+  -> always: ?year = ..1483 because R10
+ask "4. When was A written?" at "2012"
+  find ?year where letter_A written ?year
+  -> Upper: ?year = 1468
+  -> Lower: ?year = 1483

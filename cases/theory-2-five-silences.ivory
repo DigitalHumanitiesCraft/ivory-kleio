@@ -1,0 +1,160 @@
+# Five silences about Apollonia Zeidler: a searched book, a lost book, unsearched quarters, a year
+# without a source and a recorded zero. All material is invented.
+
+on 1990-01-01
+agent Editor person "The editor of this case"
+agent Amsel person "Ruprecht Amsel"
+agent Dostler person "Mira Dostler"
+context y1649 "The year 1649"
+context y1652 "The year 1652"
+context y1655 "The year 1655"
+
+source S1 synthetic "Master book of the dyers of Merzhofen, volume II, 1645 to 1660"
+  S1.all "folios 1 to 96" feature "The original foliation has no gap. No entry under the name Zeidler."
+  S1.40 "folio 40, year 1651" wording "Bar: Kolb eingeschriben"
+source S2 synthetic "Guild inventory of 1702"
+  S2.a "master book" wording "Maisterbuch der Ferber, 1630 biß 1644, vom Wasser gantz verderbt vnd hinweg gethan."
+source S3 synthetic "Dyers' ordinance of 1628"
+  S3.4 "article 4" wording "Es soll khain weibs persohn in das Maisterbuch eingeschriben werden, doch mag ein wittib das handtwerckh fortfüehren."
+source S4 synthetic "Poll tax roll of Merzhofen, 1652"
+  S4.all "four quarters" feature "Preserved complete. No statement survives on who was listed and who was left out."
+source S5 synthetic "Court record, 1650"
+  S5.a "Apollonia Zeidler" wording "Apolonia Zeidlerin sagt, sie hab anno 1649 khain gesellen gehalten."
+
+claim Books by Editor from S1.all, S2.a, S3.4 because "Both volumes were kept under the ordinance of 1628"
+  volume_1 kept_under article_4
+  volume_2 kept_under article_4
+claim Article by Editor from S3.4 because "Article 4 bars women from the master book"
+  article_4 bars women
+claim Woman by Editor from S5.a because "Zeidlerin, sie"
+  Apollonia belongs_to women
+claim Roll by Editor from S4.all because "The roll of Merzhofen consists of four quarters and is complete"
+  quarter_1 part_of poll_roll
+  quarter_2 part_of poll_roll
+  quarter_3 part_of poll_roll
+  quarter_4 part_of poll_roll
+  distinct quarter_1, quarter_2, quarter_3, quarter_4
+  poll_roll place Merzhofen
+  poll_roll rule_of_admission absent not_recorded
+claim Whole by Editor assumed because "Who is in a quarter is in the roll. Who is in none of the four is not in the roll"
+  poll_roll lists ?p if ?q part_of poll_roll, ?q lists ?p
+  not poll_roll lists ?p if not quarter_1 lists ?p, not quarter_2 lists ?p, not quarter_3 lists ?p, not quarter_4 lists ?p
+# The next claim is not in the case. It states what a listing would show, so that the questions
+# about her residence and her craft can go wrong if silence is taken for a denial.
+claim Listed by Editor assumed because "Who is listed in the roll of a town lived there, and who is in the master book practised the craft"
+  ?p lived_in ?town within y1652 if poll_roll lists ?p, poll_roll place ?town
+  ?p practised dyeing if ?book enters ?p, ?book kept_under article_4
+claim R1 by Amsel from S1.all because "Complete search of volume II"
+  not volume_2 enters Apollonia
+claim R2 by Amsel from S2.a because "Volume I existed, covered 1630 to 1644 and is lost"
+  volume_1 years 1630..1644
+  volume_1 text absent destroyed
+claim Strict by Amsel assumed because "The added assumption in R4: the article was followed without exception"
+  article_4 followed_without_exception "yes"
+claim R4 by Amsel from S3.4 given Article because "The guild entered no women, so a woman's absence says nothing about whether she practised the craft"
+  not ?book can_enter ?p if ?book kept_under ?a, ?a bars ?group, ?p belongs_to ?group, ?a followed_without_exception "yes"
+claim R3 by Amsel from S1.40 given R4, Strict because "The man's name Bartholome, as the guild entered no women"
+  folio_40 enters Bartholome_Kolb
+claim Reasons by Editor assumed because "A rule in force can explain an absence. It suffices if no entry was possible. A loss explains nothing where no entry was to be expected"
+  ?a possible_reason_in ?book if ?book kept_under ?a, not ?book enters Apollonia
+  ?a sufficient_reason_in ?book if ?book kept_under ?a, not ?book enters Apollonia, not ?book can_enter Apollonia
+  not loss_of_volume_1 explains_silence_on ?p if volume_1 text absent destroyed, not volume_1 can_enter ?p
+reported Q1 Apollonia journeymen 0 within y1649
+claim Said by Editor from S5.a because "Her statement in court"
+  Apollonia said Q1
+claim R5 by Amsel from S5.a given Said because "Her own statement in court, uncontradicted"
+  Apollonia journeymen 0 within y1649
+claim R6 by Amsel from S4.all because "The Upper Quarter was searched, the other three were not"
+  not quarter_1 lists Apollonia
+commit "1990"
+
+on 2018-01-01
+source S6 synthetic "Court record, 1651, first read in 2018"
+  S6.a "Barbara Kolb" wording "Barbara Kolbin, so newlich in das Maisterbuch der Ferber eingeschriben."
+withdraw R3 by Amsel because "Withdrawn in 2018"
+claim R7 by Dostler from S1.40, S6.a because "Barbara Kolb, a woman entered in 1651"
+  folio_40 enters Barbara_Kolb
+  volume_2 enters Barbara_Kolb
+  Barbara_Kolb belongs_to women
+claim R8 by Dostler from S3.4 given R7 because "In force, but not followed without exception"
+  not ?a followed_without_exception "yes" if ?book kept_under ?a, ?a bars ?group, ?p belongs_to ?group, ?book enters ?p
+  ?book can_enter_some ?group if ?book kept_under ?a, ?a bars ?group, not ?a followed_without_exception "yes"
+# Dostler replaces the assumption of another scholar. The program allows that only to the author,
+# so the state of 2018 is her view: she takes over everything else and rejects the assumption.
+reject Strict by Dostler because "Folio 40 shows a woman entered in 1651"
+adopt Books by Dostler because "Holds in 2018"
+adopt Article by Dostler because "Holds in 2018"
+adopt Woman by Dostler because "Holds in 2018"
+adopt Listed by Dostler because "Holds in 2018"
+adopt Reasons by Dostler because "Holds in 2018"
+adopt R1 by Dostler because "Holds in 2018"
+adopt R2 by Dostler because "Holds in 2018"
+adopt R4 by Dostler because "Holds in 2018"
+adopt R7 by Dostler because "Holds in 2018"
+adopt R8 by Dostler because "Holds in 2018"
+commit "2018"
+
+on 2020-01-01
+claim R9 by Dostler from S4.all because "The other three quarters were searched"
+  not quarter_2 lists Apollonia
+  not quarter_3 lists Apollonia
+  not quarter_4 lists Apollonia
+commit "2020"
+
+ask "1. How many journeymen did she keep in 1649?" at "1990"
+  find ?n where Apollonia journeymen ?n within y1649
+  -> always: ?n = 0 because R5 Said
+ask "1. How many journeymen did she keep in 1655?" at "2020"
+  find ?n where Apollonia journeymen ?n within y1655
+  -> always: nothing
+ask "2. Is she in the poll tax roll?" at "2018"
+  whether poll_roll lists Apollonia
+  -> always: nothing
+ask "2. Which quarters have no entry for her?" at "2018"
+  find ?q where ?q part_of poll_roll, not ?q lists Apollonia
+  -> always: ?q = quarter_1 because R6 Roll
+ask "2. Is she in the poll tax roll?" at "2020"
+  whether poll_roll lists Apollonia
+  -> always: denied because R6 R9 Whole
+ask "3. Did she live in Merzhofen in 1652?" at "2018"
+  whether Apollonia lived_in Merzhofen within y1652
+  -> always: nothing
+ask "3. Did she live in Merzhofen in 1652?" at "2020"
+  whether Apollonia lived_in Merzhofen within y1652
+  -> always: nothing
+ask "3. Whom did the roll admit?" at "2020"
+  find ?who where poll_roll rule_of_admission ?who
+  -> always: ?who = absent not_recorded
+ask "4. Is the exclusion rule a sufficient reason for her absence from volume II?" at "1990"
+  find ?reason where ?reason sufficient_reason_in volume_2
+  -> always: ?reason = article_4 because Article Books R1 R4 Reasons Strict Woman
+ask "4. Is the rule a sufficient reason after 2018?" at "2018" as Dostler
+  find ?reason where ?reason sufficient_reason_in volume_2
+  -> always: nothing
+ask "4. Is the rule a possible reason after 2018?" at "2018" as Dostler
+  find ?reason where ?reason possible_reason_in volume_2
+  -> always: ?reason = article_4
+ask "4. Was the article followed without exception?" at "2018" as Dostler
+  whether article_4 followed_without_exception "yes"
+  -> always: denied because Article Books R7 R8
+ask "4. Does her absence show whether she practised the craft?" at "1990"
+  whether Apollonia practised dyeing
+  -> always: nothing
+ask "4. Does her absence show whether she practised the craft?" at "2018" as Dostler
+  whether Apollonia practised dyeing
+  -> always: nothing
+ask "5. Is the loss of volume I the reason why there is no entry for her?" at "1990"
+  whether loss_of_volume_1 explains_silence_on Apollonia
+  -> always: denied because Article Books R2 R4 Reasons Strict Woman
+ask "5. Is the loss of volume I the reason?" at "2018" as Dostler
+  whether loss_of_volume_1 explains_silence_on Apollonia
+  -> always: nothing
+ask "5. Could volume I contain a woman, and what did it say?" at "2018" as Dostler
+  find ?group, ?text where volume_1 can_enter_some ?group, volume_1 text ?text
+  -> always: ?group = women, ?text = absent destroyed because Article Books R2 R7 R8
+ask "4. Whose name stands on folio 40?" at "1990"
+  find ?who where folio_40 enters ?who
+  -> always: ?who = Bartholome_Kolb because R3 R4 Strict Article
+ask "4. Whose name stands on folio 40?" at "2018"
+  find ?who where folio_40 enters ?who
+  -> always: ?who = Barbara_Kolb because R7

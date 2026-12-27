@@ -1,0 +1,59 @@
+# Dating: a feast day, alternatives, a span, "about" and two calendars.
+# All material is invented.
+
+on 2026-12-27
+agent Author machine "LLM agent that wrote the cases"
+agent ScholarA person "Invented scholar A"
+context old_style "Calendar of the ledger"
+context new_style "Calendar of the envoy's letter"
+
+source ledger synthetic "Household ledger, Augsburg"
+  t_calendar "fol. 1r" wording "nach dem alten Kalender"
+  t_martin "fol. 40r" wording "uff sant Martinstag 1480"
+  t_day "fol. 199r" wording "den 20. Februarii 1699"
+  t_either "fol. 200v" wording "anno 1700 oder 1710"
+  t_between "fol. 201r" wording "zwischen 1700 und 1710"
+  t_about "fol. 201v" wording "umb das Jahr 1700"
+source envoy synthetic "Letter of an envoy"
+  t_heading "heading" wording "stilo novo, den 25. Februarii 1699"
+
+claim OldStyle by Author from t_calendar because "The ledger says that it keeps the old calendar"
+  old_style calendar "julian"
+  old_style year_begins "01-01"
+claim NewStyle by Author from t_heading because "The letter is dated in the new style"
+  new_style calendar "gregorian"
+  new_style year_begins "01-01"
+claim Martin by Author from t_martin because "St. Martin's day is 11 November"
+  cloth_sale date 1480-11-11 @old_style
+claim Either by Author from t_either because "The wording names two years and no others"
+  loan date 1700 | 1710 @old_style
+claim Between by Author from t_between because "The wording gives a span"
+  journey date 1700..1710 @old_style
+claim About by Author from t_about because "Five years to either side are assumed. The source gives no bounds"
+  fire date 1695..1705 @old_style
+claim LedgerDay by Author from t_day because "The day is written out"
+  departure date 1699-02-20 @old_style
+claim EnvoyDay by Author from t_heading because "The day is written out"
+  arrival date 1699-02-25 @new_style
+claim Year1705 by Author assumed because "A period to ask about"
+  year_1705 date 1705 @old_style
+commit "both calendars"
+withdraw OldStyle by ScholarA because "The note on folio 1 is by a later hand"
+commit "calendar of the ledger open"
+
+ask "Can the loan of 1700 or 1710 fall in 1705?" at "both calendars"
+  whether loan date ?d, year_1705 date ?y, ?d = ?y
+  -> always: no
+ask "Can the journey between 1700 and 1710 fall in 1705?" at "both calendars"
+  whether journey date ?d, year_1705 date ?y, ?d = ?y
+  -> always: possibly
+ask "Did the departure precede the arrival?" at "both calendars"
+  whether departure date ?a, arrival date ?b, ?a < ?b
+  -> always: no because EnvoyDay LedgerDay NewStyle OldStyle
+ask "How many days lie between them?" at "both calendars"
+  find ?days where departure date ?a, arrival date ?b, ?days := ?a - ?b
+  -> always: ?days = 5 [day]
+ask "Did the departure precede the arrival, if the calendar of the ledger is open?" at "calendar of the ledger open"
+  whether departure date ?a, arrival date ?b, ?a < ?b
+  -> always: nothing
+  -> gap: calendar or beginning of the year of old_style is not established

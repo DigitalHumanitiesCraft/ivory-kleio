@@ -1,0 +1,181 @@
+# Three witnesses and nobody who says it.
+# All material is invented.
+
+on 2026-12-27
+agent Lamm person "Historian Lamm"
+agent Fenn person "Historian Fenn"
+agent Editor person "The editor"
+
+source S1 synthetic "Court record of Oberau, 3 March 1588"
+  S1.a "whole text" wording "Barbara Lenz says that Veit Stroh told her he had it from the miller that Jorg Haan set fire to the barn."
+source S2 synthetic "Court record of Oberau, 10 March 1588"
+  S2.a "whole text" wording "Veit Stroh says that he did tell Barbara this. The miller had said to him, laughing: surely Haan burned it, he who cannot get his own stove to light. He, Veit, took it for mockery."
+source S3 synthetic "Court record of Oberau, 12 March 1588"
+  S3.a "whole text" wording "Caspar Roth, the miller, says that he never spoke with Veit about the barn."
+source S4 synthetic "Summary by the court clerk, 20 March 1588"
+  S4.a "whole text" wording "Three witnesses state that Haan burned the barn."
+
+# What is said, from the innermost statement outwards
+reported Fire Haan burned barn
+reported ToVeit miller said_to_Veit Fire
+reported ToBarbara Veit said_to_Barbara ToVeit
+reported NotToVeit not miller said_to_Veit Fire
+reported Laughing ToVeit tone "laughing"
+reported Mockery ToVeit taken_by_Veit_for "mockery"
+# What the clerk says about the three witnesses
+reported ByBarbara Barbara said_in_court Fire
+reported ByVeit Veit said_in_court Fire
+reported ByMiller miller said_in_court Fire
+
+claim People by Editor from S1.a, S2.a, S3.a because "Different persons and different statements"
+  distinct Barbara, Veit, miller, clerk, Haan
+  distinct Fire, ToVeit, ToBarbara, NotToVeit, Laughing, Mockery, ByBarbara, ByVeit, ByMiller
+claim R3 by Editor assumed because "The record proves that the statement was made in court"
+  ?p said_in_court ?q if ?record speaker ?p, ?record content ?q
+claim March3 by Editor from S1.a because "Record of 3 March"
+  record_1 speaker Barbara
+  record_1 content ToBarbara
+  record_1 day "3 March 1588"
+claim March10 by Editor from S2.a because "Record of 10 March"
+  record_2 speaker Veit
+  record_2 content ToBarbara
+  record_2 content ToVeit
+  record_2 content Laughing
+  record_2 content Mockery
+  record_2 day "10 March 1588"
+claim March12 by Editor from S3.a because "Record of 12 March"
+  record_3 speaker miller
+  record_3 content NotToVeit
+  record_3 day "12 March 1588"
+claim March20 by Editor from S4.a because "The clerk counts three witnesses"
+  clerk wrote ByBarbara
+  clerk wrote ByVeit
+  clerk wrote ByMiller
+# R1 needs no entry. A reported statement is vouched for by nobody.
+claim R2 by Editor assumed because "Whoever only passes on what another reports is no witness for it"
+  ?p witness_for ?q if ?p said_in_court ?q
+  ?p has_it_from ?other if ?p said_in_court ?x, ?x reports_subject ?other, ?x reports_value ToVeit, ?other != ?p
+# That nobody says it cannot be derived, because silence is never a denial. It is
+# what Lamm finds by reading the three records in full.
+claim R6 by Lamm from S1.a, S2.a, S3.a because "None of the three says as their own statement that Haan did it"
+  not Barbara said_in_court Fire
+  not Veit said_in_court Fire
+  not miller said_in_court Fire
+  ?s misrepresents ?p if clerk wrote ?s, ?s reports_subject ?p, ?s reports_value ?q, not ?p said_in_court ?q
+claim Said by Editor from S2.a because "Veit says so"
+  miller said_to_Veit Fire
+claim NotSaid by Editor from S3.a because "The miller says that they never spoke about the barn"
+  not miller said_to_Veit Fire
+choice Conversation by Editor one of Said, NotSaid because "One of the two is right"
+claim R4 by Lamm from S2.a because "Irony. He meant that Haan was not capable of it"
+  not miller accused Haan if miller said_to_Veit Fire
+claim R5 by Fenn from S2.a because "Meant literally. Veit added the laughter to protect himself"
+  miller accused Haan if miller said_to_Veit Fire
+choice Tone by Editor one of R4, R5 because "Irony or not"
+claim Told by Editor from S1.a, S2.a because "On 3 and 10 March both persons involved say so"
+  Veit said_to_Barbara ToVeit
+commit "before S5"
+
+source S5 synthetic "Court record of Oberau, 2 April 1588"
+  S5.a "whole text" wording "Barbara Lenz takes back her word. Veit told her nothing, she heard it from people at the market."
+reported NotToBarbara not Veit said_to_Barbara ToVeit
+reported AtMarket market_people said_to_Barbara Fire
+claim April2 by Editor from S5.a because "Record of 2 April"
+  record_4 speaker Barbara
+  record_4 content NotToBarbara
+  record_4 content AtMarket
+  record_4 day "2 April 1588"
+claim NotTold by Editor from S5.a because "Barbara now says that he told her nothing"
+  not Veit said_to_Barbara ToVeit
+choice Telling by Editor one of Told, NotTold because "One of the two is right"
+commit "after S5"
+
+ask "1. Who claims in court that Haan set the fire?" at "before S5"
+  find ?p where ?p said_in_court Fire
+  -> always: not ?p = Barbara; not ?p = Veit; not ?p = miller because R6
+ask "1. What did each of them say in court?" at "before S5"
+  find ?p, ?s, ?denied, ?q where ?p said_in_court ?x, ?x reports_subject ?s, ?x reports_denial ?denied, ?x reports_value ?q
+  -> always: ?p = Barbara, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = miller, ?denied = "no", ?q = Fire; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "laughing"; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "mockery"; ?p = miller, ?s = miller, ?denied = "yes", ?q = Fire
+ask "1. To whom does the clerk attribute the claim, against their own words?" at "before S5"
+  find ?p where ?s misrepresents ?p, ?s reports_value Fire
+  -> always: ?p = Barbara; ?p = Veit; ?p = miller because March20 R6
+ask "2. Did the miller say the sentence to Veit?" at "before S5"
+  whether miller said_to_Veit Fire
+  -> Said: yes
+  -> NotSaid: denied
+ask "2. Who says in court that he did?" at "before S5"
+  find ?p where ?p witness_for ToVeit
+  -> always: ?p = Veit
+ask "2. Who says in court that he did not?" at "before S5"
+  find ?p where ?p witness_for NotToVeit
+  -> always: ?p = miller
+ask "2. How many witnesses are there for the conversation?" at "before S5"
+  find ?n where ?n := count ?p of (?p witness_for ToVeit)
+  -> always: ?n = 1
+ask "2. From whom does Barbara have it?" at "before S5"
+  find ?other where Barbara has_it_from ?other
+  -> always: ?other = Veit because March3 People R2 R3
+ask "3. If the miller said it, did he accuse Haan?" at "before S5"
+  whether miller accused Haan
+  -> Said + R4: denied because R4 Said
+  -> Said + R5: yes because R5 Said
+  -> NotSaid: nothing
+ask "3. What does the sentence say under both readings?" at "before S5"
+  find ?s, ?q where ToVeit reports_value ?x, ?x reports_subject ?s, ?x reports_property ?q
+  -> always: ?s = Haan, ?q = "burned"
+ask "4. Did Veit tell Barbara?" at "before S5"
+  whether Veit said_to_Barbara ToVeit
+  -> always: yes because Told
+ask "4. Who says so in court?" at "before S5"
+  find ?p where ?p witness_for ToBarbara
+  -> always: ?p = Barbara; ?p = Veit
+ask "4. Did Veit tell Barbara?" at "after S5"
+  whether Veit said_to_Barbara ToVeit
+  -> Told: yes
+  -> NotTold: denied
+ask "4. Who says so in court, and when?" at "after S5"
+  find ?p, ?day where ?record speaker ?p, ?record content ToBarbara, ?record day ?day
+  -> always: ?p = Barbara, ?day = "3 March 1588"; ?p = Veit, ?day = "10 March 1588"
+ask "4. Who says the opposite, and when?" at "after S5"
+  find ?p, ?day where ?record speaker ?p, ?record content NotToBarbara, ?record day ?day
+  -> always: ?p = Barbara, ?day = "2 April 1588"
+
+ask "1. Who claims in court that Haan set the fire?" at "after S5"
+  find ?p where ?p said_in_court Fire
+  -> always: not ?p = Barbara; not ?p = Veit; not ?p = miller because R6
+ask "1. What did each of them say in court?" at "after S5"
+  find ?p, ?s, ?denied, ?q where ?p said_in_court ?x, ?x reports_subject ?s, ?x reports_denial ?denied, ?x reports_value ?q
+  -> always: ?p = Barbara, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = miller, ?denied = "no", ?q = Fire; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "laughing"; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "mockery"; ?p = miller, ?s = miller, ?denied = "yes", ?q = Fire; ?p = Barbara, ?s = Veit, ?denied = "yes", ?q = ToVeit; ?p = Barbara, ?s = market_people, ?denied = "no", ?q = Fire
+ask "1. To whom does the clerk attribute the claim, against their own words?" at "after S5"
+  find ?p where ?s misrepresents ?p, ?s reports_value Fire
+  -> always: ?p = Barbara; ?p = Veit; ?p = miller because March20 R6
+ask "2. Did the miller say the sentence to Veit?" at "after S5"
+  whether miller said_to_Veit Fire
+  -> Said: yes
+  -> NotSaid: denied
+ask "2. Who says in court that he did?" at "after S5"
+  find ?p where ?p witness_for ToVeit
+  -> always: ?p = Veit
+ask "2. Who says in court that he did not?" at "after S5"
+  find ?p where ?p witness_for NotToVeit
+  -> always: ?p = miller
+ask "2. How many witnesses are there for the conversation?" at "after S5"
+  find ?n where ?n := count ?p of (?p witness_for ToVeit)
+  -> always: ?n = 1
+ask "2. From whom does Barbara have it?" at "after S5"
+  find ?other where Barbara has_it_from ?other
+  -> always: ?other = Veit because March3 People R2 R3
+ask "3. If the miller said it, did he accuse Haan?" at "after S5"
+  whether miller accused Haan
+  -> Said + R4: denied because R4 Said
+  -> Said + R5: yes because R5 Said
+  -> NotSaid: nothing
+ask "3. What does the sentence say under both readings?" at "after S5"
+  find ?s, ?q where ToVeit reports_value ?x, ?x reports_subject ?s, ?x reports_property ?q
+  -> always: ?s = Haan, ?q = "burned"
+ask "5. Did Haan set the fire?" at "before S5"
+  whether Haan burned barn
+  -> always: nothing
+ask "5. Did Haan set the fire?" at "after S5"
+  whether Haan burned barn
+  -> always: nothing

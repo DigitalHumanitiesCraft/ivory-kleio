@@ -1,158 +1,159 @@
-#![forbid(unsafe_code)]
+//! Command line of the database.
 
-//! Command line access to a database file.
-//!
-//! `demo` writes the acceptance cases into a new file, `claims` shows what is
-//! recorded about a property, and `why` explains one interpretation.
-
-use std::collections::BTreeSet;
-use std::error::Error;
 use std::path::Path;
 use std::process::ExitCode;
 
-use ivory_kleio::cases;
-use ivory_kleio::kernel::{
-    Content, ContextId, InterpretationId, Perspective, State, Store, Subject, View,
-};
-use ivory_kleio::values::Value;
+use ivory_kleio::answer::ask;
+use ivory_kleio::record::Id;
+use ivory_kleio::script;
+use ivory_kleio::state::State;
+use ivory_kleio::store::Store;
+use ivory_kleio::text::{parse_question, show_answer};
+use ivory_kleio::view::{Perspective, View};
 
-const USAGE: &str = "usage:
-  ivory demo NEW_FILE
-  ivory claims FILE SUBJECT PROPERTY [--at REVISION] [--as AGENT]
-  ivory why FILE INTERPRETATION
-SUBJECT is entity:ID, source:ID or context:ID";
+const USAGE: &str = "Usage:
+  ivory check SCRIPT...                      ask the questions of scripts and compare the answers
+  ivory load SCRIPT DATABASE                 create a database from the records of a script
+  ivory log DATABASE                         list the revisions
+  ivory ask DATABASE QUESTION [--at N] [--as AGENT]
+  ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
+
+A question reads: find ?who where sale buyer ?who
+              or: whether sale buyer hospital";
+
+type Failure = Box<dyn std::error::Error>;
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let result = match args.as_slice() {
-        ["demo", file] => demo(Path::new(file)),
-        ["claims", file, subject, property, options @ ..] => {
-            claims(Path::new(file), subject, property, options)
-        }
-        ["why", file, id] => why(Path::new(file), &InterpretationId::from(*id)),
-        _ => Err(USAGE.into()),
-    };
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    match run(&arguments) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
         Err(error) => {
             eprintln!("{error}");
-            ExitCode::FAILURE
+            ExitCode::from(2)
         }
     }
 }
 
-fn demo(file: &Path) -> Result<(), Box<dyn Error>> {
-    let mut store = Store::<Value>::create(file)?;
-    for case in cases::all().into_iter().chain([cases::new_find()]) {
-        let revision = store.commit(case.title, case.records)?;
-        println!("{revision:>2}  {}", case.title);
+/// Returns whether everything checked was as expected.
+fn run(arguments: &[&str]) -> Result<bool, Failure> {
+    match arguments {
+        ["check", files @ ..] if !files.is_empty() => {
+            let mut passed = true;
+            for file in files {
+                passed &= check(file)?;
+            }
+            return Ok(passed);
+        }
+        ["load", file, database] => {
+            let script = script::parse(&std::fs::read_to_string(file)?)?;
+            // Checked in memory first, so that a faulty script leaves no file.
+            script.store(&mut Store::in_memory())?;
+            let mut store = Store::create(Path::new(database))?;
+            script.store(&mut store)?;
+            println!("{} revisions", store.revision());
+        }
+        ["log", database] => {
+            for commit in open(database)?.commits() {
+                println!(
+                    "{}  {}  ({} records)",
+                    commit.revision,
+                    commit.note,
+                    commit.records.len()
+                );
+            }
+        }
+        ["ask", database, question, options @ ..] => {
+            let store = open(database)?;
+            let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
+            for option in options.chunks(2) {
+                match option {
+                    ["--at", number] => revision = number.parse()?,
+                    ["--as", agent] => perspective = Perspective::AdoptedBy(Id::from(*agent)),
+                    _ => return Err(USAGE.into()),
+                }
+            }
+            let state = store.at(revision).ok_or("there is no such revision")?;
+            if let Perspective::AdoptedBy(agent) = &perspective
+                && state.agent(agent).is_none()
+            {
+                return Err(format!("there is no agent {agent}").into());
+            }
+            let answer = ask(&View::new(&state, &perspective), &parse_question(question)?)?;
+            print!("{}", show_answer(&answer, true));
+        }
+        ["why", database, id] => {
+            let store = open(database)?;
+            print!("{}", why(store.state(), &Id::from(*id))?);
+        }
+        _ => return Err(USAGE.into()),
     }
-    Ok(())
+    Ok(true)
 }
 
-fn open(file: &Path) -> Result<Store<Value>, Box<dyn Error>> {
-    let store = Store::open(file)?;
+fn open(path: &str) -> Result<Store, Failure> {
+    let store = Store::open(Path::new(path))?;
     if store.dropped_incomplete_commit() {
-        eprintln!("note: an incomplete last commit was removed");
+        eprintln!("warning: an incomplete last commit was removed");
     }
     Ok(store)
 }
 
-fn claims(
-    file: &Path,
-    subject: &str,
-    property: &str,
-    mut options: &[&str],
-) -> Result<(), Box<dyn Error>> {
-    let subject = match subject.split_once(':') {
-        Some(("entity", id)) => Subject::entity(id),
-        Some(("source", id)) => Subject::source(id),
-        Some(("context", id)) => Subject::context(id),
-        _ => return Err(USAGE.into()),
-    };
-    let store = open(file)?;
-    let mut revision = store.revision();
-    let mut perspective = Perspective::Open;
-    while let [name, value, rest @ ..] = options {
-        match *name {
-            "--at" => revision = value.parse()?,
-            "--as" => {
-                if store.state().agent(&(*value).into()).is_none() {
-                    return Err(format!("agent {value:?} does not exist").into());
-                }
-                perspective = Perspective::AdoptedBy((*value).into());
-            }
-            _ => return Err(USAGE.into()),
-        }
-        options = rest;
-    }
-    if !options.is_empty() {
-        return Err(USAGE.into());
-    }
-    let state = store.at(revision).ok_or("there is no such revision")?;
-    let view = View::new(&state, &perspective);
-    let findings = view.claims(&subject, property);
-    if findings.is_empty() {
-        println!("Nothing usable is recorded in this view. This says nothing about the past.");
-    }
-    for finding in findings {
-        let not = if finding.value.denied { "not " } else { "" };
-        println!("{not}{}", serde_json::to_string(&finding.value.value)?);
-        print_limits(&finding.value.within);
-        for support in &finding.supports {
-            let ids: Vec<_> = support.iter().map(InterpretationId::as_str).collect();
-            println!("  rests on {}", ids.join(", "));
+fn check(file: &str) -> Result<bool, Failure> {
+    let text = std::fs::read_to_string(file).map_err(|error| format!("{file}: {error}"))?;
+    let results = script::parse(&text)
+        .and_then(|script| script.check())
+        .map_err(|error| format!("{file}: {error}"))?;
+    let mut passed = true;
+    for result in &results {
+        let agrees = result.differences.is_empty();
+        passed &= agrees;
+        println!(
+            "{} {file}:{} {}",
+            if agrees { "ok  " } else { "FAIL" },
+            result.line,
+            result.title
+        );
+        if !agrees {
+            result
+                .differences
+                .iter()
+                .for_each(|line| println!("     {line}"));
+            result
+                .answer
+                .lines()
+                .for_each(|line| println!("     | {line}"));
         }
     }
-    Ok(())
+    Ok(passed)
 }
 
-fn print_limits(within: &BTreeSet<ContextId>) {
-    if !within.is_empty() {
-        let ids: Vec<_> = within.iter().map(ContextId::as_str).collect();
-        println!("  only within {}", ids.join(", "));
-    }
-}
-
-fn why(file: &Path, id: &InterpretationId) -> Result<(), Box<dyn Error>> {
-    let store = open(file)?;
-    let state: &State<Value> = store.state();
-    let view = View::new(state, &Perspective::Open);
+fn why(state: &State, id: &Id) -> Result<String, Failure> {
     let found = state
         .interpretation(id)
         .ok_or("there is no such interpretation")?;
-    let statement = state
-        .statement(&found.statement)
-        .ok_or("statement is missing")?;
-    let not = if statement.denied { "not " } else { "" };
-    let value = serde_json::to_string(&statement.value)?;
-    println!(
-        "{}, {}: {not}{value}",
-        statement.subject, statement.property
-    );
-    print_limits(&statement.within);
-    let agent = state.agent(&found.agent).ok_or("agent is missing")?;
-    println!("  by {} ({:?}), {}", agent.name, agent.kind, found.made_on);
-    println!("  grounds: {}", found.grounds);
-    match view.unusable(id) {
-        None => println!("  in use"),
-        Some(reason) => println!("  not in use: {reason:?}"),
+    let agent = state
+        .agent(&found.agent)
+        .map_or(found.agent.as_str(), |agent| &agent.name);
+    let mut text = format!("{id} by {agent}, {}: {}\n", found.made_on, found.grounds);
+    if let Some(reason) = View::new(state, &Perspective::Open).unusable(id) {
+        text += &format!("  no longer used: {reason:?}\n");
     }
-    for trace in view.evidence(&state.closure(id)) {
-        let trace = state.trace(&trace).ok_or("trace is missing")?;
-        let source = state.source(&trace.source).ok_or("source is missing")?;
-        let (Content::Wording(content) | Content::Feature(content)) = &trace.content;
-        println!(
-            "  trace: {} ({:?}), {}: {content}",
-            source.title, source.origin, trace.locator
-        );
+    for trace in found.traces.iter().filter_map(|id| state.trace(id)) {
+        let title = state
+            .source(&trace.source)
+            .map_or("", |source| &source.title);
+        text += &format!("  from {title}, {}: {:?}\n", trace.locator, trace.content);
     }
     for premise in &found.premises {
-        println!("  presupposes {premise}");
+        text += &format!("  given {premise}\n");
     }
-    for dependent in state.dependents(id) {
-        println!("  presupposed by {dependent}");
+    if found.assumed {
+        text += "  assumed without evidence in the database\n";
     }
-    Ok(())
+    if let Some(old) = &found.supersedes {
+        text += &format!("  replaces {old}\n");
+    }
+    Ok(text)
 }

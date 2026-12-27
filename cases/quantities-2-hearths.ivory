@@ -1,0 +1,111 @@
+# Hearths, householders, communicants, souls. All material is invented.
+
+on 2026-12-27
+agent Editor person "The editor"
+agent A person "Scholar A"
+agent B person "Scholar B"
+context hearth "fewrstet"
+context house "house"
+context household "household of a householder or of a lodger party"
+context person "person"
+
+source S1 synthetic "Hearth tax of 1427"
+  S1.a "Obernkalm" wording "Obernkalm: fewrstet 24, darunder 3 öd."
+source S2 synthetic "Tax register of 1540"
+  S2.a "Obernkalm" wording "Zu Obernkalm hausgesessen 31. Die inleut seind nit beschriben."
+source S3 synthetic "Parish book of 1649"
+  S3.a "Easter" wording "Zur österlichen communion gangen 118."
+source S4 synthetic "Register of souls of 1695"
+  S4.a "Obernkalm" wording "Häuser 29, Haushaltungen 37, Seelen 171, darunter 44 Kinder, so noch nit zur communion zugelassen."
+
+claim R1 by Editor from S1.a because "24 hearths, of which 3 are deserted"
+  village_1427 hearths_listed 24 [hearth]
+  village_1427 hearths_deserted 3 [hearth]
+  village_1427 hearths_inhabited (?a - ?b) [hearth] if
+    village_1427 hearths_listed ?a [hearth], village_1427 hearths_deserted ?b [hearth]
+claim Went by Editor from S3.a because "118 went to communion"
+  village_1649 went_to_communion 118 [person]
+claim R2 by Editor assumed because "Everyone who went had been admitted, but not everyone admitted went"
+  ?v admitted from(?n) [person] if ?v went_to_communion ?n [person]
+claim Souls by Editor from S4.a because "Counts of the register of souls"
+  village_1695 houses 29 [house]
+  village_1695 households 37 [household]
+  village_1695 souls 171 [person]
+  village_1695 not_admitted 44 [person]
+claim R3 by Editor given Souls because "Souls less the children not yet admitted"
+  village_1695 admitted (?s - ?c) [person] if
+    village_1695 souls ?s [person], village_1695 not_admitted ?c [person]
+claim R4 by A from S1.a because "A fewrstet is the household of one householder"
+  village_1427 householder_households ?n [household] if village_1427 hearths_inhabited ?n [hearth]
+claim R5 by B from S1.a, S4.a because "A fewrstet is one house, which may contain several households"
+  village_1427 houses_inhabited ?n [house] if village_1427 hearths_inhabited ?n [hearth]
+choice Hearth by Editor one of R4, R5 because "Two readings of the unit"
+claim R9 by Editor from S2.a because "One householder is one household"
+  village_1540 householders 31
+  village_1540 householder_households ?n [household] if village_1540 householders ?n
+claim R6 by A from S4.a given Souls because "A household of 1540 had on average the size of a household of 1695"
+  village_1540 household_size ?s / ?h [person] if
+    village_1695 souls ?s [person], village_1695 households ?h [household]
+claim R7 by B assumed because "A household of 1540 had on average between 5 and 6 persons"
+  village_1540 household_size 5..6 [person]
+choice Size by Editor one of R6, R7 because "Two multipliers"
+claim Estimate by Editor assumed because "Persons are households times average size"
+  village_1540 householder_souls ?n * ?s [person] if
+    village_1540 householder_households ?n [household], village_1540 household_size ?s [person]
+  village_1540 souls ?n * ?s [person] if
+    village_1540 households ?n [household], village_1540 household_size ?s [person]
+  village_1540 households (?n + ?l) [household] if
+    village_1540 householder_households ?n [household], village_1540 lodger_households ?l [household]
+commit "S1 to S4"
+
+source S5 synthetic "Loose sheet belonging to the register of 1540"
+  S5.a "whole text" wording "Inleut zu Obernkalm: 6 parteien."
+claim R8 by A from S5.a because "A lodger party is one household of the same average size as the others"
+  village_1540 lodger_households 6 [household]
+commit "S5"
+
+ask "1. Did the number of householders' households grow between 1427 and 1540, and by how much?" at "S1 to S4"
+  find ?before, ?after, ?growth where village_1427 householder_households ?before [household], village_1540 householder_households ?after [household], ?after > ?before, ?growth := ?after - ?before
+  -> R4: ?before = 21, ?after = 31, ?growth = 10 because R1 R4 R9
+  -> R5: nothing
+ask "1. How many inhabited houses were there in 1427?" at "S1 to S4"
+  find ?n where village_1427 houses_inhabited ?n
+  -> R4: nothing
+  -> R5: ?n = 21 [house]
+ask "2. How many persons were admitted to communion in 1649 and in 1695?" at "S1 to S4"
+  find ?a, ?b where village_1649 admitted ?a, village_1695 admitted ?b
+  -> always: ?a = 118.. [person], ?b = 127 [person] because R2 R3 Souls Went
+ask "2. Did the number of persons admitted to communion rise?" at "S1 to S4"
+  whether village_1649 admitted ?a [person], village_1695 admitted ?b [person], ?b > ?a
+  -> always: possibly
+ask "2. Did it fall?" at "S1 to S4"
+  whether village_1649 admitted ?a [person], village_1695 admitted ?b [person], ?b < ?a
+  -> always: possibly
+ask "2. By how much can it have risen?" at "S1 to S4"
+  find ?rise where village_1649 admitted ?a [person], village_1695 admitted ?b [person], ?rise := ?b - ?a
+  -> always: ?rise = ..9
+ask "3. How many souls lived in Obernkalm in 1540?" at "S1 to S4"
+  find ?n where village_1540 souls ?n
+  -> always: nothing
+ask "3. How many souls lived in the recorded households of 1540?" at "S1 to S4"
+  find ?n where village_1540 householder_souls ?n
+  -> R6: ?n = 5301/37 [person] because Estimate R6 R9 Souls
+  -> R7: ?n = 155..186 [person] because Estimate R7 R9
+ask "4. How many households and souls were there in 1540?" at "S5"
+  find ?h, ?n where village_1540 households ?h, village_1540 souls ?n
+  -> R6: ?h = 37 [household], ?n = 171 [person] because Estimate R6 R8 R9 Souls
+  -> R7: ?h = 37 [household], ?n = 185..222 [person] because Estimate R7 R8 R9
+ask "4. The estimate for the householders alone is unchanged" at "S5"
+  find ?n where village_1540 householder_souls ?n
+  -> R6: ?n = 5301/37 [person]
+  -> R7: ?n = 155..186 [person]
+# Not covered: question 5, "is it shown that the population was the same?", because the
+# kernel cannot say that a comparison is circular. It answers "yes" under R6. Only the grounds
+# reveal that both sides rest on Souls.
+ask "5. Are the numbers of souls equal in 1540 and 1695?" at "S5"
+  whether village_1540 souls ?a [person], village_1695 souls ?b [person], ?a = ?b
+  -> R6: yes because Estimate R6 R8 R9 Souls
+  -> R7: no
+ask "5. Are the numbers of households equal in 1540 and 1695?" at "S5"
+  whether village_1540 households ?a [household], village_1695 households ?b [household], ?a = ?b
+  -> always: yes because Estimate R8 R9 Souls

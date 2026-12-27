@@ -1,0 +1,880 @@
+//! The rules of the kernel, each shown by the smallest example that would fail
+//! without it. Expected answers stand in the scripts.
+
+use ivory_kleio::script;
+
+const START: &str = r#"
+on 2026-12-27
+agent A person "Scholar A"
+agent B person "Scholar B"
+agent M machine "Program"
+context day "day"
+context year "year"
+context lb "pound"
+context d "penny"
+context law "law"
+context canon "canon law" in law
+context custom "custom"
+context modern "Julian, 1 January"
+context court "Julian, 25 March"
+context xmas "Julian, 25 December"
+context papal "Gregorian, 1 January"
+source S synthetic "Source"
+  t "line 1" wording "  Wording, kept "
+"#;
+
+/// Fails with the differences between expected and given answers.
+#[track_caller]
+fn holds(records: &str) {
+    let text = format!("{START}{records}");
+    let results = script::parse(&text).and_then(|script| script.check());
+    let mut asked = 0;
+    for result in results.unwrap_or_else(|error| panic!("{error}")) {
+        asked += 1;
+        let differences = result.differences.join("\n");
+        assert!(
+            differences.is_empty(),
+            "{}\n{differences}\n{}",
+            result.title,
+            result.answer
+        );
+    }
+    assert!(asked > 0, "nothing was asked");
+}
+
+#[track_caller]
+fn refuses(records: &str, reason: &str) {
+    let text = format!("{START}{records}\ncommit \"all\"\n");
+    let error = script::parse(&text)
+        .and_then(|script| script.check())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains(reason), "{error}");
+}
+
+#[test]
+fn records_must_be_complete_and_connected() {
+    let claim = "claim R by A assumed because \"g\"\n";
+    for (records, reason) in [
+        (
+            "claim R by A because \"g\"\n  a p b",
+            "neither a trace nor a premise",
+        ),
+        (
+            "claim R by A from nowhere because \"g\"\n  a p b",
+            "trace nowhere does not exist",
+        ),
+        (
+            "claim R by A given Q because \"g\"\n  a p b",
+            "interpretation Q does not exist",
+        ),
+        (
+            "claim R by X assumed because \"g\"\n  a p b",
+            "agent X does not exist",
+        ),
+        (
+            "claim R by A assumed because \" \"\n  a p b",
+            "grounds must not be blank",
+        ),
+        ("claim R by A assumed because \"g\"", "nothing is claimed"),
+        (
+            "claim S by A assumed because \"g\"\n  a p b",
+            "S already exists",
+        ),
+        (
+            &format!("{claim}  a p 3 [ell]"),
+            "context ell does not exist",
+        ),
+        (
+            &format!("{claim}  a p b within ell"),
+            "context ell does not exist",
+        ),
+        (&format!("{claim}  a p \"\""), "text is blank"),
+        (
+            &format!("{claim}  a p 5..3"),
+            "a range ends before it begins",
+        ),
+        (&format!("{claim}  a p 1412-13 @modern"), "is no date"),
+        (&format!("{claim}  a p 1412-04-31 @modern"), "is no date"),
+        (&format!("{claim}  a p 1/0"), "is not a number"),
+        (
+            &format!("{claim}  a p ?x if a q b"),
+            "?x is used before it has a value",
+        ),
+        (
+            &format!("{claim}  a p b if ?x < 3"),
+            "?x is used before it has a value",
+        ),
+        (&format!("{claim}  distinct a"), "expected"),
+        (
+            &format!("{claim}  a p b\nchoice C by A one of R because \"g\""),
+            "at least two",
+        ),
+        (
+            &format!("{claim}  a p b\nadopt R by M because \"g\""),
+            "neither adopt nor reject",
+        ),
+        ("context x \"x\" in y", "context y does not exist"),
+        (
+            "on 2026-13-01\nclaim R by A assumed because \"g\"\n  a p b",
+            "not a date of the form",
+        ),
+    ] {
+        let reason = if reason == "expected" {
+            "at least two"
+        } else {
+            reason
+        };
+        refuses(records, reason);
+    }
+}
+
+#[test]
+fn only_the_author_ends_a_contribution_or_a_person_for_a_machine() {
+    let by = |author: &str, more: &str| {
+        format!("claim R by {author} assumed because \"g\"\n  a p b\n{more}")
+    };
+    refuses(
+        &by("A", "withdraw R by B because \"g\""),
+        "B cannot withdraw",
+    );
+    refuses(
+        &by("A", "withdraw R by M because \"g\""),
+        "M cannot withdraw",
+    );
+    refuses(
+        &by(
+            "A",
+            "claim Q by B assumed replaces R because \"g\"\n  a p c",
+        ),
+        "B cannot withdraw",
+    );
+    holds(&by(
+        "M",
+        r#"commit "before"
+withdraw R by B because "a program proposed it"
+commit "after"
+ask "before" at "before"
+  find ?x where a p ?x
+  -> always: ?x = b
+ask "after" at "after"
+  find ?x where a p ?x
+  -> always: nothing
+"#,
+    ));
+}
+
+#[test]
+fn what_builds_on_a_withdrawn_interpretation_falls() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+claim R2 by A given R1 because "g"
+  a q c
+claim R3 by A given R2 because "g"
+  a r d
+commit "before"
+withdraw R1 by A because "g"
+commit "after"
+ask "before" at "before"
+  find ?x where a r ?x
+  -> always: ?x = d because R1 R2 R3
+ask "after" at "after"
+  find ?x where a r ?x
+  -> always: nothing
+"#,
+    );
+}
+
+#[test]
+fn of_a_chain_of_replacements_the_last_standing_one_holds() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by A from t replaces R1 because "g"
+  a p two
+claim R3 by A from t replaces R2 because "g"
+  a p three
+commit "three"
+withdraw R3 by A because "g"
+commit "two"
+withdraw R2 by A because "g"
+commit "one"
+ask "three" at "three"
+  find ?x where a p ?x
+  -> always: ?x = three
+ask "two" at "two"
+  find ?x where a p ?x
+  -> always: ?x = two
+ask "one" at "one"
+  find ?x where a p ?x
+  -> always: ?x = one
+"#,
+    );
+    refuses(
+        "claim R by A from t because \"g\"\n  a p b\nclaim Q by A given R replaces R because \"g\"\n  a p c",
+        "Q replaces what it presupposes",
+    );
+}
+
+#[test]
+fn a_replacement_takes_the_place_of_a_member_in_a_choice() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by B from t because "g"
+  a p two
+choice C by A one of R1, R2 because "g"
+claim R3 by A from t replaces R1 because "g"
+  a p three
+commit "all"
+ask "all" at "all"
+  find ?x where a p ?x
+  -> R3: ?x = three
+  -> R2: ?x = two
+"#,
+    );
+}
+
+#[test]
+fn a_view_contains_what_its_agent_adopted_last() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by B from t because "g"
+  a p two
+choice C by A one of R1, R2 because "g"
+adopt R1 by B because "g"
+adopt R2 by B because "g"
+reject R2 by B because "g"
+withdraw R1 by A because "g"
+commit "all"
+ask "open" at "all"
+  find ?x where a p ?x
+  -> always: ?x = two
+ask "B keeps what the author gave up" at "all" as B
+  find ?x where a p ?x
+  -> always: ?x = one
+ask "A adopted nothing" at "all" as A
+  find ?x where a p ?x
+  -> always: nothing
+"#,
+    );
+}
+
+#[test]
+fn exactly_one_differs_from_at_most_one() {
+    let with = |kind: &str| {
+        format!(
+            r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by B from t because "g"
+  a p two
+choice C by A {kind} of R1, R2 because "g"
+"#
+        )
+    };
+    holds(&format!(
+        r#"{}
+claim R3 by A from t because "g"
+  not a p one
+commit "all"
+ask "ruling out one leaves the other" at "all"
+  find ?x where a p ?x
+  -> always: ?x = two; not ?x = one
+  -> contradiction: R1 R3
+"#,
+        with("one")
+    ));
+    holds(&format!(
+        r#"{}
+commit "all"
+ask "none may hold" at "all"
+  find ?x where a p ?x
+  -> R1: ?x = one
+  -> R2: ?x = two
+  -> neither R1 R2: nothing
+"#,
+        with("at most one")
+    ));
+}
+
+#[test]
+fn a_released_choice_no_longer_separates() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by B from t because "g"
+  a p two
+choice C by A one of R1, R2 because "g"
+adopt R1 by B because "g"
+adopt R2 by B because "g"
+release C by B because "g"
+commit "by another"
+release C by A because "g"
+commit "by its author"
+ask "others keep it" at "by another"
+  find ?x where a p ?x
+  -> R1: ?x = one
+  -> R2: ?x = two
+ask "for B it is gone" at "by another" as B
+  find ?x where a p ?x
+  -> always: ?x = one; ?x = two
+ask "gone for all" at "by its author"
+  find ?x where a p ?x
+  -> always: ?x = one; ?x = two
+"#,
+    );
+}
+
+#[test]
+fn a_choice_below_another_only_counts_where_its_premise_holds() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by B from t because "g"
+  a p two
+choice C by A one of R1, R2 because "g"
+claim R3 by A given R1 because "g"
+  a q three
+claim R4 by A given R1 because "g"
+  a q four
+choice D by A one of R3, R4 because "g"
+commit "all"
+ask "both" at "all"
+  find ?x where a q ?x
+  -> R1 + R3: ?x = three
+  -> R1 + R4: ?x = four
+  -> R2: nothing
+"#,
+    );
+}
+
+#[test]
+fn contradictions_name_the_smallest_set_and_stay_local() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+  c p b
+claim R2 by A from t because "g"
+  not ?x p b if ?x q yes
+claim R3 by A from t because "g"
+  a q yes
+claim R4 by A from t because "g"
+  a r irrelevant
+claim R5 by A from t because "g"
+  other p b
+commit "all"
+ask "a" at "all"
+  find ?x where a p ?x
+  -> contradiction: R1 R2 R3
+ask "unrelated" at "all"
+  find ?x where a r ?x
+  -> always: ?x = irrelevant
+"#,
+    );
+}
+
+/// A program must not answer from a premise that somebody disputes elsewhere
+/// without saying so.
+#[test]
+fn a_conclusion_shows_that_its_premise_is_contradicted() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+claim R2 by A assumed because "g"
+  ?x q yes if ?x p b
+claim R3 by B from t because "g"
+  not a p b
+commit "all"
+ask "conclusion" at "all"
+  whether a q yes
+  -> contradiction: R1 R3
+"#,
+    );
+}
+
+/// Two scholars can disagree about what follows from a document without casting
+/// doubt on the document.
+#[test]
+fn a_dispute_does_not_spoil_a_premise_both_sides_share() {
+    holds(
+        r#"
+claim Minute by A from t because "g"
+  meeting present mayor
+claim Knew by A assumed because "g"
+  ?x knew yes if meeting present ?x
+claim Unaware by B assumed because "g"
+  not ?x knew yes if meeting present ?x
+commit "all"
+ask "what both use" at "all"
+  find ?x where meeting present ?x
+  -> always: ?x = mayor because Minute
+ask "what they disagree about" at "all"
+  whether mayor knew yes
+  -> contradiction: Knew Minute Unaware
+"#,
+    );
+}
+
+/// Claims of one interpretation stand and fall together, so a denial of one
+/// affects the others.
+#[test]
+fn a_contradicted_interpretation_is_contradicted_as_a_whole() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+  c n 5
+claim R2 by A from t because "g"
+  c n 7
+claim R3 by A from t because "g"
+  c n 1..9
+  d p b
+claim One by A assumed because "g"
+  single n
+commit "all"
+ask "beside the disputed number" at "all"
+  find ?x where a p ?x
+  -> contradiction: One R1 R2
+ask "agrees with both" at "all"
+  find ?x where e p ?x
+  -> refused: no record mentions e
+"#,
+    );
+}
+
+#[test]
+fn statements_contradict_only_where_both_apply() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b within law
+claim R2 by A from t because "g"
+  not a p b within custom
+claim R3 by A from t because "g"
+  a q b within canon
+claim R4 by A from t because "g"
+  not a q b within law
+commit "all"
+ask "different contexts" at "all"
+  find ?x where a p ?x
+  -> always: ?x = b within law; not ?x = b within custom
+ask "what holds in law also holds in canon law" at "all"
+  find ?x where a q ?x
+  -> contradiction: R3 R4
+ask "in canon law" at "all"
+  find ?x where a p ?x within canon
+  -> always: ?x = b
+ask "by custom" at "all"
+  find ?x where a p ?x within custom
+  -> always: not ?x = b
+"#,
+    );
+}
+
+#[test]
+fn conclusions_keep_the_limits_of_what_they_rest_on() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b within law
+  b p c within custom
+claim R2 by A assumed because "g"
+  ?x q ?z if ?x p ?y, ?y p ?z
+  ?x r ?y if ?x p ?y within canon
+commit "all"
+ask "both limits" at "all"
+  find ?x where a q ?x
+  -> always: ?x = c within custom law
+ask "the rule vouches for the transfer" at "all"
+  find ?x where a r ?x
+  -> always: ?x = b
+"#,
+    );
+}
+
+#[test]
+fn silence_is_neither_no_nor_zero() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+  c kept 0
+commit "all"
+ask "no statement" at "all"
+  whether b p a
+  -> always: nothing
+ask "nothing to count" at "all"
+  find ?n where ?n := count ?x of (?x p c)
+  -> always: nothing
+  -> gap: nothing was found to count or add
+ask "an attested zero" at "all"
+  find ?n where c kept ?n
+  -> always: ?n = 0
+ask "a name nobody mentioned" at "all"
+  find ?n where zeidler kept ?n
+  -> refused: no record mentions zeidler
+"#,
+    );
+}
+
+#[test]
+fn ranges_of_a_single_valued_property_narrow_each_other() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a n 1..5 | 8..12
+claim R2 by A from t because "g"
+  a n 4..9
+  b n 4..9
+claim R3 by A from t because "g"
+  a n 1..20
+claim Loose by A from t because "g"
+  c m 1..5
+  c m 4..9
+claim One by A assumed because "g"
+  single n
+commit "all"
+ask "a" at "all"
+  find ?x where a n ?x
+  -> always: ?x = 4..5 | 8..9 because One R1 R2
+ask "b" at "all"
+  find ?x where b n ?x
+  -> always: ?x = 4..9 because R2
+ask "not declared as single" at "all"
+  find ?x where c m ?x
+  -> always: ?x = 1..5; ?x = 4..9
+ask "comparisons" at "all"
+  whether a n ?x, ?x > 9
+  -> always: no
+ask "possible" at "all"
+  whether a n ?x, ?x > 8
+  -> always: possibly
+ask "certain" at "all"
+  whether a n ?x, ?x >= 4
+  -> always: yes
+"#,
+    );
+}
+
+#[test]
+fn what_follows_only_for_some_numbers_is_possible() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a n 1..5
+  b n 7
+claim R2 by A assumed because "g"
+  ?x size large if ?x n ?n, ?n > 3
+  ?x q yes if ?x size large
+commit "all"
+ask "derived" at "all"
+  find ?x where ?x q yes
+  -> always: ?x = b; possibly ?x = a
+"#,
+    );
+}
+
+#[test]
+fn identity_reaches_everything_and_ends_with_its_claim() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a is b
+claim R2 by A from t because "g"
+  c is b
+claim R3 by A from t because "g"
+  c n 3..5
+  a n 5..9
+  x likes a
+claim One by A assumed because "g"
+  single n
+commit "one"
+withdraw R2 by A because "g"
+commit "two"
+ask "through a chain" at "one"
+  find ?n where a n ?n
+  -> always: ?n = 5 because One R1 R2 R3
+ask "in the value" at "one"
+  whether x likes c
+  -> always: yes because R1 R2 R3
+ask "afterwards" at "two"
+  find ?n where a n ?n
+  -> always: ?n = 5..9
+"#,
+    );
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a is b
+  b is c
+claim R2 by A from t because "g"
+  distinct a, x, c
+commit "all"
+ask "same and different" at "all"
+  whether a is c
+  -> contradiction: R1 R2
+"#,
+    );
+}
+
+#[test]
+fn a_count_says_how_far_names_may_belong_to_one_thing() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a kind mill
+  b kind mill
+  c kind mill
+commit "open"
+claim R2 by A from t because "g"
+  not a is b
+commit "two differ"
+claim R3 by A from t because "g"
+  c is a
+commit "settled"
+ask "open" at "open"
+  find ?n where ?n := count ?x of (?x kind mill)
+  -> always: ?n = 1..3
+ask "two differ" at "two differ"
+  find ?n where ?n := count ?x of (?x kind mill)
+  -> always: ?n = 2..3
+ask "settled" at "settled"
+  find ?n where ?n := count ?x of (?x kind mill)
+  -> always: ?n = 2
+"#,
+    );
+}
+
+#[test]
+fn a_sum_counts_nothing_twice_and_hides_nothing() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a part total
+  b part total
+  a price 3 [lb]
+  b price 4 [lb]
+commit "maybe one"
+claim R2 by A from t because "g"
+  not a is b
+commit "two"
+claim R3 by A from t because "g"
+  c part total
+  distinct a, b, c
+commit "one without a price"
+claim R4 by A from t because "g"
+  c price 5 [d]
+commit "another unit"
+ask "maybe one" at "maybe one"
+  find ?n where ?n := sum ?x price of (?x part total)
+  -> always: nothing
+  -> gap: a and b might be one thing
+ask "two" at "two"
+  find ?n where ?n := sum ?x price of (?x part total)
+  -> always: ?n = 7 [lb]
+ask "one without a price" at "one without a price"
+  find ?n where ?n := sum ?x price of (?x part total)
+  -> always: nothing
+  -> gap: 7 [lb] without c
+ask "another unit" at "another unit"
+  find ?n where ?n := sum ?x price of (?x part total)
+  -> always: nothing
+  -> gap: 7 [lb] without c
+"#,
+    );
+}
+
+#[test]
+fn a_rule_may_use_a_count_but_not_its_own() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a kind mill
+  b kind mill
+  not a is b
+  ?x mills ?n if ?x is_a village, ?n := count ?m of (?m kind ?k, ?k kind_of building)
+  mill kind_of building
+  v is_a village
+  ?x rich yes if ?x mills ?n, ?n >= 2
+commit "all"
+ask "rich" at "all"
+  find ?x where ?x rich yes
+  -> always: ?x = v
+"#,
+    );
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a kind mill
+  b kind mill if ?n := count ?m of (?m kind mill), ?n > 0
+commit "all"
+ask "circle" at "all"
+  find ?x where ?x kind mill
+  -> refused: a rule counts what depends on its own result
+"#,
+    );
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a n 1
+  a n ?m + 1 if a n ?m
+commit "all"
+ask "endless" at "all"
+  find ?x where a n ?x
+  -> refused: the rules lead to ever new values
+"#,
+    );
+}
+
+#[test]
+fn a_conclusion_cannot_become_its_own_evidence() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  letter year y1468
+claim R2 by A assumed because "g"
+  hand year ?y if letter year ?y
+  letter year ?y if hand year ?y
+commit "before"
+withdraw R1 by A because "g"
+commit "after"
+ask "one way only" at "before"
+  find ?y where letter year ?y
+  -> always: ?y = y1468 because R1
+ask "nothing keeps itself up" at "after"
+  find ?y where letter year ?y
+  -> always: nothing
+"#,
+    );
+}
+
+#[test]
+fn units_are_never_mixed() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a price 2 [lb]
+  b price 480 [d]
+  lb pence 240
+claim R2 by A assumed because "g"
+  ?x worth ?n * ?r [d] if ?x price ?n [?u], ?u pence ?r
+commit "all"
+ask "without a rate" at "all"
+  whether a price ?x, b price ?y, ?x = ?y
+  -> always: nothing
+  -> gap: 2 [lb] and 480 [d] cannot be compared
+ask "with a rate" at "all"
+  whether a worth ?x, b price ?y, ?x = ?y
+  -> always: yes
+ask "ratio" at "all"
+  find ?r where a worth ?x, b price ?y, ?r := ?x / ?y
+  -> always: ?r = 1
+"#,
+    );
+}
+
+#[test]
+fn a_date_depends_on_its_style() {
+    let styles = r#"
+claim Styles by A assumed because "g"
+  modern calendar "julian"
+  modern year_begins "01-01"
+  court calendar "julian"
+  court year_begins "03-25"
+  xmas calendar "julian"
+  xmas year_begins "12-25"
+  papal calendar "gregorian"
+  papal year_begins "01-01"
+"#;
+    holds(&format!(
+        r#"{styles}
+claim R by A from t because "g"
+  entry date 1346-02-20 @court
+  year date 1346 @court
+  march date 1346-03 @court
+  feast date 1346-12-27 @xmas
+  xmas_year date 1346 @xmas
+  new date 1582-10-15 @papal
+  february date 1344-02 @modern
+commit "all"
+ask "February belongs to the end of the year" at "all"
+  find ?d where entry date ?d
+  -> always: ?d = 1347-02-20
+ask "a whole year" at "all"
+  find ?d where year date ?d
+  -> always: ?d = 1346-03-25..1347-03-24
+ask "a month cut by the beginning of the year" at "all"
+  find ?d where march date ?d
+  -> always: ?d = 1346-03-25..1347-03-24
+ask "a year that begins at Christmas" at "all"
+  find ?d, ?y where feast date ?d, xmas_year date ?y
+  -> always: ?d = 1345-12-27, ?y = 1345-12-25..1346-12-24
+ask "the day after 4 October 1582" at "all"
+  find ?d where new date ?d
+  -> always: ?d = 1582-10-15 @gregorian
+ask "a leap month" at "all"
+  find ?d where february date ?d
+  -> always: ?d = 1344-02-01..1344-02-29
+"#
+    ));
+    holds(&format!(
+        r#"{styles}
+claim R by A from t because "g"
+  a date 1345-02-29 @modern
+commit "all"
+ask "no such day" at "all"
+  whether a date ?d, ?d = ?d
+  -> always: nothing
+  -> gap: the date of a does not exist in its style of dating
+"#
+    ));
+}
+
+#[test]
+fn dates_are_calculated_in_days_and_years() {
+    holds(
+        r#"
+claim R by A from t because "g"
+  modern calendar "julian"
+  modern year_begins "01-01"
+  a date 1344-02-29 @modern
+  b date 1344-03-01 | 1344-03-05 @modern
+commit "all"
+ask "days" at "all"
+  find ?x, ?y, ?z where a date ?a, b date ?b, ?x := ?a + 1 [day], ?y := ?b - ?a, ?z := ?a + 1 [year]
+  -> always: ?x = 1344-03-01, ?y = 1 | 5 [day], ?z = 1345-02-28
+ask "bounds" at "all"
+  find ?x, ?y, ?z where b date ?b, ?x := from(?b), ?y := until(?b), ?z := span(?b, ?b)
+  -> always: ?x = 1344-03-01.., ?y = ..1344-03-05, ?z = 1344-03-01..1344-03-05
+"#,
+    );
+}
+
+#[test]
+fn reported_words_are_no_claims() {
+    holds(
+        r#"
+reported Q haan burned barn
+claim R by A from t because "g"
+  barbara said Q
+commit "all"
+ask "did he" at "all"
+  whether haan burned barn
+  -> always: nothing
+ask "who said it" at "all"
+  find ?who where ?who said ?q, ?q reports_subject haan, ?q reports_property "burned", ?q reports_value barn, ?q reports_denial "no"
+  -> always: ?who = barbara
+"#,
+    );
+}

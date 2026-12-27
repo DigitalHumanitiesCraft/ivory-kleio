@@ -1,0 +1,90 @@
+# The mill sale: persons and roles. All material is invented.
+# Question 3 of the case. A participation is a thing of its own here, because the
+# notation counts things and cannot count pairs of person and role.
+
+on 2026-12-27
+agent A person "Editor A"
+agent B person "Editor B"
+
+source S1 synthetic "Sale charter, 16 October 1412"
+  S1.sale "whole text" wording "Ich Cunrat der Pfister han verkouft min müli am Bach mit gunst und willen miner elichen husfrowen Adelheit. Die hat kouft Ulrich Sailer an statt und in namen des spitals umb viertzig pfund haller."
+  S1.people "whole text" wording "Des ist bürg Haintz Vogel. Gezügen: Haintz Vogel, Peter Smit. Und wan ich aigens insigels nit han, han ich gebetten Burkart den amman, dass er sin insigel gehenkt hat."
+source S3 synthetic "Court book, 1415"
+  S3.a "complaint of Adelheit" wording "Si sig umb die müli nie gefraget worden, und Ulrich Sailer hab si im selber kouft."
+
+claim R1 by A from S1.sale, S3.a because "Same seller, same mill, same intermediary"
+  sale_charter is sale
+  sale_complaint is sale
+claim R2 by A from S1.sale because "Named as seller"
+  as_seller part_of sale
+  as_seller filled_by Cunrat
+  as_seller role "seller"
+  as_seller named_in charter
+claim Cast by A from S1.sale, S1.people because "The charter names these persons in these roles, whether or not it reports the truth"
+  as_consenting part_of sale
+  as_consenting filled_by Adelheit
+  as_consenting role "consenting wife"
+  as_consenting named_in charter
+  as_proxy part_of sale
+  as_proxy filled_by Ulrich
+  as_proxy role "proxy"
+  as_proxy named_in charter
+  as_guarantor part_of sale
+  as_guarantor filled_by Haintz_guarantor
+  as_guarantor role "guarantor"
+  as_guarantor named_in charter
+  as_witness_1 part_of sale
+  as_witness_1 filled_by Haintz_witness
+  as_witness_1 role "witness"
+  as_witness_1 named_in charter
+  as_witness_2 part_of sale
+  as_witness_2 filled_by Peter
+  as_witness_2 role "witness"
+  as_witness_2 named_in charter
+claim R7 by A from S1.people because "One name twice in one document without a distinguishing addition"
+  Haintz_guarantor is Haintz_witness
+claim R8 by A from S1.people because "He sealed on request and is no party to the sale"
+  as_sealer part_of sale
+  as_sealer filled_by Burkart
+  as_sealer role "sealer"
+  as_sealer named_in charter
+claim People by A from S1.sale, S1.people because "Different names in one document"
+  distinct Cunrat, Adelheit, Ulrich, Haintz_guarantor, Peter, Burkart
+  distinct Cunrat, Adelheit, Ulrich, Haintz_witness, Peter, Burkart
+  Cunrat kind natural_person
+  Adelheit kind natural_person
+  Ulrich kind natural_person
+  Haintz_guarantor kind natural_person
+  Haintz_witness kind natural_person
+  Peter kind natural_person
+  Burkart kind natural_person
+  hospital kind institution
+claim Participations by A assumed because "Each entry above is a participation of its own"
+  distinct as_seller, as_consenting, as_proxy, as_guarantor, as_witness_1, as_witness_2, as_sealer
+claim R3 by A from S1.sale given R1 because "Whoever buys in the name of another does not become the owner"
+  as_buyer part_of sale
+  as_buyer filled_by hospital
+  as_buyer role "buyer"
+claim R4 by B from S3.a given R1 because "Adelheit says that he bought it for himself"
+  as_buyer_himself part_of sale
+  as_buyer_himself filled_by Ulrich
+  as_buyer_himself role "buyer"
+choice C1 by A one of R3, R4 because "Either he bought for the hospital or for himself"
+commit "before"
+
+ask "3. How many natural persons does the charter name in connection with the sale?" at "before"
+  find ?n where ?n := count ?p of (?a named_in charter, ?a part_of sale, ?a filled_by ?p, ?p kind natural_person)
+  -> always: ?n = 6 because R2 R7 R8 Cast People
+ask "3. How many role assignments do they fill?" at "before"
+  find ?n where ?n := count ?a of (?a named_in charter, ?a part_of sale, ?a filled_by ?p, ?p kind natural_person)
+  -> always: ?n = 7
+ask "3. How many roles does Haintz fill?" at "before"
+  find ?n where ?n := count ?a of (?a named_in charter, ?a filled_by Haintz_guarantor)
+  -> always: ?n = 2
+ask "3. Which roles does Haintz fill?" at "before"
+  find ?role where ?a named_in charter, ?a filled_by Haintz_guarantor, ?a role ?role
+  -> always: ?role = "guarantor"; ?role = "witness"
+ask "3. Which participant is no natural person, and in what role?" at "before"
+  find ?who, ?role where ?a part_of sale, ?a filled_by ?who, ?who kind institution, ?a role ?role
+  -> R3: ?who = hospital, ?role = "buyer"
+  -> R4: nothing

@@ -1,0 +1,84 @@
+# Money: two units under one sign. Stagville store book, page 75, 1808.
+# The readings are described in research-artefacts/cases/stagville-currency.md.
+# No person has verified them. Amounts are written in pence, 12 to the shilling
+# and 240 to the pound.
+
+on 2026-12-27
+agent Author machine "LLM agent that wrote the cases"
+agent ScholarA person "Invented scholar A"
+context vcy "Penny of amounts marked VCy"
+context columns "Penny of the account columns"
+context dollar "Dollar"
+
+source stagville historical "Blotter Commencing August 1808, 00133_sv0061"
+  t_mark "p. 75, Haxall" wording "$225.81 £67.14.10 1/2 VCy"
+  t_haxall "p. 75, Haxall, columns" wording "112. 18. 1"
+  t_inglis "p. 75, Inglis" wording "£61.0.6 ' 101. 14. 2"
+  t_dunlop "p. 75, James & M Dunlop" wording "£59.9.2 ' 99. 2."
+  t_caldwell "p. 75, Caldwell" wording "£4.10.0 ' 7. 10"
+  t_tobacco "p. 75, tobacco" wording "11,354 a 21/ £119.4.4 VCy £198. 4"
+
+claim VcyRate by Author from t_mark because "$225.81 stands beside £67.14.10 1/2"
+  vcy pence_per_dollar 72
+claim ColumnsRate by Author from t_mark, t_haxall because "$225.81 stands beside 112.18.1"
+  columns pence_per_dollar 120
+claim Conversion by Author assumed because "A stated rate converts an amount"
+  ?x dollars ?n / ?r [dollar] if ?x amount ?n [?unit], ?unit pence_per_dollar ?r
+claim Described by Author from t_mark, t_inglis, t_dunlop, t_caldwell because "Amounts in the descriptions"
+  haxall_described amount 16258.5 [vcy]
+  inglis_described figure 14646
+  dunlop_described figure 14270
+  caldwell_described figure 1080
+  haxall_described part_of descriptions
+  inglis_described part_of descriptions
+  dunlop_described part_of descriptions
+  caldwell_described part_of descriptions
+claim Ditto by Author from t_inglis, t_dunlop, t_caldwell because "Each amount stands to its column amount as six to ten, within a penny, so the double mark repeats VCy"
+  ?x amount ?n [vcy] if ?x figure ?n
+claim InColumns by Author from t_haxall, t_inglis, t_dunlop, t_caldwell because "Amounts in the account columns"
+  haxall_columns amount 27097 [columns]
+  inglis_columns amount 24410 [columns]
+  dunlop_columns amount 23784 [columns]
+  caldwell_columns amount 1800 [columns]
+  haxall_columns part_of columns_of_page
+  inglis_columns part_of columns_of_page
+  dunlop_columns part_of columns_of_page
+  caldwell_columns part_of columns_of_page
+claim Entries by Author from t_mark, t_inglis, t_dunlop, t_caldwell because "Four entries on the page for four persons"
+  distinct haxall_described, inglis_described, dunlop_described, caldwell_described
+  distinct haxall_columns, inglis_columns, dunlop_columns, caldwell_columns
+claim AsWritten by Author from t_tobacco because "The columns show 198. 4."
+  tobacco_columns amount 47568 [columns]
+claim AsSlip by Author from t_tobacco because "The price of 21 shillings per hundred pounds leads to 198.14, so 4 is a slip"
+  tobacco_columns amount 47688 [columns]
+choice Tobacco by Author one of AsWritten, AsSlip because "The column has one intended amount"
+commit "readings"
+
+claim VcyRate8 by ScholarA from t_mark replaces VcyRate because "Counterfactual: another rate"
+  vcy pence_per_dollar 96
+commit "another rate"
+withdraw Ditto by ScholarA because "The mark might stand for something else"
+commit "double mark open"
+
+ask "What do the account columns amount to? The page has 321.4.3, which is 77091 pence" at "readings"
+  find ?pence, ?dollars where
+    ?pence := sum ?x amount of (?x part_of columns_of_page), ?dollars := sum ?y dollars of (?y part_of columns_of_page)
+  -> always: ?pence = 77091 [columns], ?dollars = 25697/40 [dollar]
+ask "What do the descriptions amount to?" at "readings"
+  find ?dollars where ?dollars := sum ?x dollars of (?x part_of descriptions)
+  -> always: ?dollars = 92509/144 [dollar]
+ask "What do descriptions and columns amount to together?" at "readings"
+  find ?dollars where ?dollars := sum ?x dollars of (?x dollars ?any [dollar], ?x part_of ?column)
+  -> always: nothing
+  -> gap: haxall_columns and haxall_described might be one thing
+ask "What is the tobacco worth by its column?" at "readings"
+  find ?dollars where tobacco_columns dollars ?dollars
+  -> AsWritten: ?dollars = 1982/5 [dollar]
+  -> AsSlip: ?dollars = 1987/5 [dollar]
+ask "What changes with another rate for the descriptions?" at "another rate"
+  find ?described, ?columns where haxall_described dollars ?described, haxall_columns dollars ?columns
+  -> always: ?described = 10839/64 [dollar], ?columns = 27097/120 [dollar]
+ask "What do the descriptions amount to if the double mark does not repeat the unit?" at "double mark open"
+  find ?dollars where ?dollars := sum ?x dollars of (?x part_of descriptions)
+  -> always: nothing
+  -> gap: 10839/64 [dollar] without caldwell_described dunlop_described inglis_described

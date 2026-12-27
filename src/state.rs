@@ -1,0 +1,513 @@
+//! The content of the database at one revision, and the rules a record must meet.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use crate::record::*;
+use crate::value::Value;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Invalid {
+    Blank(&'static str),
+    Duplicate(Id),
+    Unknown {
+        kind: &'static str,
+        id: Id,
+    },
+    Value(String),
+    Date(String),
+    /// It names neither a trace nor a premise and does not say so.
+    Ungrounded(Id),
+    NoClaim(Id),
+    ReplacesItsPremise(Id),
+    TooFewMembers(Id),
+    /// A variable is used before a condition gives it a value.
+    Unbound(String),
+    /// Something other than a thing stands where only a thing can.
+    NotAThing(String),
+    /// Adopting and rejecting are reserved for persons.
+    MachineVerdict(Id),
+    /// Only its author can end a contribution, or a person if a machine made it.
+    NotTheirs(Id),
+}
+
+impl fmt::Display for Invalid {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Blank(what) => write!(f, "{what} must not be blank"),
+            Self::Duplicate(id) => write!(f, "{id} already exists"),
+            Self::Unknown { kind, id } => write!(f, "{kind} {id} does not exist"),
+            Self::Value(reason) => write!(f, "{reason}"),
+            Self::Date(text) => write!(f, "{text:?} is not a date of the form YYYY-MM-DD"),
+            Self::Ungrounded(id) => write!(
+                f,
+                "{id} names neither a trace nor a premise and is not marked as assumed"
+            ),
+            Self::NoClaim(id) => write!(f, "{id} claims nothing"),
+            Self::ReplacesItsPremise(id) => write!(f, "{id} replaces what it presupposes"),
+            Self::TooFewMembers(id) => write!(f, "{id} needs at least two members"),
+            Self::Unbound(name) => write!(f, "?{name} is used before it has a value"),
+            Self::NotAThing(what) => write!(f, "{what} must be a thing or a variable"),
+            Self::MachineVerdict(id) => write!(f, "machine {id} can neither adopt nor reject"),
+            Self::NotTheirs(id) => write!(
+                f,
+                "{id} cannot withdraw, replace or release what another person made"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for Invalid {}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct State {
+    ids: BTreeSet<Id>,
+    sources: BTreeMap<Id, Source>,
+    traces: BTreeMap<Id, Trace>,
+    agents: BTreeMap<Id, Agent>,
+    contexts: BTreeMap<Id, Context>,
+    reported: BTreeMap<Id, Statement>,
+    interpretations: BTreeMap<Id, Interpretation>,
+    /// Interpretations in the order they were recorded. Premises and replaced
+    /// interpretations always precede what refers to them.
+    order: Vec<Id>,
+    alternatives: BTreeMap<Id, Alternatives>,
+    releases: Vec<Release>,
+    decisions: Vec<Decision>,
+}
+
+fn text(value: &str, what: &'static str) -> Result<(), Invalid> {
+    if value.trim().is_empty() {
+        Err(Invalid::Blank(what))
+    } else {
+        Ok(())
+    }
+}
+
+fn date(value: &str) -> Result<(), Invalid> {
+    let number = |range: std::ops::Range<usize>| value.get(range)?.parse::<u8>().ok();
+    let shape = value.len() == 10
+        && value.bytes().enumerate().all(|(at, byte)| match at {
+            4 | 7 => byte == b'-',
+            _ => byte.is_ascii_digit(),
+        });
+    if shape
+        && number(5..7).is_some_and(|month| (1..=12).contains(&month))
+        && number(8..10).is_some_and(|day| (1..=31).contains(&day))
+    {
+        Ok(())
+    } else {
+        Err(Invalid::Date(value.into()))
+    }
+}
+
+fn known<T>(map: &BTreeMap<Id, T>, id: &Id, kind: &'static str) -> Result<(), Invalid> {
+    if map.contains_key(id) {
+        Ok(())
+    } else {
+        Err(Invalid::Unknown {
+            kind,
+            id: id.clone(),
+        })
+    }
+}
+
+impl State {
+    /// Checks one record against everything recorded before it and adds it.
+    pub(crate) fn apply(&mut self, record: Record) -> Result<(), Invalid> {
+        match record {
+            Record::Source(source) => {
+                text(&source.title, "title")?;
+                self.claim_id(&source.id)?;
+                self.sources.insert(source.id.clone(), source);
+            }
+            Record::Trace(trace) => {
+                known(&self.sources, &trace.source, "source")?;
+                text(&trace.locator, "locator")?;
+                text(&trace.content, "content")?;
+                self.claim_id(&trace.id)?;
+                self.traces.insert(trace.id.clone(), trace);
+            }
+            Record::Agent(agent) => {
+                text(&agent.name, "name")?;
+                self.claim_id(&agent.id)?;
+                self.agents.insert(agent.id.clone(), agent);
+            }
+            Record::Context(context) => {
+                text(&context.label, "label")?;
+                if let Some(wider) = &context.part_of {
+                    known(&self.contexts, wider, "context")?;
+                }
+                self.claim_id(&context.id)?;
+                self.contexts.insert(context.id.clone(), context);
+            }
+            Record::Reported { id, statement } => {
+                self.check_statement(&statement)?;
+                self.claim_id(&id)?;
+                self.reported.insert(id, statement);
+            }
+            Record::Interpretation(new) => {
+                self.check_interpretation(&new)?;
+                self.claim_id(&new.id)?;
+                self.order.push(new.id.clone());
+                self.interpretations.insert(new.id.clone(), new);
+            }
+            Record::Alternatives(new) => {
+                text(&new.grounds, "grounds")?;
+                known(&self.agents, &new.agent, "agent")?;
+                for member in &new.members {
+                    known(&self.interpretations, member, "interpretation")?;
+                }
+                if new.members.len() < 2 {
+                    return Err(Invalid::TooFewMembers(new.id));
+                }
+                self.claim_id(&new.id)?;
+                self.alternatives.insert(new.id.clone(), new);
+            }
+            Record::Release(release) => {
+                text(&release.grounds, "grounds")?;
+                known(&self.agents, &release.agent, "agent")?;
+                known(&self.alternatives, &release.alternatives, "choice")?;
+                if self.agents[&release.agent].kind == AgentKind::Machine {
+                    self.may_end(
+                        &release.agent,
+                        &self.alternatives[&release.alternatives].agent,
+                    )?;
+                }
+                self.releases.push(release);
+            }
+            Record::Decision(decision) => {
+                self.check_decision(&decision)?;
+                self.decisions.push(decision);
+            }
+        }
+        Ok(())
+    }
+
+    fn claim_id(&mut self, id: &Id) -> Result<(), Invalid> {
+        text(id.as_str(), "id")?;
+        if self.ids.insert(id.clone()) {
+            Ok(())
+        } else {
+            Err(Invalid::Duplicate(id.clone()))
+        }
+    }
+
+    fn check_value(&self, value: &Value) -> Result<(), Invalid> {
+        value.validate().map_err(Invalid::Value)?;
+        if let Value::Thing(id) = value {
+            text(id.as_str(), "id")?;
+        }
+        value
+            .context()
+            .map_or(Ok(()), |id| known(&self.contexts, id, "context"))
+    }
+
+    fn check_statement(&self, statement: &Statement) -> Result<(), Invalid> {
+        text(&statement.property, "property")?;
+        text(statement.subject.as_str(), "subject")?;
+        self.check_value(&statement.value)?;
+        for context in &statement.within {
+            known(&self.contexts, context, "context")?;
+        }
+        Ok(())
+    }
+
+    fn check_interpretation(&self, new: &Interpretation) -> Result<(), Invalid> {
+        text(&new.grounds, "grounds")?;
+        date(&new.made_on)?;
+        known(&self.agents, &new.agent, "agent")?;
+        for trace in &new.traces {
+            known(&self.traces, trace, "trace")?;
+        }
+        for premise in &new.premises {
+            known(&self.interpretations, premise, "interpretation")?;
+        }
+        if new.traces.is_empty() && new.premises.is_empty() && !new.assumed {
+            return Err(Invalid::Ungrounded(new.id.clone()));
+        }
+        if new.claims.is_empty() {
+            return Err(Invalid::NoClaim(new.id.clone()));
+        }
+        for claim in &new.claims {
+            match claim {
+                Claim::Statement(statement) => self.check_statement(statement)?,
+                Claim::Rule(rule) => self.check_rule(rule)?,
+                Claim::Single(property) => text(property, "property")?,
+                Claim::Distinct(things) if things.len() < 2 => {
+                    return Err(Invalid::TooFewMembers(new.id.clone()));
+                }
+                Claim::Distinct(_) => {}
+            }
+        }
+        if let Some(old) = &new.supersedes {
+            known(&self.interpretations, old, "interpretation")?;
+            self.may_end(&new.agent, &self.interpretations[old].agent)?;
+            if new
+                .premises
+                .iter()
+                .any(|premise| self.closure(premise).contains(old))
+            {
+                return Err(Invalid::ReplacesItsPremise(new.id.clone()));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_rule(&self, rule: &Rule) -> Result<(), Invalid> {
+        let mut bound = BTreeSet::new();
+        self.check_conditions(&rule.conditions, &mut bound)?;
+        text(&rule.property, "property")?;
+        thing(&rule.subject, "the subject")?;
+        self.check_term(&rule.subject, &bound)?;
+        self.check_expression(&rule.value, &bound)?;
+        for context in &rule.within {
+            known(&self.contexts, context, "context")?;
+        }
+        Ok(())
+    }
+
+    /// Checks that every variable has a value where it is used. Conditions are
+    /// evaluated in the order in which they are written.
+    pub(crate) fn check_conditions(
+        &self,
+        conditions: &[Condition],
+        bound: &mut BTreeSet<String>,
+    ) -> Result<(), Invalid> {
+        for condition in conditions {
+            match condition {
+                Condition::Stated {
+                    subject,
+                    property,
+                    value,
+                    within,
+                    ..
+                } => {
+                    text(property, "property")?;
+                    thing(subject, "the subject")?;
+                    self.bind(subject, bound)?;
+                    self.bind_expression(value, bound)?;
+                    if let Some(context) = within {
+                        known(&self.contexts, context, "context")?;
+                    }
+                }
+                Condition::Compared(left, _, right) => {
+                    self.check_expression(left, bound)?;
+                    self.check_expression(right, bound)?;
+                }
+                Condition::Named(name, value) => {
+                    self.check_expression(value, bound)?;
+                    bound.insert(name.clone());
+                }
+                Condition::Count {
+                    result,
+                    counted,
+                    of,
+                } => {
+                    let mut inner = bound.clone();
+                    self.check_conditions(of, &mut inner)?;
+                    self.check_term(counted, &inner)?;
+                    bound.insert(result.clone());
+                }
+                Condition::Sum {
+                    result,
+                    item,
+                    property,
+                    of,
+                } => {
+                    text(property, "property")?;
+                    thing(item, "what is added")?;
+                    let mut inner = bound.clone();
+                    self.check_conditions(of, &mut inner)?;
+                    self.check_term(item, &inner)?;
+                    bound.insert(result.clone());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn check_term(&self, term: &Term, bound: &BTreeSet<String>) -> Result<(), Invalid> {
+        match term {
+            Term::Fixed(value) => self.check_value(value),
+            Term::Variable(name) if bound.contains(name) => Ok(()),
+            Term::Variable(name) => Err(Invalid::Unbound(name.clone())),
+        }
+    }
+
+    fn check_expression(
+        &self,
+        expression: &Expression,
+        bound: &BTreeSet<String>,
+    ) -> Result<(), Invalid> {
+        match expression {
+            Expression::Term(term) => self.check_term(term, bound),
+            Expression::Apply(function, arguments) => {
+                let wanted = match function {
+                    Function::From | Function::Until => 1,
+                    _ => 2,
+                };
+                if arguments.len() != wanted {
+                    return Err(Invalid::Value(format!(
+                        "{function:?} needs {wanted} values"
+                    )));
+                }
+                arguments
+                    .iter()
+                    .try_for_each(|argument| self.check_expression(argument, bound))
+            }
+            Expression::InUnit(number, unit) => {
+                self.check_unit(unit)?;
+                self.check_term(unit, bound)?;
+                self.check_expression(number, bound)
+            }
+        }
+    }
+
+    fn check_unit(&self, unit: &Term) -> Result<(), Invalid> {
+        match unit {
+            Term::Fixed(Value::Thing(id)) => known(&self.contexts, id, "context"),
+            Term::Fixed(_) => Err(Invalid::NotAThing("a unit".into())),
+            Term::Variable(_) => Ok(()),
+        }
+    }
+
+    fn bind(&self, term: &Term, bound: &mut BTreeSet<String>) -> Result<(), Invalid> {
+        match term {
+            Term::Fixed(value) => self.check_value(value),
+            Term::Variable(name) => {
+                bound.insert(name.clone());
+                Ok(())
+            }
+        }
+    }
+
+    fn bind_expression(
+        &self,
+        expression: &Expression,
+        bound: &mut BTreeSet<String>,
+    ) -> Result<(), Invalid> {
+        match expression {
+            Expression::Term(term) => self.bind(term, bound),
+            Expression::InUnit(number, unit) => {
+                self.check_unit(unit)?;
+                self.bind(unit, bound)?;
+                self.bind_expression(number, bound)
+            }
+            Expression::Apply(..) => self.check_expression(expression, bound),
+        }
+    }
+
+    fn check_decision(&self, decision: &Decision) -> Result<(), Invalid> {
+        text(&decision.grounds, "grounds")?;
+        date(&decision.decided_on)?;
+        known(&self.agents, &decision.agent, "agent")?;
+        known(
+            &self.interpretations,
+            &decision.interpretation,
+            "interpretation",
+        )?;
+        if decision.verdict == Verdict::Withdraw {
+            self.may_end(
+                &decision.agent,
+                &self.interpretations[&decision.interpretation].agent,
+            )
+        } else if self.agents[&decision.agent].kind == AgentKind::Machine {
+            Err(Invalid::MachineVerdict(decision.agent.clone()))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn may_end(&self, agent: &Id, author: &Id) -> Result<(), Invalid> {
+        let kind = |id: &Id| self.agents[id].kind;
+        let overrules = kind(agent) == AgentKind::Person && kind(author) == AgentKind::Machine;
+        if agent == author || overrules {
+            Ok(())
+        } else {
+            Err(Invalid::NotTheirs(agent.clone()))
+        }
+    }
+
+    /// Whether a record with this id exists.
+    pub fn contains(&self, id: &Id) -> bool {
+        self.ids.contains(id)
+    }
+
+    pub fn source(&self, id: &Id) -> Option<&Source> {
+        self.sources.get(id)
+    }
+
+    pub fn trace(&self, id: &Id) -> Option<&Trace> {
+        self.traces.get(id)
+    }
+
+    pub fn agent(&self, id: &Id) -> Option<&Agent> {
+        self.agents.get(id)
+    }
+
+    pub fn interpretation(&self, id: &Id) -> Option<&Interpretation> {
+        self.interpretations.get(id)
+    }
+
+    /// Interpretations in the order they were recorded.
+    pub fn interpretations(&self) -> impl DoubleEndedIterator<Item = &Interpretation> {
+        self.order.iter().map(|id| &self.interpretations[id])
+    }
+
+    pub fn decisions(&self) -> &[Decision] {
+        &self.decisions
+    }
+
+    /// Statements that nobody vouches for.
+    pub fn reported(&self) -> &BTreeMap<Id, Statement> {
+        &self.reported
+    }
+
+    /// Choices that bind the given agent, or everyone if none is given.
+    pub fn alternatives(&self, viewer: Option<&Id>) -> impl Iterator<Item = &Alternatives> {
+        self.alternatives.values().filter(move |choice| {
+            !self.releases.iter().any(|release| {
+                release.alternatives == choice.id
+                    && (viewer == Some(&release.agent)
+                        || self.may_end(&release.agent, &choice.agent).is_ok())
+            })
+        })
+    }
+
+    /// The interpretation together with everything it presupposes.
+    pub fn closure(&self, id: &Id) -> BTreeSet<Id> {
+        let mut found = BTreeSet::new();
+        let mut open = vec![id];
+        while let Some(next) = open.pop() {
+            if let Some(interpretation) = self.interpretations.get(next)
+                && found.insert(next.clone())
+            {
+                open.extend(&interpretation.premises);
+            }
+        }
+        found
+    }
+
+    /// Whether something limited to `scope` applies to something in `place`.
+    /// Every context of the scope must be one of the places or contain one.
+    pub fn applies(&self, scope: &BTreeSet<Id>, place: &BTreeSet<Id>) -> bool {
+        scope.iter().all(|wanted| {
+            place.iter().any(|start| {
+                std::iter::successors(Some(start), |id| {
+                    self.contexts
+                        .get(*id)
+                        .and_then(|context| context.part_of.as_ref())
+                })
+                .any(|id| id == wanted)
+            })
+        })
+    }
+}
+
+fn thing(term: &Term, what: &str) -> Result<(), Invalid> {
+    match term {
+        Term::Fixed(Value::Thing(_)) | Term::Variable(_) => Ok(()),
+        Term::Fixed(_) => Err(Invalid::NotAThing(what.into())),
+    }
+}

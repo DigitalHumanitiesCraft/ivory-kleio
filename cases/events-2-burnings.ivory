@@ -1,0 +1,152 @@
+# The burnings of Oberrode: how many events do the reports describe?
+# All material is invented.
+# annals_burning, damage_burning, deposition_burning and parish_burning are the
+# burnings as S1, S2, S4 and S5 describe them. R1 counts two. One of them is
+# damage_burning, the other is called other_burning.
+
+on 2026-12-27
+agent A person "Editor A"
+agent B person "Editor B"
+context day "day"
+context modern "Julian calendar, year from 1 January"
+
+source S1 synthetic "Monastic annals, entry for 1388"
+  S1.a "1388" wording "Hac estate dominus de Valkenegg villam Oberrode combussit, et quatuor viri perierunt."
+source S2 synthetic "Damage list of the village, 1388"
+  S2.a "whole text" wording "Am donrstag nach sant Jacobs tag hat uns der von Valkenegg verbrennt siben hüser."
+source S3 synthetic "Letter of the town council, February 1389"
+  S3.a "whole text" wording "Der von Valkenegg hat Oberrode in dem nechsten summer zwürent gebrennt und nit me."
+source S4 synthetic "Deposition of an old man, 1421"
+  S4.a "whole text" wording "Do Oberrode bran in dem krieg des von Valkenegg, do verbran sin vatter."
+
+claim Modern by A assumed because "Dates already converted to modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim Feast by A assumed because "St James's day, in 1388 a Saturday"
+  St_James_1388 date 1388-07-25 @modern
+claim OneDate by A assumed because "A burning took place on one day"
+  single date
+claim Summer by A assumed because "Summer is taken as June to August"
+  ?b date 1388-06-01..1388-08-31 @modern if ?b season summer_1388
+claim DifferentDays by A assumed because "Burnings on two days more than a month apart are two events"
+  not ?a is ?b if ?a burned Oberrode, ?b burned Oberrode, ?a date ?d, ?b date ?e, ?e > ?d + 31 [day]
+  not ?b is ?a if ?a burned Oberrode, ?b burned Oberrode, ?a date ?d, ?b date ?e, ?e > ?d + 31 [day]
+claim OneDeath by A assumed because "The same men die in one event only"
+  ?a is ?b if ?men died_in ?a, ?men died_in ?b
+claim Annals by A from S1.a because "Reading of the entry"
+  annals_burning burned Oberrode
+  annals_burning burned_by Valkenegg
+  annals_burning season summer_1388
+  annals_burning described_in S1
+  four_men died_in annals_burning
+  four_men number 4
+claim Damage by A from S2.a given Feast because "The Thursday after a Saturday is the fifth day after it"
+  damage_burning burned Oberrode
+  damage_burning burned_by Valkenegg
+  damage_burning season summer_1388
+  damage_burning date ?d + 5 [day] if St_James_1388 date ?d
+  damage_burning described_in S2
+  damage_burning houses_burned 7
+claim Deposition by A from S4.a because "Reading of the deposition"
+  deposition_burning burned Oberrode
+  deposition_burning burned_by Valkenegg
+  deposition_burning mentioned_in S4
+  father died_in deposition_burning
+claim Mentions by A assumed because "A source that describes a burning also mentions it"
+  ?b mentioned_in ?s if ?b described_in ?s
+claim R1 by A from S3.a because "Twice and no more"
+  summer_1388 burnings 2
+claim TheTwo by A from S2.a given R1 because "S2 describes one of the two, so whatever is not that burning is the other"
+  summer_1388 burning damage_burning
+  summer_1388 burning other_burning
+  not damage_burning is other_burning
+  other_burning burned Oberrode
+  other_burning burned_by Valkenegg
+  other_burning season summer_1388
+  ?b is other_burning if not ?b is damage_burning, ?b burned Oberrode, ?b burned_by Valkenegg, ?b season summer_1388
+claim AtLeast by A assumed because "There were at least as many burnings as can be told apart"
+  single burnings
+  summer_1388 burnings from(?n) if
+    ?n := count ?b of (?b burned Oberrode, ?b burned_by Valkenegg, ?b season summer_1388)
+claim R2 by A from S1.a, S2.a because "Same place, same perpetrator, same summer"
+  annals_burning is damage_burning
+claim R3 by B from S1.a, S2.a given R1 because "Each describes one of the two burnings"
+  not annals_burning is damage_burning
+choice C1 by A one of R2, R3 because "One burning or two"
+claim R4_damage by A from S4.a given TheTwo because "The burning of the damage list"
+  deposition_burning is damage_burning
+claim R4_other by A from S4.a given TheTwo because "The other burning"
+  deposition_burning is other_burning
+choice R4 by A one of R4_damage, R4_other because "It is one of the two burnings of R1. Which one is left open"
+commit "before"
+
+source S5 synthetic "Anniversary book of the parish"
+  S5.a "23 June" wording "In vigilia Johannis baptiste anno lxxxviii combusta est villa Oberrode. Memoria quatuor virorum qui tunc perierunt."
+claim Parish by A from S5.a because "The eve of St John the Baptist is 23 June"
+  parish_burning burned Oberrode
+  parish_burning date 1388-06-23 @modern
+  parish_burning described_in S5
+  parish_men died_in parish_burning
+  parish_men number 4
+claim R5 by A from S1.a, S5.a because "Four men who died when Oberrode burned"
+  parish_men is four_men
+# R6 is not entered. It follows from R5, S2, R1 and DifferentDays. Because it
+# replaces R3 and R2, both are withdrawn.
+withdraw R2 by A because "R6: the burnings took place on different days"
+withdraw R3 by B because "Replaced by R6, which follows from the days"
+commit "after"
+
+ask "1. How many times was Oberrode burned in summer 1388?" at "before"
+  find ?n where summer_1388 burnings ?n
+  -> always: ?n = 2 because R1
+ask "1. How many times was Oberrode burned in summer 1388?" at "after"
+  find ?n where summer_1388 burnings ?n
+  -> always: ?n = 2 because R1
+ask "1. How many of the burnings are individually described?" at "before"
+  find ?n where ?n := count ?b of (?b described_in ?s)
+  -> R2: ?n = 1
+  -> R3: ?n = 2
+ask "1. How many of the burnings are individually described, if S4 counts as a description?" at "before"
+  find ?n where ?n := count ?b of (?b mentioned_in ?s)
+  -> R2 + R4_damage: ?n = 1
+  -> R3 or R4_other: ?n = 2
+ask "1. How many of the burnings are individually described?" at "after"
+  find ?n where ?n := count ?b of (?b described_in ?s)
+  -> always: ?n = 2
+ask "1. Which sources describe the other burning?" at "before"
+  find ?s where other_burning described_in ?s
+  -> R2: nothing
+  -> R3: ?s = S1
+ask "1. Do S1 and S2 describe the same burning?" at "before"
+  whether annals_burning is damage_burning
+  -> R2: yes because R2
+  -> R3: denied because R1 R3
+ask "1. Do S1 and S2 describe the same burning?" at "after"
+  whether annals_burning is damage_burning
+  -> always: denied because R5 OneDeath DifferentDays Annals Parish Damage Feast Modern
+ask "1. Which sources describe the other burning?" at "after"
+  find ?s where other_burning described_in ?s
+  -> always: ?s = S1; ?s = S5
+ask "2. On what day did the four men die?" at "before"
+  find ?d where four_men died_in ?b, ?b date ?d
+  -> R2: ?d = 1388-07-30
+  -> R3: ?d = 1388-06-01..1388-08-31
+ask "2. On what day did the four men die?" at "after"
+  find ?d where four_men died_in ?b, ?b date ?d
+  -> always: ?d = 1388-06-23
+ask "3. How many houses burned in the two burnings together?" at "before"
+  find ?n where ?n := sum ?b houses_burned of (summer_1388 burning ?b)
+  -> always: nothing
+  -> gap: 7 without other_burning
+ask "3. How many houses burned in the two burnings together?" at "after"
+  find ?n where ?n := sum ?b houses_burned of (summer_1388 burning ?b)
+  -> always: nothing
+  -> gap: 7 without other_burning
+ask "4. In which burning did the father of the witness die?" at "before"
+  find ?b where summer_1388 burning ?b, father died_in ?b
+  -> R4_damage: ?b = damage_burning
+  -> R4_other: ?b = other_burning
+ask "4. In which burning did the father of the witness die?" at "after"
+  find ?b where summer_1388 burning ?b, father died_in ?b
+  -> R4_damage: ?b = damage_burning
+  -> R4_other: ?b = other_burning

@@ -1,0 +1,148 @@
+# Which house is the chapel of St Gall? All material is invented.
+# The three senses of "the same" are three properties: same_bearer (rights and duties),
+# shares_masonry and same_plot. Only the first and the last pass along a chain.
+
+on 2026-12-27
+agent Editor person "The editor"
+
+source S1 synthetic "Foundation charter, 1350"
+  S1.a "whole text" feature "A chapel of St Gall is built at the North Gate. Whoever holds the chapel gives the cathedral chapter one pound of wax each year."
+source S2 synthetic "Decree of the bishop, 1421"
+  S2.a "transfer" wording "alle Rechte und Pflichten"
+  S2.b "new chapel" wording "die fürbaß Sant Gallen Kapell sein und haissen sol"
+source S3 synthetic "Town account, 1422"
+  S3.a "purchase" wording "Die alt Kapell am Nordtor kauft, zu einem Salzhaus."
+source S4 synthetic "Town chronicle, 1530"
+  S4.a "fire" wording "biß auf den Keller"
+  S4.b "remains" feature "The remains of the walls were pulled down and the stones carted to the dyke"
+source S5 synthetic "Town account, 1533"
+  S5.a "building" wording "Ein new Waghaus auf den alten Keller gesetzt."
+source S6 synthetic "Wax register of the chapter, 1560"
+  S6.a "St Gall" wording "Von Sant Gallen Kapell 1 pfund."
+source S7 synthetic "Travel diary, 1588"
+  S7.a "North Gate" wording "The weigh house at the North Gate is the old chapel of St Gall, as the people here say."
+
+claim W2 by Editor assumed because "The same bearer and the same plot pass along a chain, in either direction. Masonry does not"
+  ?x same_bearer ?y if ?y same_bearer ?x
+  ?x same_bearer ?z if ?x same_bearer ?y, ?y same_bearer ?z
+  ?x same_plot ?y if ?y same_plot ?x
+  ?x same_plot ?z if ?x same_plot ?y, ?y same_plot ?z
+claim Masonry by Editor assumed because "Two houses share masonry if one part belongs to both. A part is in no house that ended before it was built"
+  ?x shares_masonry ?y if ?part part_of ?x, ?part part_of ?y, ?x != ?y
+  not ?part part_of ?x if ?part built ?a, ?x until ?b, ?a > ?b
+claim W3 by Editor assumed because "The weigh house stood unchanged in 1588, the hospital chapel existed in 1560"
+  weigh_house until 1588..
+  hospital_chapel until 1560..
+claim Houses by Editor from S1.a, S2.b, S3.a, S5.a because "Four names in four documents"
+  distinct first_chapel, hospital_chapel, salt_house, weigh_house
+  distinct north_gate, hospital_by_the_river
+  first_chapel from 1350
+  first_chapel until 1421
+  salt_house from 1422
+  salt_house until 1530
+  weigh_house from 1533
+  hospital_chapel from 1421
+claim Places by Editor from S1.a, S2.a because "The sources name the places"
+  first_chapel stands_at north_gate
+  hospital_chapel stands_at hospital_by_the_river
+  ?x stands_at ?place if ?x same_plot ?y, ?y stands_at ?place
+claim Holders by Editor from S3.a, S5.a because "The town bought the one house and built the other. The holder of the hospital chapel is not named"
+  town holds salt_house
+  town holds weigh_house
+  holder_of_hospital_chapel holds hospital_chapel
+  distinct town, holder_of_hospital_chapel
+claim Wax by Editor from S1.a, S6.a because "Whoever holds the chapel gives one pound of wax"
+  ?who owes_wax_for ?x if ?who holds ?x, ?x same_bearer first_chapel
+  not ?who owes_wax_for ?x if ?who holds ?x, not ?x same_bearer first_chapel
+
+claim R1 by Editor from S1.a, S2.a, S2.b because "All rights and duties pass to the room in the hospital, so none stay on the old plot"
+  hospital_chapel same_bearer first_chapel
+  not ?x same_bearer first_chapel if ?x same_plot first_chapel, ?x from ?year, ?year > 1421
+claim R2 by Editor from S2.b, S3.a because "The town bought the building, and no building work is entered"
+  salt_house shares_masonry first_chapel
+  salt_house same_plot first_chapel
+  not salt_house same_bearer first_chapel
+  not salt_house new_above_ground "yes"
+claim R3 by Editor from S4.a, S4.b, S5.a because "Only the cellar was left, and the weigh house was set upon it"
+  cellar part_of salt_house
+  cellar part_of weigh_house
+  weigh_house same_plot salt_house
+  weigh_house new_above_ground "yes"
+  not weigh_house shares_masonry ?x if ?x until ?year, ?year <= 1530, not cellar part_of ?x
+# R5 is not recorded. It follows from R3 and R4 and falls with R4.
+claim R4 by Editor from S3.a, S5.a because "Called the old cellar, and no building work is entered in 1422"
+  cellar part_of first_chapel
+claim Uses by Editor from S1.a, S3.a, S5.a because "Two ways of counting buildings"
+  first_chapel new_above_ground "yes"
+  first_chapel begins_use chapel_use
+  salt_house begins_use salt_use
+  weigh_house begins_use weighing
+reported Said weigh_house called first_chapel
+claim R6 by Editor from S7.a because "The diary reports what the people say"
+  townspeople said Said
+claim Judging by Editor assumed because "A statement about sameness is right or wrong only in a sense"
+  ?s truth "right" if ?s sense plot, ?s reports_subject ?x, ?s reports_value ?y, ?x same_plot ?y
+  ?s truth "wrong" if ?s sense plot, ?s reports_subject ?x, ?s reports_value ?y, not ?x same_plot ?y
+  ?s truth "right" if ?s sense masonry, ?s reports_subject ?x, ?s reports_value ?y, ?x shares_masonry ?y
+  ?s truth "wrong" if ?s sense masonry, ?s reports_subject ?x, ?s reports_value ?y, not ?x shares_masonry ?y
+  ?s truth "right" if ?s sense bearer, ?s reports_subject ?x, ?s reports_value ?y, ?x same_bearer ?y
+  ?s truth "wrong" if ?s sense bearer, ?s reports_subject ?x, ?s reports_value ?y, not ?x same_bearer ?y
+claim Sense_P by Editor from S7.a because "They mean the plot"
+  Said sense plot
+claim Sense_M by Editor from S7.a because "They mean the masonry"
+  Said sense masonry
+claim Sense_L by Editor from S7.a because "They mean the bearer of rights and duties"
+  Said sense bearer
+choice Sense by Editor one of Sense_P, Sense_M, Sense_L because "The diary does not say what is meant by is"
+commit "S1 to S7"
+
+source S8 synthetic "Town account, 1484"
+  S8.a "building" wording "Den newen Keller unter dem Salzhaus graben und wölben lassen, da vor keiner gewesen."
+claim R7 by Editor from S8.a because "There was no cellar before"
+  cellar built 1484
+withdraw R4 by Editor because "The cellar was built in 1484"
+commit "S8"
+
+ask "1. Where was the chapel in 1560, as bearer of name, rights and duties?" at "S1 to S7"
+  find ?where where ?x same_bearer first_chapel, ?x from ?a, ?x until ?b, ?a <= 1560, ?b >= 1560, ?x stands_at ?where
+  -> always: ?where = hospital_by_the_river because Houses Places R1 W3
+ask "1. Where was it in 1560, as the plot of the first building, and what stood there?" at "S1 to S7"
+  find ?where, ?x where ?x same_plot first_chapel, ?x from ?a, ?x until ?b, ?a <= 1560, ?b >= 1560, ?x stands_at ?where
+  -> always: ?where = north_gate, ?x = weigh_house because Houses Places R2 R3 W2 W3
+ask "2. Who owed the wax in 1560?" at "S1 to S7"
+  find ?who where ?who owes_wax_for ?x, ?x from ?a, ?x until ?b, ?a <= 1560, ?b >= 1560
+  -> always: ?who = holder_of_hospital_chapel because Holders Houses R1 W3 Wax
+ask "2. Did the town owe it for the weigh house?" at "S1 to S7"
+  whether town owes_wax_for weigh_house
+  -> always: denied
+ask "2. Did the town owe it for the house it had bought?" at "S1 to S7"
+  whether town owes_wax_for salt_house
+  -> always: denied because Holders R2 Wax
+ask "3. Does the weigh house contain masonry of the first chapel, before S8?" at "S1 to S7"
+  whether weigh_house shares_masonry first_chapel
+  -> always: yes because Houses Masonry R3 R4
+ask "3. Does it, after S8?" at "S8"
+  whether weigh_house shares_masonry first_chapel
+  -> always: denied because Houses Masonry R3 R7
+ask "3. Do both links of the chain remain, after S8?" at "S8"
+  whether weigh_house shares_masonry salt_house, salt_house shares_masonry first_chapel
+  -> always: yes because Houses Masonry R2 R3
+ask "4. Was the statement of the townspeople right, after S8?" at "S8"
+  find ?truth where Said truth ?truth
+  -> Sense_P: ?truth = "right" because Judging R2 R3 Sense_P W2
+  -> Sense_M or Sense_L: ?truth = "wrong"
+ask "4. Is it certain that it was said?" at "S8"
+  whether townspeople said Said, Said reports_subject weigh_house, Said reports_value first_chapel
+  -> always: yes because R6
+ask "5. How many buildings, if one is new when everything above ground is new?" at "S1 to S7"
+  find ?n where ?n := count ?x of (?x same_plot first_chapel, ?x new_above_ground "yes")
+  -> always: ?n = 2
+ask "5. How many, if one is new with each new use?" at "S1 to S7"
+  find ?n where ?n := count ?x of (?x same_plot first_chapel, ?x begins_use ?use)
+  -> always: ?n = 3
+ask "5. By building, after S8" at "S8"
+  find ?n where ?n := count ?x of (?x same_plot first_chapel, ?x new_above_ground "yes")
+  -> always: ?n = 2
+ask "5. By use, after S8" at "S8"
+  find ?n where ?n := count ?x of (?x same_plot first_chapel, ?x begins_use ?use)
+  -> always: ?n = 3

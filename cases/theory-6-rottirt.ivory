@@ -1,0 +1,164 @@
+# Who said that they banded together? A word of the court, a "yes", and five scholars.
+# All material is invented.
+
+on 1930-01-01
+agent Editor person "The editor of this case"
+agent Hollerich person "Franz Hollerich"
+agent Wolfstein person "Greta Wolfstein"
+agent Lindmar person "Jakob Lindmar"
+agent Rehmann person "Tilda Rehmann"
+agent Import machine "Import program of the archive database, 1998"
+
+source S1 synthetic "List of questions of the court of Hallstatten for Hans Dornick, 3 June 1611"
+  S1.7 "article 7" wording "Ob nicht er vnd andere sich zusamen rottirt, den mülner zu vberfallen?"
+source S2 synthetic "Fair copy of the examination, by the court clerk"
+  S2.7 "ad 7" wording "Ad 7. sagt ja, seien irer neun zum mülner gangen, brot zu begeren."
+source S3 synthetic "Complaint of the miller, 1611"
+  S3.a "door" wording "Sie haben mir die thür auffgestossen."
+
+claim Words by Editor from S1.7, S2.7 because "Who composed which text, and which words stand in it"
+  article_7 worded_by court
+  article_7 contains_word rottirt
+  answer_7 worded_by clerk
+  answer_7 reports_answer_of Dornick
+  answer_7 contains_word begeren
+claim Use by Editor assumed because "Whoever composes a text uses its words"
+  ?who used_word ?word if ?text worded_by ?who, ?text contains_word ?word
+claim Nine by Editor from S2.7 because "irer neun"
+  single size
+  group size 9
+claim R1 by Hollerich from S2.7 because "Dornick confessed that he had gone alone"
+  group size 1
+commit "1930"
+
+on 1972-01-01
+claim R2 by Wolfstein from S1.7, S2.7 because "The yes concedes the whole of article 7"
+  Dornick conceded going_to_the_miller
+  Dornick conceded banding_together
+  Dornick conceded intention_to_attack
+claim R3 by Wolfstein from S1.7 given R2 because "He confessed it"
+  group went_to miller
+  group intention attack
+commit "1972"
+
+on 1998-01-01
+source S4 synthetic "Entry in an archive database, 1998"
+  S4.a "type and import log" wording "Event type: riot."
+claim Riot by Import from S4.a because "Set for every file containing the word rottirt. No one checked the entries"
+  event type riot
+commit "1998"
+
+on 2003-01-01
+claim R4 by Lindmar from S1.7, S2.7 because "The yes concedes only that they went. Rottirt is the word of the court"
+  Dornick conceded going_to_the_miller
+  not Dornick conceded banding_together
+  not Dornick conceded intention_to_attack
+choice Yes by Editor one of R2, R4 because "Alternatives that exclude each other"
+claim R5 by Lindmar from S2.7 given R4 because "Dornick's word is accepted"
+  group went_to miller
+  group intention bread
+choice Intention by Editor at most one of R3, R5 because "They exclude each other. No one says that there was no third intention"
+commit "2003"
+
+on 2010-01-01
+claim R6 by Rehmann from S3.a because "The miller's word is accepted"
+  group went_to miller
+  group forced door_of_the_miller
+commit "2010"
+
+on 2015-01-01
+source S5 synthetic "The clerk's draft of S2, found in 2015"
+  S5.7 "ad 7" wording "Ad 7. sagt ja, seien gangen, aber nit zu vberfallen, irer neun, brot zu begeren."
+  S5.del "ad 7" feature "The words 'aber nit zu vberfallen' are struck through. Who did it, and why, is not recorded."
+claim R7 by Lindmar from S5.7, S5.del because "The clerk struck out something that Dornick had said"
+  deleted_words are spoken_by_Dornick
+  Dornick denied intention_to_attack
+claim R8 by Wolfstein from S5.7, S5.del because "The clerk struck out something that he had written down wrongly"
+  deleted_words are slip_of_the_clerk
+choice Deletion by Editor one of R7, R8 because "Alternatives"
+claim Denial by Editor assumed because "Whoever denies something in an answer does not concede it with the same answer"
+  not ?who conceded ?what if ?who denied ?what
+# The views of the scholars, needed for the questions who holds what.
+adopt R1 by Hollerich because "His own"
+adopt R2 by Wolfstein because "Her own"
+adopt R3 by Wolfstein because "Her own"
+adopt R8 by Wolfstein because "Her own"
+adopt R4 by Lindmar because "His own"
+adopt R5 by Lindmar because "His own"
+adopt R7 by Lindmar because "His own"
+adopt R6 by Rehmann because "Her own"
+commit "2015"
+
+ask "1. Who used the word rottirt?" at "2015"
+  find ?who where ?who used_word rottirt
+  -> always: ?who = court because Use Words
+ask "1. Is Dornick recorded as using it?" at "2015"
+  whether Dornick used_word rottirt
+  -> always: nothing
+ask "1. Does Dornick's yes extend to the word?" at "2010"
+  whether Dornick conceded banding_together
+  -> R2: yes because R2
+  -> R4: denied because R4
+# Not covered: question 2 as put, because the author of a claim cannot be asked for. The questions
+# below go through the scholars one by one, and the claim Riot shows its machine author only
+# through `ivory why`.
+ask "2. Does the database hold that the event was a riot?" at "2015"
+  whether event type riot
+  -> always: yes because Riot
+ask "2. Does Hollerich call it a riot?" at "2015" as Hollerich
+  whether event type riot
+  -> always: nothing
+ask "2. Does Wolfstein call it a riot?" at "2015" as Wolfstein
+  whether event type riot
+  -> always: nothing
+ask "2. Does Lindmar call it a riot?" at "2015" as Lindmar
+  whether event type riot
+  -> always: nothing
+ask "2. Does Rehmann call it a riot?" at "2015" as Rehmann
+  whether event type riot
+  -> always: nothing
+ask "2. What does Wolfstein claim instead?" at "2015" as Wolfstein
+  find ?intention where group intention ?intention
+  -> always: ?intention = attack because R2 R3
+# Not covered: question 3 for R3 with R4. The case holds that the two can stand together although
+# R4 does not support R3. A claim is stored with its premises, so R3 falls wherever R2 falls, and
+# whether its statement alone would agree with R4 cannot be asked.
+# Not covered: question 3 for R1. The program finds that R1 contradicts the wording that it cites.
+# It cannot give the wording precedence, so R1 also blocks the answer "nine".
+ask "3. Does R1 agree with the passage that it cites?" at "2015"
+  find ?n where group size ?n
+  -> contradiction: Nine R1
+ask "3. Does Wolfstein hold that a group went to the miller?" at "2015" as Wolfstein
+  whether group went_to miller
+  -> always: yes
+ask "3. Does Lindmar hold that a group went to the miller?" at "2015" as Lindmar
+  whether group went_to miller
+  -> always: yes
+ask "3. Does Rehmann hold that a group went to the miller?" at "2015" as Rehmann
+  whether group went_to miller
+  -> always: yes
+ask "3. Does Rehmann give a number?" at "2015" as Rehmann
+  find ?n where group size ?n
+  -> always: nothing
+ask "3. Which intention can stand with the conduct that Rehmann claims?" at "2010"
+  find ?intention, ?conduct where group intention ?intention, group forced ?conduct
+  -> R3: ?intention = attack, ?conduct = door_of_the_miller because R2 R3 R6
+  -> R5: ?intention = bread, ?conduct = door_of_the_miller because R4 R5 R6
+  -> neither R3 R5: nothing
+ask "4. With what intention did the group go?" at "2010"
+  find ?intention where group intention ?intention
+  -> R3: ?intention = attack because R2 R3
+  -> R5: ?intention = bread because R4 R5
+  -> neither R3 R5: nothing
+ask "4. With what intention did the group go, and what was struck out?" at "2015"
+  find ?words, ?intention where deleted_words are ?words, group intention ?intention
+  -> R7 + R5: ?words = spoken_by_Dornick, ?intention = bread
+  -> R8 + R3: ?words = slip_of_the_clerk, ?intention = attack
+  -> R8 + R5: ?words = slip_of_the_clerk, ?intention = bread
+  -> neither R3 R5: nothing
+ask "4. What did Dornick concede, and what was struck out?" at "2015"
+  find ?words, ?answer where deleted_words are ?words, Dornick conceded ?answer
+  -> R7: ?words = spoken_by_Dornick, ?answer = going_to_the_miller
+  -> R8 + R2: ?words = slip_of_the_clerk, ?answer = going_to_the_miller; ?words = slip_of_the_clerk, ?answer = banding_together; ?words = slip_of_the_clerk, ?answer = intention_to_attack
+  -> R8 + R4: ?words = slip_of_the_clerk, ?answer = going_to_the_miller
+  -> contradiction: Denial R2 R7

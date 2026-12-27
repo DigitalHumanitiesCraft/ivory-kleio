@@ -1,0 +1,157 @@
+# Three manuscripts, one vote, and a translation that says too much.
+# All material is invented.
+
+on 2026-12-27
+agent Marth person "Editor Marth"
+agent Translator person "The German translator, about 1380"
+agent Osk person "Historian Osk"
+
+source S-A synthetic "Latin manuscript, 12th century"
+  S-A.text "succession" wording "Eberhardo successit Ulricus nepos eius, qui rexit annos xiiii."
+  S-A.margin "margin" wording "hic deest folium"
+source S-B synthetic "Latin manuscript, 13th century"
+  S-B.text "succession" wording "Eberhardo successit Ulricus filius eius, qui rexit annos xviiii."
+  S-B.hole "following sentence" feature "A hole in the parchment"
+source S-C synthetic "Latin manuscript, 1402"
+  S-C.text "succession" wording "Eberhardo successit Ulricus filius eius, qui rexit annos xviiii."
+  S-C.blank "following sentence" feature "A blank space exactly where W-B has its hole"
+source S-D synthetic "Latin manuscript, 1455"
+  S-D.text "succession" wording "Eberhardo successit Ulricus filius eius, qui rexit annos xviiii."
+  S-D.blank "following sentence" feature "The same blank space as in W-C"
+source S-G synthetic "German translation, about 1380"
+  S-G.text "succession" wording "Nach Eberharten kam Ulrich sin enkel, der regiert xiiii iar."
+  S-G.leaf "running text" wording "hie gebrist ein blat"
+source S-K synthetic "Original charter of 1131"
+  S-K.text "whole text" wording "Eberhardo hoc anno defuncto Ulricus comes"
+
+claim Readings by Marth from S-A.text, S-B.text, S-C.text, S-D.text, S-G.text because "What the witnesses have"
+  W-A kin_word nepos
+  W-A years 14
+  W-B kin_word filius
+  W-B years 19
+  W-C kin_word filius
+  W-C years 19
+  W-D kin_word filius
+  W-D years 19
+  W-G kin_word enkel
+  W-G years 14
+claim R1 by Marth from S-B.hole, S-C.blank, S-D.blank because "The blank spaces match the hole"
+  W-C taken_from W-B
+  W-D taken_from W-B
+claim R2 by Marth from S-A.text, S-B.text because "Descend from O independently of each other"
+  W-A line W-A
+  W-B line W-B
+# The part of R2 that R10 later replaces is an entry of its own.
+claim R2-G by Marth from S-G.text because "The Latin model of W-G descends from O independently"
+  W-G line W-G
+claim Names by Marth from S-A.text, S-B.text, S-C.text, S-D.text, S-G.text because "Five books, and different words"
+  distinct W-A, W-B, W-C, W-D, W-G
+  distinct nepos, filius, enkel
+  distinct grandson, nephew, son
+claim R3 by Marth assumed because "A copy adds no evidence. Of two competing readings the one in more independent lines belongs to O"
+  ?w line ?l if ?w taken_from ?m, ?m line ?l
+  O kin_reading ?r if ?r competes_with ?s,
+    ?all := count ?x of (?w attests ?x), ?all = 2,
+    ?n := count ?l of (?w attests ?r, ?w line ?l),
+    ?k := count ?l of (?w attests ?s, ?w line ?l), ?n > ?k
+  O years_reading ?r if ?w years ?r, ?v years ?s, ?r != ?s,
+    ?all := count ?y of (?x years ?y), ?all = 2,
+    ?n := count ?l of (?x years ?r, ?x line ?l),
+    ?k := count ?l of (?x years ?s, ?x line ?l), ?n > ?k
+claim R4 by Marth assumed because "Knowledge of Latin and German"
+  nepos renders nepos
+  filius renders filius
+  enkel renders nepos
+  ?w attests ?l if ?w kin_word ?g, ?g renders ?l
+  filius meant_here son
+  Ulrich kin_of_Eberhard ?k if O kin_reading ?r, ?r meant_here ?k
+claim Compete by Marth from S-A.text, S-B.text because "Exactly two readings compete"
+  nepos competes_with filius
+  filius competes_with nepos
+claim One by Marth assumed because "O had one wording in each place"
+  single kin_reading
+  single years_reading
+# R5 and R6 are not entered. They have to follow from R1 to R4. The two readings of
+# each place are entered as open possibilities, and R3 rules one of them out.
+claim Nepos by Marth from S-A.text because "O may have read nepos"
+  O kin_reading nepos
+claim Filius by Marth from S-B.text because "O may have read filius"
+  O kin_reading filius
+choice Kin by Marth one of Nepos, Filius because "Only these two readings are transmitted"
+claim Xiiii by Marth from S-A.text because "O may have read xiiii"
+  O years_reading 14
+claim Xviiii by Marth from S-B.text because "O may have read xviiii"
+  O years_reading 19
+choice Years by Marth one of Xiiii, Xviiii because "Only these two readings are transmitted"
+claim R7 by Translator from S-G.text because "His model had nepos, which he renders as enkel"
+  nepos meant_here grandson
+claim R8 by Osk from S-A.text given R4 because "The other meaning of nepos"
+  nepos meant_here nephew
+choice Meaning by Osk one of R7, R8 because "Nepos means grandson or nephew"
+claim Begin by Marth from S-K.text because "Eberhard died and Ulrich was count in 1131"
+  Ulrich first_year 1131
+claim R9 by Marth assumed because "Last year of rule = first year + number of years"
+  Ulrich last_year ?a + ?n if Ulrich first_year ?a, O years_reading ?n
+commit "before R10"
+
+claim R10 by Marth from S-G.leaf, S-A.margin replaces R2-G because "W-G has in its text what only W-A has in the margin"
+  W-G taken_from W-A
+commit "after R10"
+
+ask "1. How many manuscripts have 19 years?" at "before R10"
+  find ?n where ?n := count ?w of (?w years 19)
+  -> always: ?n = 3
+ask "1. How many independent lines of evidence is that?" at "before R10"
+  find ?n where ?n := count ?l of (?w years 19, ?w line ?l)
+  -> always: ?n = 1 because R1 R2 R3 Readings
+ask "1. Which line is it?" at "before R10"
+  find ?l where ?w years 19, ?w line ?l
+  -> always: ?l = W-B
+ask "2. What did O say about kinship?" at "before R10"
+  find ?r where O kin_reading ?r
+  -> always: ?r = nepos because Compete Names R1 R2 R2-G R3 R4 Readings
+ask "2. How many years did O give?" at "before R10"
+  find ?n where O years_reading ?n
+  -> always: ?n = 14
+ask "2. How many independent lines support each reading of the kinship?" at "before R10"
+  find ?r, ?n where ?r competes_with ?s, ?n := count ?l of (?w attests ?r, ?w line ?l)
+  -> always: ?r = nepos, ?n = 2; ?r = filius, ?n = 1
+ask "2. How many independent lines have 14 years?" at "before R10"
+  find ?n where ?n := count ?l of (?w years 14, ?w line ?l)
+  -> always: ?n = 2
+ask "2. When did Ulrich's rule end?" at "before R10"
+  find ?y where Ulrich last_year ?y
+  -> always: ?y = 1145 because Begin Names R1 R2 R2-G R3 R9 Readings
+ask "3. How was Ulrich related to Eberhard?" at "before R10"
+  find ?k where Ulrich kin_of_Eberhard ?k
+  -> R7: ?k = grandson because Compete Names R1 R2 R2-G R3 R4 R7 Readings
+  -> R8: ?k = nephew
+ask "4. What did O say about kinship?" at "after R10"
+  find ?r where O kin_reading ?r
+  -> Nepos: ?r = nepos
+  -> Filius: ?r = filius
+ask "4. How many years did O give?" at "after R10"
+  find ?n where O years_reading ?n
+  -> Xiiii: ?n = 14
+  -> Xviiii: ?n = 19
+ask "4. How many independent lines support each reading of the kinship?" at "after R10"
+  find ?r, ?n where ?r competes_with ?s, ?n := count ?l of (?w attests ?r, ?w line ?l)
+  -> always: ?r = nepos, ?n = 1; ?r = filius, ?n = 1
+ask "4. How many independent lines have 14 years?" at "after R10"
+  find ?n where ?n := count ?l of (?w years 14, ?w line ?l)
+  -> always: ?n = 1
+ask "4. When did Ulrich's rule end?" at "after R10"
+  find ?y where Ulrich last_year ?y
+  -> Xiiii: ?y = 1145
+  -> Xviiii: ?y = 1150
+ask "4. How was Ulrich related to Eberhard?" at "after R10"
+  find ?k where Ulrich kin_of_Eberhard ?k
+  -> Filius: ?k = son
+  -> Nepos + R7: ?k = grandson
+  -> Nepos + R8: ?k = nephew
+ask "4. How many independent lines have 19 years?" at "after R10"
+  find ?n where ?n := count ?l of (?w years 19, ?w line ?l)
+  -> always: ?n = 1
+ask "4. How many manuscripts have 19 years?" at "after R10"
+  find ?n where ?n := count ?w of (?w years 19)
+  -> always: ?n = 3

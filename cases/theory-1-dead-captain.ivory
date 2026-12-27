@@ -1,0 +1,120 @@
+# The pay order for a dead captain: what was the case, who knew it, and what research held about it.
+# All material is invented.
+
+on 1961-01-01
+agent Editor person "The editor of this case"
+agent Vossbrink person "Hanna Vossbrink"
+agent Tarrach person "Emil Tarrach"
+context modern "The one calendar of all sources"
+
+source S1 synthetic "Council minute of Harrenberg, 14 March 1632"
+  S1.a "attendance" wording "Praesentes: Ostertag, Burgermaister; Kern; Lutz."
+  S1.b "order" wording "Dem Hauptman Veit Rellinger sollen 40 fl. Soldt gen Kaltenfels geschickt werden, damit er die Schantz halte."
+source S2 synthetic "Letter of the field clerk at Kaltenfels to the council, 9 March 1632"
+  S2.a "text" wording "Der Hauptman Rellinger ist heut fruhe verschiden."
+  S2.b "back, hand of the council clerk" wording "praes. 17. Martij"
+
+claim Calendar by Editor assumed because "All dates are in the same calendar"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim Dead by Editor assumed because "Nobody lives after the day of his death"
+  not ?p alive_at ?event if ?p died ?d, ?event date ?t, ?d < ?t
+claim Minute by Editor from S1.a, S1.b because "Read from the minute"
+  meeting date 1632-03-14 @modern
+  meeting present Ostertag
+  meeting present Kern
+  meeting present Lutz
+  meeting sends_pay_to Rellinger
+claim W1 by Vossbrink assumed because "Someone who sends a man pay so that he hold a post believes him to be alive"
+  ?m believes_alive ?p if ?m sends_pay_to ?p
+claim R1 by Vossbrink from S2.a because "The letter of 9 March says that he died early today"
+  Rellinger died 1632-03-09 @modern
+claim R2 by Vossbrink from S2.b because "Receipt note of the council clerk"
+  letter received 1632-03-17 @modern
+claim R3 by Vossbrink from S1.b given W1, R2 because "The council sends pay, and the letter arrived only on 17 March"
+  not council knew_at ?m if ?m believes_alive Rellinger, ?m date ?t, letter received ?r, ?r > ?t
+  not ?p knew_at ?m if ?m believes_alive Rellinger, ?m date ?t, letter received ?r, ?r > ?t, ?m present ?p
+claim R4 by Vossbrink given R3 because "Who does not know of the death pays in good faith"
+  meeting ordered_in good_faith if not council knew_at meeting
+commit "1961"
+
+on 2009-01-01
+source S3 synthetic "Account book of a messenger, found in an uncatalogued bundle in 2009"
+  S3.a "12 March" wording "12. Martij, dem Burgermaister Ostertag muntlich anbracht, das der Hauptman Rellinger todt ist."
+adopt Calendar by Tarrach because "Same calendar"
+adopt Dead by Tarrach because "Undisputed"
+adopt Minute by Tarrach because "He uses the attendance list"
+adopt R1 by Tarrach because "Stands unchanged"
+adopt R2 by Tarrach because "Stands unchanged"
+claim W2 by Tarrach assumed because "A receipt note dates the arrival of that letter and does not show that the content was unknown before"
+  letter receipt_note_dates arrival_of_the_letter
+reject R3 by Tarrach because "Unproven: by W2 earlier news is possible, S3 shows such news, and W1 no longer holds for this meeting without further argument"
+claim W3 by Tarrach assumed because "A person to whom something is reported face to face knows of the report from that day"
+  ?p knows_since ?d if ?report told_to ?p, ?report date ?d
+  ?p knew_at ?m if ?p knows_since ?d, ?m date ?t, ?d <= ?t
+claim R5 by Tarrach from S3.a given W3 because "The messenger's own entry is accepted as true"
+  oral_report told_to Ostertag
+  oral_report date 1632-03-12 @modern
+claim R6 by Tarrach from S1.a given R5 because "The mayor is in the attendance list"
+  ?m informed_member ?p if ?m present ?p, ?p knew_at ?m
+claim R7 by Tarrach from S1.a given R6 because "Ostertag kept the news from the others"
+  not Kern knew_at meeting
+  not Lutz knew_at meeting
+claim R8 by Tarrach from S1.a given R6 because "All those present knew and paid the post under the dead man's name"
+  Kern knew_at meeting
+  Lutz knew_at meeting
+choice Silence by Tarrach one of R7, R8 because "Alternatives"
+# An author's own claims count in the author's view only after they are adopted.
+adopt W2 by Tarrach because "His own"
+adopt W3 by Tarrach because "His own"
+adopt R5 by Tarrach because "His own"
+adopt R6 by Tarrach because "His own"
+adopt R7 by Tarrach because "His own, one of two alternatives"
+adopt R8 by Tarrach because "His own, one of two alternatives"
+commit "2009"
+
+ask "1. Was Rellinger alive on 14 March 1632?" at "1961"
+  whether Rellinger alive_at meeting
+  -> always: denied because Calendar Dead Minute R1
+ask "1. Was Rellinger alive on 14 March 1632?" at "2009"
+  whether Rellinger alive_at meeting
+  -> always: denied because Calendar Dead Minute R1
+ask "1. Was Rellinger alive on 14 March 1632? The view of 2009" at "2009" as Tarrach
+  whether Rellinger alive_at meeting
+  -> always: denied because Calendar Dead Minute R1
+ask "2. Did the council know of his death? Research in 1961" at "1961"
+  whether council knew_at meeting
+  -> always: denied because Calendar Minute R2 R3 W1
+ask "2. Who of those present did not know? Research in 1961" at "1961"
+  find ?who where meeting present ?who, not ?who knew_at meeting
+  -> always: ?who = Ostertag; ?who = Kern; ?who = Lutz
+ask "2. Did the mayor know? Research in 2009" at "2009" as Tarrach
+  whether meeting informed_member Ostertag
+  -> always: yes because Calendar Minute R5 R6 W3
+ask "2. Did Kern know? Research in 2009" at "2009" as Tarrach
+  whether Kern knew_at meeting
+  -> R7: denied
+  -> R8: yes
+ask "2. Did Lutz know? Research in 2009" at "2009" as Tarrach
+  whether Lutz knew_at meeting
+  -> R7: denied
+  -> R8: yes
+ask "2. Did the council as a body not know? Research in 2009" at "2009" as Tarrach
+  whether council knew_at meeting
+  -> always: nothing
+# Not covered: question 3, because the program refuses a question only when it contains an
+# unknown name. "find ?what where ?who knows_since ?what" would list an answer for everyone who
+# knew something. It would not demand whose knowledge and which state of research are meant.
+# Not covered: question 4 as put, because the standing of a claim (accepted, rejected, without
+# basis, new) cannot be asked for. The questions below ask for the statements the claims make.
+# The state of research in 2009 is asked for as the view of Tarrach. The view of nobody in
+# particular still contains R3 and R4, because a rejection counts only for the one who rejects.
+ask "4. Did the council act in good faith? Research in 1961" at "1961"
+  whether meeting ordered_in good_faith
+  -> always: yes because Calendar Minute R2 R3 R4 W1
+ask "4. Did the council act in good faith? Research in 2009" at "2009" as Tarrach
+  whether meeting ordered_in good_faith
+  -> always: nothing
+ask "4. When did he die, and when did the letter arrive? Research in 2009" at "2009" as Tarrach
+  find ?died, ?received where Rellinger died ?died, letter received ?received
+  -> always: ?died = 1632-03-09, ?received = 1632-03-17 because Calendar R1 R2

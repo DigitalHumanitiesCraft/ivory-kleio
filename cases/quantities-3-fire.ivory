@@ -1,0 +1,101 @@
+# Three days after the fire: relative dates that constrain each other.
+# All material is invented.
+
+on 2026-12-27
+agent Editor person "The editor"
+agent A person "Scholar A"
+agent B person "Scholar B"
+context day "day"
+context year "year"
+context modern "Julian calendar, year from 1 January"
+context court "Dating of the Velden court book"
+
+source S1 synthetic "Court book of Velden"
+  S1.a "20 February 1346" wording "des hauses am markt, das in disem jar in der grossen prunst verdorben ist"
+source S2 synthetic "Charter of Count Adolf"
+  S2.a "dating clause" wording "Geben in dem rathaws zu Velden, am 3 Novembris, in dem fünften jar unser herschaft."
+source S3 synthetic "Annals of an abbey"
+  S3.a "1342" wording "1342, 1 Decembris obiit comes Eberwinus, cui eodem die successit Adolfus filius."
+source S4 synthetic "Town chronicle"
+  S4.a "great fire" wording "In der grossen prunst verpran das rathaws. Tertia die post incendium venit episcopus."
+source S5 synthetic "Travel register of the bishop"
+  S5.a "arrivals at Velden" feature "5 June 1346, 12 November 1346, 14 January 1347, 8 May 1347"
+
+claim Modern by Editor assumed because "Dates already converted to modern reckoning"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim Days by Editor assumed because "An event of one day has one date"
+  single date
+claim R1 by Editor from S1.a because "The court book begins the year on 25 March"
+  court calendar "julian"
+  court year_begins "03-25"
+claim R2 by Editor from S1.a, S4.a because "In this year means the current year of the book up to the day of the entry"
+  entry date 1346-02-20 @court
+  fire date 1346..1346-02-20 @court
+claim R5 by A from S2.a, S3.a because "Years of rule counted by calendar years, 1342 as the first"
+  charter date 1346-11-03 @modern
+  charter years_counted "by calendar year"
+claim R6 by B from S2.a, S3.a because "Years of rule counted from the anniversary of succession"
+  charter date 1347-11-03 @modern
+  charter years_counted "from the succession"
+choice Rule by Editor one of R5, R6 because "Two ways of counting years of rule"
+claim R7 by A from S2.a, S4.a because "The hall of the charter is the hall that later burned"
+  fire date from(?d) if charter date ?d
+  charter hall "before the fire"
+claim R8 by B from S2.a, S4.a because "The hall of the charter was rebuilt after the fire"
+  fire date until(?d) if charter date ?d
+  charter hall "rebuilt"
+choice Hall by Editor one of R7, R8 because "The hall of the charter stood before or after the fire"
+claim Inclusive by Editor from S4.a because "The day of the fire is the first day"
+  arrival date ?f + 2 [day] if fire date ?f
+  fire date ?a - 2 [day] if arrival date ?a
+claim Exclusive by Editor from S4.a because "The day after the fire is the first day"
+  arrival date ?f + 3 [day] if fire date ?f
+  fire date ?a - 3 [day] if arrival date ?a
+choice R9 by Editor one of Inclusive, Exclusive because "Both usages occur"
+claim R10 by Editor from S5.a because "The register lists every arrival in 1346 and 1347"
+  arrival date 1346-06-05 | 1346-11-12 | 1347-01-14 | 1347-05-08 @modern
+commit "S1 to S5"
+
+source S6 synthetic "Letter of a citizen"
+  S6.a "whole text" wording "Die gross prunst hueb sich an einem freitag und was desselben tags gelescht."
+claim Friday by Editor from S6.a because "The Fridays of the years 1346 and 1347"
+  fire date 1346-01-06 | 1346-01-13 | 1346-01-20 | 1346-01-27 | 1346-02-03 | 1346-02-10 | 1346-02-17 | 1346-02-24 | 1346-03-03 | 1346-03-10 | 1346-03-17 | 1346-03-24 | 1346-03-31 | 1346-04-07 | 1346-04-14 | 1346-04-21 | 1346-04-28 | 1346-05-05 | 1346-05-12 | 1346-05-19 | 1346-05-26 | 1346-06-02 | 1346-06-09 | 1346-06-16 | 1346-06-23 | 1346-06-30 | 1346-07-07 | 1346-07-14 | 1346-07-21 | 1346-07-28 | 1346-08-04 | 1346-08-11 | 1346-08-18 | 1346-08-25 | 1346-09-01 | 1346-09-08 | 1346-09-15 | 1346-09-22 | 1346-09-29 | 1346-10-06 | 1346-10-13 | 1346-10-20 | 1346-10-27 | 1346-11-03 | 1346-11-10 | 1346-11-17 | 1346-11-24 | 1346-12-01 | 1346-12-08 | 1346-12-15 | 1346-12-22 | 1346-12-29 | 1347-01-05 | 1347-01-12 | 1347-01-19 | 1347-01-26 | 1347-02-02 | 1347-02-09 | 1347-02-16 | 1347-02-23 | 1347-03-02 | 1347-03-09 | 1347-03-16 | 1347-03-23 | 1347-03-30 | 1347-04-06 | 1347-04-13 | 1347-04-20 | 1347-04-27 | 1347-05-04 | 1347-05-11 | 1347-05-18 | 1347-05-25 | 1347-06-01 | 1347-06-08 | 1347-06-15 | 1347-06-22 | 1347-06-29 | 1347-07-06 | 1347-07-13 | 1347-07-20 | 1347-07-27 | 1347-08-03 | 1347-08-10 | 1347-08-17 | 1347-08-24 | 1347-08-31 | 1347-09-07 | 1347-09-14 | 1347-09-21 | 1347-09-28 | 1347-10-05 | 1347-10-12 | 1347-10-19 | 1347-10-26 | 1347-11-02 | 1347-11-09 | 1347-11-16 | 1347-11-23 | 1347-11-30 | 1347-12-07 | 1347-12-14 | 1347-12-21 | 1347-12-28 @modern
+commit "S6"
+
+claim R1b by Editor from S1.a replaces R1 because "The court book is shown to begin the year on 1 January"
+  court calendar "julian"
+  court year_begins "01-01"
+commit "R1 replaced"
+
+ask "1. When was the entry written?" at "S1 to S5"
+  find ?d where entry date ?d
+  -> always: ?d = 1347-02-20 because R1 R2
+ask "2. When was the fire?" at "S1 to S5"
+  find ?d where fire date ?d
+  -> R5 + R7 + Inclusive: ?d = 1346-11-10 | 1347-01-12
+  -> R5 + R7 + Exclusive: ?d = 1346-11-09 | 1347-01-11
+  -> R5 + R8 + Inclusive: ?d = 1346-06-03
+  -> R5 + R8 + Exclusive: ?d = 1346-06-02
+  -> R6 + R8 + Inclusive: ?d = 1346-06-03 | 1346-11-10 | 1347-01-12
+  -> R6 + R8 + Exclusive: ?d = 1346-06-02 | 1346-11-09 | 1347-01-11
+  -> contradiction: Days Modern R1 R2 R6 R7
+ask "3. Which way of counting follows if the hall of the charter burned later?" at "S1 to S5"
+  find ?years, ?hall where charter years_counted ?years, charter hall ?hall
+  -> R5 + R7: ?years = "by calendar year", ?hall = "before the fire"
+  -> R5 + R8: ?years = "by calendar year", ?hall = "rebuilt"
+  -> R6: ?years = "from the succession", ?hall = "rebuilt"
+ask "4. When was the fire, which began on a Friday?" at "S6"
+  find ?d where fire date ?d
+  -> R5 + R7 or R6 + R8 + Inclusive: ?d = 1346-11-10 | 1347-01-12
+  -> R5 + R8 or R6 + R8 + Exclusive: ?d = 1346-06-02
+ask "4. The same with the readings of the charter" at "S6"
+  find ?years, ?hall, ?d where charter years_counted ?years, charter hall ?hall, fire date ?d
+  -> R5 + R7: ?years = "by calendar year", ?hall = "before the fire", ?d = 1346-11-10 | 1347-01-12
+  -> R5 + R8: ?years = "by calendar year", ?hall = "rebuilt", ?d = 1346-06-02
+  -> R6 + Inclusive: ?years = "from the succession", ?hall = "rebuilt", ?d = 1346-11-10 | 1347-01-12
+  -> R6 + Exclusive: ?years = "from the succession", ?hall = "rebuilt", ?d = 1346-06-02
+ask "5. When was the fire, if the year began on 1 January?" at "R1 replaced"
+  find ?d where fire date ?d
+  -> contradiction: Days Exclusive Modern R10 R1b R2
+  -> contradiction: Days Inclusive Modern R10 R1b R2
