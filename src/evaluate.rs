@@ -748,14 +748,14 @@ impl Model<'_> {
             }
         }
         let names: Vec<Id> = self.same.keys().cloned().collect();
+        // Links run both ways, so only the neighbours of a name can meet through it.
         for through in &names {
-            for from in &names {
-                let Some(first) = self.same[from].get(through).cloned() else {
-                    continue;
-                };
-                for (to, second) in self.same[through].clone() {
-                    if to != *from {
-                        self.link(from, &to, &first.and(&second));
+            let neighbours = self.same[through].clone();
+            for from in neighbours.keys() {
+                let first = self.same[from][through].clone();
+                for (to, second) in &neighbours {
+                    if to != from {
+                        self.link(from, to, &first.and(second));
                     }
                 }
             }
@@ -769,8 +769,8 @@ impl Model<'_> {
             let Some(all) = others.cloned().reduce(|all, one| all.beside(&one)) else {
                 continue;
             };
-            for to in &names {
-                if let Some(reasons) = self.same.get_mut(to).and_then(|to| to.get_mut(from)) {
+            for to in self.same[from].keys().cloned().collect::<Vec<_>>() {
+                if let Some(reasons) = self.same.get_mut(&to).and_then(|to| to.get_mut(from)) {
                     *reasons = reasons.clone().beside(&all);
                 }
             }
