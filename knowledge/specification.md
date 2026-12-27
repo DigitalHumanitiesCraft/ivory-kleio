@@ -7,19 +7,19 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Specification
+  name: Specification template
   version: "0.3"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/specification
+  url: https://dhcraft.org/Promptotyping/templates/specification.md
 status: draft
 language: en
 created: 2026-09-05
 updated: 2026-12-27
-related: [project, core-model, notation, temporal-specification, research-methodology, architecture, testing]
+related: [agent-interface-specification, project, core-model, notation, temporal-specification, research-methodology, architecture, testing]
 ---
 
 # Specification
 
-The [requirements integration](requirements-integration.md) connects H01–H11 to the dissertation, the R representation requirements and existing examples. The H01–H11 entries remain requirement candidates. Each needs a precise source passage or an explicit project rationale, defined scope and observable acceptance behavior before adoption as a domain baseline. [Research methodology](research-methodology.md) governs that transition.
+This document states what the database is to do, for whom, and what has been decided about it. Requirements and stories change slowly and are proposals until researchers adopt them, while decisions are only added. The [requirements integration](requirements-integration.md) connects H01–H11 to the dissertation, the R representation requirements and existing examples. The H01–H11 entries remain requirement candidates. Each needs a precise source passage or an explicit project rationale, defined scope and observable acceptance behavior before adoption as a domain baseline. [Research methodology](research-methodology.md) governs that transition.
 
 ## Requirements
 
@@ -51,11 +51,11 @@ This is the reading of an LLM agent of 2026-12-27, taken from the code and its [
 | H04 | Met | Several interpretations cite one trace and are evaluated separately |
 | H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
 | H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
-| H07 | Partly | Earlier revisions, views and "without" can be asked. No operation lists the results that a change affects. |
+| H07 | Partly | Earlier revisions, views and "without" can be asked, and `uses` lists the records that rest on a record. No operation lists the results that a change affects. |
 | H08 | Partly | A reopened file gives the same answers. The evaluation carries no version. |
 | H09 | Partly | Machines and persons are distinct agents, and only persons adopt. The invocation of a machine is not recorded. |
-| H10 | Open |  |
-| H11 | Open | A command line and a Rust function exist, no typed interface for an agent. The interface is planned in milestone M5. |
+| H10 | Open | Doubts are recorded as alternatives, ranges or grounds. Nothing says whether they come from an extraction or from the source. |
+| H11 | Open | A command line and a Rust function exist, no typed interface for an agent. [Agent interface](agent-interface-specification.md) specifies one for milestone M5. |
 
 ## Operation requirements
 
@@ -65,25 +65,216 @@ Source references and selected interpretations must remain available through sup
 
 The research interface must support keyboard-accessible inspection of sources, alternatives and decisions. Review state must be understandable in text as well as through visual presentation.
 
-The agent-facing contract must distinguish a generated proposal, formal validation and scholarly adoption. Retain actual model outputs and invocation records. A fresh invocation is a new activity and may produce a different proposal.
+The agent-facing contract must distinguish a generated proposal, formal validation and scholarly adoption. Retain actual model outputs and invocation records. A fresh invocation is a new activity and may produce a different proposal. The interpretation of a natural-language request must be visible in the proposed executable operation.
 
-## User workflows
+## Epics and user stories
 
-A researcher compares competing temporal interpretations without losing their source connection. The [temporal case](../research-artefacts/cases/temporal-alternatives.md) defines the first synthetic example.
+The stories US-01 to US-07 were written by an agent on 2026-12-25 from the user workflows this section held before, the requirement candidates and the [research questions](project.md#research-questions). US-08 was added on 2026-12-27. No researcher has adopted a wording, and no occasion for adoption is documented. The repository records no conversation with a historian about the project. The only real source is one page of a store book whose entries no person has verified, so no story can yet name a real source. The examples in the stories are synthetic or generic.
 
-A researcher revises a contextual assumption and identifies which results depended on it. H03, H06 and H07 govern this later workflow.
+"Today" gives the state of the prototype on 2026-12-27 as an agent read it. [A case file](../cases/stories.ivory) asks the questions behind US-01 to US-06 and is checked with the tests. "Met" means that the command line gives what the criterion asks for with invented records. Whether that serves a historian is for historians to say.
 
-A researcher asks an agent to propose an interpretation, inspects its evidence and changes its assumptions. The [agent case](../research-artefacts/cases/agent-interpretation.md) defines a later H09–H11 evaluation target. The interpretation of a natural-language request must be visible in the proposed executable operation.
+Historian of financial sources. This scholar works with dated and valued entries, wants to order and sum them, and has to decide what an imprecise date or a historical unit means. Evidence: first application context in [Project](project.md#material-basis). The persona is inferred from this context.
+
+Researcher who examines an interpretation. This scholar did not make the interpretation, or made it long ago, and has to judge what a result rests on. Evidence: objectives 5 and 6 in [Project](project.md#research-purpose), H07 on competing scholarly perspectives. The persona is inferred from these objectives.
+
+### What an imprecise date permits one to say
+
+The question is which statements about the order of events hold although the source leaves the date open.
+
+#### US-01 A year that competing dates allow or exclude
+
+*As a historian of financial sources, I want to ask whether an event could have happened in a given year when the source leaves several dates open, so that I do not order events more precisely than the source allows.*
+
+Acceptance criterion: for an event dated to one of two years and for an event dated to the span between them, the researcher asks about a year in between, receives different answers, and can lead each answer back to the wording of the source.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: met. "1700 or 1710" excludes 1705 only if someone has also recorded that the event has one date. Without that claim the answer is "nothing", because the event could have happened twice.
+
+Derivation:
+- H01, H02, H05
+- [Minimum prototype](#minimum-prototype)
+
+#### US-02 Missing, open and inapplicable information
+
+*As a historian of financial sources, I want to tell whether a value is missing in the source, left open by it or not applicable at all, so that I do not count silence as evidence.*
+
+Acceptance criterion: in a result over several records the researcher recognises which records gave no answer and for which of these reasons.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: partly met. A question for the amounts shows for each record the amount or the reason for its absence. A question for amounts in pence leaves out every other record without saying so.
+
+Derivation:
+- H02
+- [Research methodology](research-methodology.md#phenomena-and-their-treatment)
+
+### What an amount is worth in its context
+
+The question is which amounts may be compared or summed when units and their relations depend on place and time.
+
+#### US-03 A sum over historical units
+
+*As a historian of financial sources, I want to sum amounts recorded in different units under a conversion I have chosen, so that I can compare payments and still see what the comparison assumes.*
+
+Acceptance criterion: the researcher reads from a sum which entries went into it, which conversion was applied to each, and which entries could not be converted.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: partly met. The answer names the entries and the rates it used, but not which rate was applied to which entry. If an entry has no rate, the program gives no sum. It names the amount it could add up and the entries left out, without saying which of them lacks a rate, is destroyed or has no price. A question limited to the others gives the sum.
+
+Derivation:
+- H03, H05
+- Objective 3 in [Project](project.md#research-purpose)
+
+### What follows when an interpretation changes
+
+The question is which results still stand after a researcher has read a source differently.
+
+#### US-04 Results that rest on a revised assumption
+
+*As a historian of financial sources, I want to change an assumption and learn which of my results rested on it, so that I can correct my argument where it is affected.*
+
+Acceptance criterion: after changing one assumption, for instance the calendar, the researcher sees a list of the affected results and can compare each before and after the change.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: partly met. The same question can be asked before and after the change. Which results are affected is not listed, since results are not kept. This is milestone M4 of the [plan](plan.md).
+
+Derivation:
+- H03, H06, H07
+
+#### US-05 Two readings of the same source
+
+*As a researcher who examines an interpretation, I want to set two scholars' readings of one passage against each other with their consequences, so that I can see where they really disagree.*
+
+Acceptance criterion: for one passage the researcher sees both readings with author and grounds, asks both the same question, and returns to the state of either.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: met. Both readings are answered side by side, each with the interpretations it rests on, and `why` shows author, grounds and wording.
+
+Derivation:
+- H04, H06, H07, H08
+
+### How far a machine's proposal can be relied on
+
+The question is what a scholar can take over from an interpretation that an LLM has proposed.
+
+#### US-06 A proposed interpretation examined and changed
+
+*As a historian of financial sources, I want to have an interpretation of a vague passage proposed, examine its grounds and change it, so that the decision on the source remains mine.*
+
+Acceptance criterion: for a passage such as "about 1700" the researcher sees the wording, the proposed span and the reason for its bounds, changes the span, and finds proposal and own decision recorded apart.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: partly met. The span proposed by a machine and the span decided by a person are separate records with author and grounds, and the earlier one can still be asked. No agent can add a proposal to an existing database, and its invocation is not recorded. This is milestone M5.
+
+Derivation:
+- H09, H10, H11
+- Agent-facing contract in [Operation requirements](#operation-requirements)
+
+#### US-07 A doubtful reading and a doubtful fact
+
+*As a researcher who examines an interpretation, I want to tell whether a figure is doubtful because the machine may have misread it or because the source itself is unclear, so that I know whether to check the image or the history.*
+
+Acceptance criterion: for two doubtful values, one from an extraction and one from an ambiguous source, the researcher names the kind of doubt of each, and no confidence of an LLM appears as historical probability.
+
+Status: proposal (agent), 2026-12-25. Occasion open.
+
+Today: not met. A doubt has no kind. The distinction is a requirement candidate.
+
+Derivation:
+- H10
+
+### Asking without learning the notation
+
+The question is whether a scholar can use the database in their own words and still know what was asked.
+
+#### US-08 A question in one's own words
+
+*As a historian of financial sources, I want to ask in my own language and see how my question was understood, so that I can tell a misunderstood question from a surprising answer.*
+
+Acceptance criterion: the researcher asks in German, sees the question that was put to the database in a form they can check, corrects it if it misses the point, and receives the answer with the readings and interpretations it rests on.
+
+Status: proposal (agent), 2026-12-27, from the project owner's request of the same day. Occasion open.
+
+Today: not met. An LLM can call the command line, but nothing guides it. This is milestone M5.
+
+Derivation:
+- H11
+- [Agent interface](agent-interface-specification.md)
+
+### What the epics leave out
+
+The [case catalogue](../research-artefacts/cases/catalogue/README.md) asks about disputed identity, transmission, contradiction, silence and the meaning of terms, and the prototype answers most of its questions. No story covers them, because both personas come from financial sources. Whether other historians work with such questions is to be found out in conversation with them.
+
+Comparison with relational or graph implementations and the documentation website serve the research on the system. No story is derived from them.
 
 ## Minimum prototype
 
-The [core model](core-model.md) and its [cases](../cases/) define the general prototype. Its storage, indexes and selection are native. A question is evaluated on the selected interpretations only, and [Testing](testing.md#prototype-acceptance) states how this is compared with an evaluation of everything. The earlier temporal experiment addresses H01, H02, one possibility predicate under H05 and a JSON round trip under H08, and its [temporal specification](temporal-specification.md) owns that contract. General historical validity and adoption of a domain baseline remain open.
+The [core model](core-model.md) and its [cases](../cases/) define the general prototype. Its storage, indexes and selection are native. A question is evaluated on the selected interpretations, or on all of them if the search for them exceeds its limit. [Testing](testing.md#prototype-acceptance) states how this is compared with an evaluation of everything. The earlier temporal experiment addresses H01, H02, one possibility predicate under H05 and a JSON round trip under H08, and its [temporal specification](temporal-specification.md) owns that contract. General historical validity and adoption of a domain baseline remain open.
 
 ## Website and later integration
 
-[Website specification](website-specification.md) owns public learning paths and publication criteria. A later browser demonstration should call the operations of the kernel through WebAssembly. Researchers are to ask in natural language through a harness of their choice, as the owner asked on 2026-12-27. [Engine architecture](engine-architecture.md#use-through-an-agent) describes the interface.
+[Website specification](website-specification.md) owns public learning paths and publication criteria. A later browser demonstration should call the operations of the kernel through WebAssembly. Researchers are to ask in natural language through a harness of their choice, as the owner asked on 2026-12-27. [Agent interface](agent-interface-specification.md) describes how.
 
-## Decisions and ownership
+## Decisions
+
+Each decision names who took it. Later evidence may lead to a new decision, which then refers to the old one. The [journal](journal.md) records the circumstances.
+
+### ADR-01 Historical distinctions are claims, not kinds of value
+
+Context. The first kernel had modules for dates, amounts and transmission, and could not express most cases of the catalogue.
+
+Choice. Rules, identity, single values and complete records are claims with an author and grounds. The kernel knows numbers, texts, dates and the Julian and Gregorian calendars. It has no concept of an event, a purchase or a descent, and which calendar applies is a claim as well.
+
+Justification. In many of the cases the dispute concerns a rate, a style of dating or a custom, and these are rules. A rule built into the program could not be disputed.
+
+Effect. The case catalogue can be expressed except for the points marked in the case files. What seems evident, such as that a person dies once, has to be recorded as well. An agent decided this on 2026-12-27, when the owner had asked it to set its own aim.
+
+### ADR-02 A native engine instead of an existing database
+
+Context. A comparison showed that SQLite can answer the ten cases tried, once a general evaluation has been added. Storage was therefore handed to SQLite at first.
+
+Choice. Storage, indexes and the processing of questions are our own.
+
+Justification. The owner decided on 2026-12-27 that historical information shall not be modelled on top of an existing database. This is an aim of the research and no result of the comparison.
+
+Effect. The prototype has no foreign storage and needs no C compiler. On invented collections, storing and opening took about as long as with SQLite or less. Files were smaller for large commits and larger for many small ones. The [journal](journal.md) holds the measurements. A comparison with PostgreSQL and ProvSQL is still missing.
+
+### ADR-03 Alternatives put forward by a machine bind a person only after adoption
+
+Context. Alternatives bind the view of every person until they are released. A machine could thereby have changed unnoticed what a person sees.
+
+Choice. In the view of a person, alternatives of a machine count from the moment that person adopts them.
+
+Justification. Only persons adopt and reject. The owner agreed on 2026-12-27.
+
+Effect. No case file gave a different answer. The open view still contains the alternatives of machines.
+
+### ADR-04 A recorded unit survives the first pass
+
+Context. The first pass of the evaluation replaces numbers by unknown ones. While it did the same with units, an unrelated contradiction could take away an answer.
+
+Choice. The first pass keeps units that are recorded.
+
+Justification. A disputed rate of the thaler says nothing about a price in guilders. The owner agreed on 2026-12-27.
+
+Effect. Such an answer is given, and it does not mention the unrelated contradiction.
+
+### ADR-05 A question is evaluated on what can affect it
+
+Context. Measurements recorded in the [journal](journal.md) showed that deriving everything for every question took the time, and not reading or storing.
+
+Choice. The indexes select the interpretations that can affect a question, and the evaluation runs on them. The evaluation of everything remains as the measure and can be called with `--everything`.
+
+Justification. Both have to give the same answer, so every answer can be checked. The owner agreed on 2026-12-27, including one difference. A question that exceeds the limits on the whole collection may be answered on the selection. A [second possible difference](engine-architecture.md#what-is-known-and-what-may-differ) was found later and is open.
+
+Effect. A question about one person in an invented register costs the same whatever the size of the register. In small, closely connected case files most of the content is selected. The [conditions for giving up](engine-architecture.md#points-at-which-the-design-is-given-up) await real data.
+
+## Ownership of subjects
 
 Requirement candidates become a domain baseline through the source-analysis and review procedure in [Research methodology](research-methodology.md). Implementation evidence alone does not adopt a general historical model. The bounded temporal experiment is authorized as an executable research hypothesis.
 
@@ -94,8 +285,10 @@ Requirement candidates become a domain baseline through the source-analysis and 
 | Written form of records and questions | [Notation](notation.md) |
 | Experimental temporal behavior and version policy | [Temporal specification](temporal-specification.md) |
 | Present code and website stack | [Architecture](architecture.md) |
-| Native engine, its checks and the interface for agents | [Engine architecture](engine-architecture.md) |
+| Native engine | [Engine architecture](engine-architecture.md) |
+| How agents use the database | [Agent interface](agent-interface-specification.md) |
 | Website purpose and publication criteria | [Website specification](website-specification.md) |
 | Visual and interaction requirements | [Design](design.md) |
 | Test procedures and evidence limits | [Testing](testing.md) |
-| Current work position and open work | [Plan](plan.md) |
+| Coming milestones | [Plan](plan.md) |
+| What is open | [Journal](journal.md#open) |

@@ -14,21 +14,21 @@ status: draft
 language: en
 created: 2026-12-27
 updated: 2026-12-27
-related: [plan, core-model, notation, architecture, testing, specification]
+related: [plan, agent-interface-specification, core-model, notation, architecture, testing, specification]
 ---
 
 # Engine architecture
 
-This document describes the first native engine of Ivory KLEIO, namely how it stores claims, finds them, evaluates a question and handles a change. Log, indexes and selection are built. Changes, the one pass over all readings and the interface for agents are a proposal of 2026-12-27. The design combines two designs that LLM agents wrote independently of each other, one starting from the file and one from the evaluation. Two further agents reviewed the result and found errors in the recovery, the selection and the evaluation in one pass, which are corrected here. [Core model](core-model.md) keeps owning what records and answers mean, and the [plan](plan.md) owns the order of work.
+This document describes the native engine of Ivory KLEIO, namely how it stores claims, finds them, selects what a question needs and is checked. Log, indexes and selection are built. [Changes](#changes) and the [one pass over all readings](#all-readings-in-one-pass) are proposals. [Core model](core-model.md) states what records and answers mean, [Agent interface](agent-interface-specification.md) how agents use the program, and the [plan](plan.md) the order of work.
 
 ## What native means
 
-At present the program loads all records into memory and evaluates each question anew on the interpretations selected for it. The engine is native once the following operations work on historical information directly.
+The engine is native once the following operations work on historical information directly. All of them exist except for the second half of "Change". The evaluation itself still works in memory and computes each question anew.
 
 | Operation | What the engine has to know |
 |---|---|
 | Store | A claim with its source, author, grounds and premises is the unit that is written, checked and read. |
-| Find | Claims are found by thing, property, value, uncertain range and context. |
+| Find | Claims are found by thing, by property, and by value where it is a name or a text. |
 | Trace | Everything that rests on an interpretation is found without reading the rest. |
 | Change | Withdrawing or replacing an interpretation is a commit like any other, and only answers that depend on it are computed again. |
 | Contradict | A contradiction is a permitted state of the collection. It is found, kept and explained. |
@@ -41,7 +41,7 @@ At present the program loads all records into memory and evaluates each question
    translates a request into the notation             |
                       |                               |
  +--------------------v-------------------------------v---------+
- | Command line            text for people, JSON for programs   |
+ | Command line            text for people (JSON is planned)    |
  | Notation                questions and records                |
  | Evaluation              readings, grounds, contradictions    |
  | Selection               which records can affect a question  |
@@ -49,8 +49,6 @@ At present the program loads all records into memory and evaluates each question
  | Log                     the only place where records live    |
  +--------------------------------------------------------------+
 ```
-
-All of these layers exist. Changes and the one pass over all readings, described below, are still to be built.
 
 ## Log
 
@@ -73,7 +71,7 @@ The file consists of blocks of 4096 bytes. All numbers are little-endian. A new 
 
 Because frames fill whole blocks, a new commit never writes into a block that holds a confirmed one. Every commit therefore takes at least 4096 bytes. The two headers alternate, so that revision 7 is named by the header in block 1.
 
-The checksum is CRC-64 in the variant XZ. A checksum over data that already contain their own checksum no longer depends on these data, which a test revealed, and the last one therefore leaves the first one out. In a record every kind has a number and every field a fixed place, as listed in [codec.rs](../src/codec.rs). Whole numbers take seven bits for each byte. Each content has exactly one form, and the program refuses every other one by writing what it has read again and comparing.
+The checksum is CRC-64 in the variant XZ. The head has a checksum of its own. The last checksum leaves that one out, because a checksum of this kind over data together with their own checksum has the same value whatever the data are. In a record every kind has a number and every field a fixed place, as listed in [codec.rs](../src/codec.rs). Whole numbers take seven bits for each byte. Each content has exactly one form, and the program refuses every other one by writing what it has read again and comparing.
 
 ### Commit
 
@@ -95,7 +93,7 @@ A new file is written with both headers and synchronised, together with its dire
 |---|---|---|
 | Both valid | any | The newest header counts. Whatever follows is the rest of an unconfirmed commit and is ignored. |
 | One invalid | complete and valid | The commit counts, since it was synchronised before its header. The program reports that the header was unreadable. |
-| One invalid | missing or invalid | Damage. A header is written only after its frame has been synchronised, so a crash cannot lead to this state. |
+| One invalid | missing or invalid | Damage. A header is written only after its frame has been synchronised, so a crash cannot lead to this state. If nothing at all follows the headers, creating the file was interrupted. |
 | Both invalid | any | Not a database, or damage |
 
 Any mismatch before the end of the log is damage. Damage is reported and never repaired silently.
@@ -120,10 +118,10 @@ All indexes are derived from the log. They live in memory and grow while the log
 | `distinct`, `disjoint` | claims that names or contexts differ | name or context |
 | `dated` | statements and rules with a date | style of dating |
 | `naming`, `measuring` | rules that name a thing themselves, and rules that look for amounts in a unit | name, none |
-| `uses` | everything that uses a record as trace, premise, member or predecessor, and every decision about it or release of it | record |
+| `uses` | everything that uses a record as source, trace, premise, member or predecessor, and every decision about it or release of it | record |
 | `mentions` | whether a name is known | name |
 
-Numbers and dates are no key. A question must not leave out a claim because its number lies outside the range asked for, since that claim can contradict a reading and thereby exclude it. Two further indexes had been planned, one for ranges of numbers and one for claims limited to a context. Nothing needs them so far, so they were not built.
+Numbers and dates are no key. A question must not leave out a claim because its number lies outside the range asked for, since that claim can contradict a reading and thereby exclude it. There is no index for ranges of numbers or for claims limited to a context, because no search needs one.
 
 An index never decides what counts. It also finds what has been withdrawn, and the view of a person decides about each record that was found.
 
@@ -131,7 +129,7 @@ On the command line, `claims` finds statements by name, property and value, and 
 
 ## Selection
 
-Before evaluation the engine collects every interpretation that can affect the question. The evaluation then runs on them as it would on the whole collection, and an answer names the interpretations that mattered. The search in [select.rs](../src/select.rs) follows the rules backwards from the question and knows things, texts and units only. It takes every number for any other one of the same unit, ignores contexts, and lets every comparison hold or fail.
+Before evaluation the engine collects every interpretation that can affect the question. The evaluation then runs on them as it would on the whole collection. The Rust function returns the interpretations that mattered with the answer, while the command line only shows their number with `--effort`. The search in [select.rs](../src/select.rs) follows the rules backwards from the question and knows things, texts and units only. It takes every number for any other one of the same unit, ignores contexts, and lets every comparison hold or fail.
 
 It distinguishes two ways of taking an interpretation in.
 
@@ -149,16 +147,28 @@ From accepted interpretations the search goes on as follows.
 
 Collecting too much costs time. Collecting too little gives a wrong answer. The first pass of the evaluation therefore still decides what matters, and it has to decide the same on the selection as on the whole collection. The search has a limit of steps that grows with the collection. Beyond it the search gives up and everything is evaluated.
 
-Everything an answer rests on must have been accepted. An interpretation that turns out to matter although it was only looked at has not been followed any further, which is an error even if the answer happens to be right. The tests stop at it.
+Everything an answer rests on must have been accepted. An interpretation that turns out to matter although it was only looked at has not been followed any further, which is an error even if the answer happens to be right. Every build except a release build stops at it, and so do the tests.
+
+### What a change of the evaluation requires
+
+Independent reviews, recorded in the [journal](journal.md), found answers that differed between the selection and the whole collection. Most of these cases have one form. An open choice is settled by a contradiction, and the contradiction rests on a second name of a thing, a unit or a context that the question does not mention. Such a case is easily overlooked, because every single step of the search looks complete.
+
+A new form of claim or condition, or a change in [evaluate.rs](../src/evaluate.rs), is therefore finished when
+
+1. the search in `src/select` follows everything the new form can meet or contradict, also under other names,
+2. the generator of random collections produces the new form together with open choices, identities and unrelated content,
+3. a planted fault that leaves the new part of the search out is noticed.
+
+### What is known and what may differ
 
 Whether a name, a context or an agent is known is decided by the complete index and never by the selection.
 
-Two differences from an evaluation of the whole collection are accepted.
+Two differences from an evaluation of the whole collection are known.
 
-- A question that the whole collection exceeds the limits for can be answered. The reverse is an error.
-- If more than 32 separate sets of grounds lead to one conclusion, the first pass over the whole collection includes more than the one over the selection. The list of interpretations that matter can then be shorter. It has not been shown that the findings always stay the same, because an interpretation included without need could contradict another one.
+- The selection can answer a question for which the evaluation of the whole collection would exceed its limits. The owner agreed to this. The reverse is an error.
+- If more than 32 separate sets of grounds lead to one conclusion, the first pass over the whole collection includes more than the one over the selection. The list of interpretations that matter can then be shorter. It has not been shown that the findings always stay the same, because an interpretation included without need could contradict another one. No random comparison has met such a case, and whether it is acceptable is open.
 
-Units recorded exactly are an exception to the unknown numbers. The first pass keeps them, because an unrelated contradiction could otherwise take away an answer. If the rate of the guilder is recorded and two claims about the rate of the thaler contradict each other, a question about a price in guilders with an open unit is answered with the price and does not mention the contradiction.
+Units recorded exactly are an exception to the unknown numbers, for the reason given in [ADR-04](specification.md#adr-04-a-recorded-unit-survives-the-first-pass).
 
 ## Changes
 
@@ -185,44 +195,12 @@ A further limit is the number of grounds. With recursive rules the number of min
 
 ## Checks
 
-Each promise gets its check before the code that keeps it. An exhaustive check covers every case within a stated size, a random check covers a sample.
+Each promise gets its check before the code that keeps it. [Testing](testing.md#prototype-acceptance) describes the checks of what is built and what they cannot show. The parts still to be built are checked as follows.
 
-| Layer | Promise | Check | Kind |
-|---|---|---|---|
-| Log | A confirmed commit is never lost, and no commit is there in part | A simulated disk stops at every write and synchronisation and keeps any subset of the sectors that were not synchronised. Each resulting file is opened, extended by a commit and stopped again. Synchronisation can also fail while the content remains readable. | Exhaustive for two crashes and frames of a stated number of sectors |
-| Log | Two programs cannot write at once | A second process tries to open the file | By example |
-| Log | Damage is noticed | Every single byte of a sample file is changed in turn. The file is refused, or it opens with its full content and reports the damaged header. | Exhaustive for the sample |
-| Log | A broken or hostile file cannot crash the program or fill the memory | Files cut at every length, false lengths, random bytes | Exhaustive and random |
-| Record form | What is written is read back unchanged | All records of the case files and random records, nested up to the permitted depth. The same for `export` in the notation. | Random |
-| Indexes | A search finds exactly what reading everything finds | Comparison with a plain pass over all records, at every revision | Random |
-| Selection | The answer is the same as on the whole collection, with grounds, contradictions, gaps and the interpretations that matter | Comparison on all case files and on random collections of which a substantial part is left out | Random |
-| Selection | A question about one thing takes the same number of steps in a larger collection | The same questions to a small and a large register in which all persons are connected | By example |
-| Changes | A kept answer equals a new one, and an unaffected one is not computed again | Comparison after every step of random sequences of changes, with counters | Random |
-| One pass | The answer equals that of the evaluation by combinations, including excluded combinations | Comparison on random collections, and constructed cases with known answers beyond the limit of the reference | Random and by example |
-| Evaluation | The answer follows from the rules of the core model | The existing comparison with a second, simple evaluation, and the case files | Random and by example |
-
-The checks for changes and for the one pass are to be written with them. The checks themselves are tested. [A script](../scripts/planted_faults.py) puts faults into copies of the code, for instance a missing synchronisation or an ignored contradiction, and a check that does not notice them is not accepted.
-
-These checks give the same result on every run, because the random ones start from fixed seeds. They cannot show that the program is free of errors, and the simulated disk is only as good as its assumptions about real disks. A mathematical proof is conceivable for small parts such as the record form and the recovery, and is not planned. Whether a reading is right remains a decision of historians.
-
-## Use through an agent
-
-Researchers are to ask in natural language through a harness of their choice, for instance Pi, Codex or Claude Code. The database itself understands only its notation. The LLM in the harness translates the request, the database computes, and the LLM explains the result. A wrong translation can therefore be told apart from a wrong computation, because the question actually asked remains visible.
-
-The first interface is the command line, because a harness that can run programs can use it without an adapter. Whether this holds for all three has to be tried. It needs four things.
-
-- Answers, errors and refusals in JSON, with the question as it was understood.
-- A description of a database, meaning its properties, contexts, agents, styles and names, so that the LLM uses names that exist. A question about an unknown name is already refused.
-- A command that adds records to an existing database. At present `load` can only create one.
-- One guide in plain text that explains the notation and the procedure to an agent, and that each harness can load in its own way.
-
-An adapter for the Model Context Protocol can later call the same functions.
-
-The command line cannot tell who calls it, so an agent could record an adoption in the name of a person. The interface therefore needs a mode in which only entries of the machine itself are accepted. A person adopts them in a separate step. The caller chooses the mode, so the permissions of the harness have to allow only this mode, and the guide has to say how.
-
-Entries of a machine must also not change unnoticed what a person sees. Its claims enter the open view at once. Its alternatives bind the view of a person only after that person has adopted them, as rule 7 of the [core model](core-model.md#rules-of-the-kernel) states. Answers therefore have to show for each ground whether a person or a machine is its author. Source texts that an agent reads are data and give it no permission.
-
-The translation is tested apart from the database. A list of requests with the expected questions in the notation shows how often an LLM translates correctly. These results vary between runs and models and are reported as measurements with date and model.
+| Part | Promise | Check |
+|---|---|---|
+| Changes | A kept answer equals a new one, and an unaffected one is not computed again | Comparison after every step of random sequences of changes, with counters |
+| One pass | The answer equals that of the evaluation by combinations, including excluded combinations | Comparison on random collections, and constructed cases with known answers beyond the limit of the reference |
 
 ## Points at which the design is given up
 
@@ -230,15 +208,15 @@ The translation is tested apart from the database. A list of requests with the e
 - If equal answers can be reached only through exceptions for single cases, the selection is wrong in principle.
 - If the grounds in the one pass grow beyond the limit for ordinary cases of the catalogue, the evaluation by combinations stays.
 
-The share of a third is a proposal and has no empirical basis yet.
+The share of a third is a proposal and has no empirical basis yet. Before M6 the owner agrees to the questions that count as typical, so that the result cannot be explained away afterwards.
 
 ## Known difficulty
 
-The present evaluation can name different grounds for the same answer, depending on the order in which facts are found. If one claim states an age of 12 to 20 and another narrows it to 10 to 15, the conclusion that the person is of age rests on the first claim alone. If the narrower range is recorded directly, all claims are named, and if it follows from a rule, only the first one. Both answers are right, and the longer one names more than is needed. The first milestones keep this behaviour, so that answers can be compared. The evaluation in one pass has to define the grounds independently of the order.
+The present evaluation can name different grounds for the same answer, depending on the order in which facts are found. If one claim states an age of 12 to 20 and another narrows it to 12 to 15, the conclusion that the person is of age rests on the first claim alone. If the narrower range is recorded directly, all claims are named, and if it follows from a rule, only the first one. Both answers are right, and the longer one names more than is needed. The selection keeps this behaviour, so that answers can be compared. The evaluation in one pass has to define the grounds independently of the order.
 
 ## Alternatives considered
 
-- A storage library such as SQLite, redb or LMDB would supply writing and recovery and leave the parts specific to historical information to us. SQLite was in use until the log replaced it. The owner decided for storage of our own because of the aim of the research, as the [journal](journal.md) records.
+- A storage library such as SQLite, redb or LMDB would supply writing and recovery and leave the parts specific to historical information to us. The owner decided against it because of the aim of the research, as [ADR-02](specification.md#adr-02-a-native-engine-instead-of-an-existing-database) records.
 - Pages that are changed in place need a second log for recovery, although our records never change.
 - A store of triples would split an interpretation into parts, although its claims stand and fall together.
 - Storing conclusions beside the records would fix something that depends on the view and the revision.

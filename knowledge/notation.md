@@ -7,9 +7,9 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Specification
+  name: Specification template
   version: "0.3"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/specification
+  url: https://dhcraft.org/Promptotyping/templates/specification.md
 status: draft
 language: en
 created: 2026-12-27
@@ -19,7 +19,7 @@ related: [core-model, testing, architecture]
 
 # Notation
 
-Records and questions are written as plain text. A script such as [the dating of a fire](../cases/quantities-3-fire.ivory) holds the records of a case, its questions and the answers expected for them. `ivory check SCRIPT` stores the records in memory, asks the questions and compares. `ivory load SCRIPT DATABASE` creates a database file from the records, and `ivory ask DATABASE "find ..."` asks a single question. `ivory claims DATABASE --about NAME` finds statements, and also takes a property and a value. `ivory uses DATABASE RECORD` lists what rests on a record, and `ivory why DATABASE INTERPRETATION` on what an interpretation rests. `ivory export DATABASE` writes all records in this notation, and `ivory verify DATABASE` checks the file. With `--effort`, `ask` also shows how much was looked at. With `--everything` it evaluates the whole database without the [selection](engine-architecture.md#selection), which has to give the same answer and takes longer. What the records mean is defined in [the core model](core-model.md).
+Records and questions are written as plain text. A script such as [the dating of a fire](../cases/quantities-3-fire.ivory) holds the records of a case, its questions and the answers expected for them. `ivory check SCRIPT` stores the records in memory, asks the questions and compares. `ivory load SCRIPT DATABASE` creates a database file from the records, and `ivory ask DATABASE "find ..."` asks a single question, with `--at` at an earlier revision, with `--as` in the view of an agent, and with `--without` as if an interpretation did not exist. `ivory log DATABASE` lists the revisions. `ivory claims DATABASE --about NAME` finds statements, and also takes a property and a value. `ivory uses DATABASE RECORD` lists what rests on a record, and `ivory why DATABASE INTERPRETATION` on what an interpretation rests. `ivory export DATABASE` writes all records in this notation, and `ivory verify DATABASE` checks the file. With `--effort`, `ask` also shows how much was looked at. With `--everything` it evaluates the whole database without the [selection](engine-architecture.md#selection), which has to give the same answer and takes longer. What the records mean is defined in [the core model](core-model.md).
 
 A line at the margin opens an entry. Indented lines belong to it. A line that ends in a comma, an opening bracket, `if` or `where` continues on the next line. `#` begins a comment.
 
@@ -105,7 +105,7 @@ Conditions are evaluated from left to right, so a variable needs a value before 
 | `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible, and the variable keeps only the numbers that remain. |
 | `?n := ?a * ?b` | Names a calculated value |
 | `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. |
-| `?n := sum ?x price of (...)` | Sum of a property over the different things found, with its unit. It is refused if a value is missing, if two names may belong to one thing, or if nothing is found. `sum ?x price within law of (...)` takes the values that apply in a context. |
+| `?n := sum ?x price of (...)` | Sum of a property over the different things found, with its unit. It gives nothing if a value is missing, if two names may belong to one thing, or if nothing is found, and the answer names the first two as a gap. `sum ?x price within law of (...)` takes the values that apply in a context. |
 
 A variable can be given a value only once. Calculations use `+`, `-`, `*`, `/`, brackets and the following functions. The units `day` and `year` can be added to dates, for instance `?d + 2 [day]`. The difference of two dates is counted in `[day]`. A unit after a product counts the whole product. After a sum or difference it belongs to the last number, so `(?a - ?b) [lb]` needs its brackets. To convert units, multiply the bare numbers and give the new unit: `?x worth ?n * ?r [d] if ?x price ?n [lb], lb pence ?r`.
 

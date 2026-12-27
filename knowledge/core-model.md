@@ -7,9 +7,9 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Specification
+  name: Specification template
   version: "0.3"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/specification
+  url: https://dhcraft.org/Promptotyping/templates/specification.md
 status: draft
 language: en
 created: 2026-12-27
@@ -21,7 +21,7 @@ related: [notation, engine-architecture, specification, temporal-specification, 
 
 The prototype database stores historical information as claims that someone makes on stated grounds, together with the rules by which people draw conclusions from them. It answers a question separately for every combination of open readings that can hold together, and names the interpretations each answer rests on. The owner asked on 2026-12-27 for a model of historical information in its essence, with currencies as one test case among many, and commissioned a tested prototype.
 
-The first version had no rules, so every conclusion had to be entered as a claim, and it left dates, amounts and transmission to separate modules with operations of their own. The [case catalogue](../research-artefacts/cases/catalogue/README.md) was then written independently of the code to find out what a database for historical information has to answer. Events with several participants, corrections inside a text, disputed identity in a count or a date that depends on the style of dating need no new kind of value. They need rules that are open to dispute like any other claim. The present model rests on this finding, which is an inference from the cases and has not been reviewed by a scholar.
+Events with several participants, corrections inside a text, disputed identity in a count or a date that depends on the style of dating need no concept of their own in the kernel. They need rules that are open to dispute like any other claim. This is an inference from the [case catalogue](../research-artefacts/cases/catalogue/README.md), which was written independently of the code, and no scholar has reviewed it. [ADR-01](specification.md#adr-01-historical-distinctions-are-claims-not-kinds-of-value) records the decision.
 
 [Notation](notation.md) defines how records and questions are written.
 
@@ -60,7 +60,7 @@ Things of the past are not registered. An event, a person, a sheet of paper or a
 4. Withdrawing and replacing change the open view. They are reserved for the author, and for persons where a machine is the author. Others can reject an interpretation for themselves or record a different one.
 5. Only persons adopt or reject. A machine can propose, and withdraw what it proposed.
 6. Of a chain of replacements only the last one that stands holds. A replacement takes the place of its predecessor in alternatives.
-7. Alternatives bind the open view and the view of every person until their author releases them. Any other person can release them for their own view. Alternatives put forward by a machine bind the view of a person only after that person has adopted them, and then until that person releases them.
+7. Alternatives bind the open view and the view of every person until their author releases them. Any other person can release them for their own view, and any person can release alternatives of a machine for the open view. Whoever has adopted alternatives stays bound by them until they release them themselves. Alternatives put forward by a machine bind the view of a person only after that person has adopted them, and then until that person releases them.
 8. Two names may belong to one thing unless someone says otherwise. Counting, adding and comparing take this into account. A name or a text is never a number or a date, even if the number is unknown, and a missing value equals no other value. Nothing can be said of a number or a date, so a complete record denies nothing of it either.
 9. Silence is no denial and no zero, unless someone claims that a record is complete. The denial then rests on that claim. A complete record is read by name.
 10. A statement for a wider context also applies in the narrower ones. A contrary statement for the narrower context therefore contradicts it. An exception has to be recorded by limiting the general statement. Contexts are taken to overlap unless someone claims that they are disjoint.
@@ -85,10 +85,10 @@ A dispute affects an answer if what the answer rests on leads to a disputed fact
 | Part | Meaning |
 |---|---|
 | Finding | A value with every separate set of interpretations that leads to it, up to a limit. Certain, possible or denied under the named alternatives. |
-| Relevant interpretations | Everything that can influence the answer, including what might contradict its grounds |
+| Relevant interpretations | Everything that can influence the answer, including what might contradict its grounds. The command line does not list them. |
 | Outcome | Findings that follow under the same alternatives. Alternatives that make no difference are not named. |
 | Contradiction | Interpretations that cannot hold together and thereby exclude a combination |
-| Gap | Why something recorded could not be used: an unknown style of dating, different units, a missing value, two names that might belong to one thing |
+| Gap | Why a comparison, a calculation or a denial could not be made: an unknown style of dating, different units, a missing value, two names that might belong to one thing |
 | Nothing | The database holds no answer. This says nothing about the past. |
 | Refusal | The question names something no record mentions, or cannot be evaluated |
 
@@ -96,7 +96,7 @@ Possible means that the answer depends on a number or date that is known only as
 
 ## Cases
 
-[The case files](../cases/) contain records, questions and expected answers in the notation. The files beginning with `basic-` carry over the ten cases of the first version, among them the [Stagville currency case](../research-artefacts/cases/stagville-currency.md), whose entries no person has verified. The others implement the case catalogue. All but the Stagville case are invented and marked as synthetic. A comment `Not covered` in a case file marks what the kernel cannot express, and why.
+[The case files](../cases/) contain records, questions and expected answers in the notation. The files beginning with `basic-` hold the first ten cases, among them the [Stagville currency case](../research-artefacts/cases/stagville-currency.md), whose entries no person has verified. [One file](../cases/stories.ivory) shows how far the user stories are met. The others implement the case catalogue. All but the Stagville case are invented and marked as synthetic. A comment `Not covered` in a case file marks what the kernel cannot express, and why.
 
 ## Relation to the requirements
 
@@ -108,9 +108,10 @@ The case files showed the following limits. Each is a property of the present pr
 
 - Two conditions on the same unknown number are evaluated independently. If an age is known only as a range, one rule can conclude "old" and another "new", and both are reported as possible although they exclude each other. Within one question or rule, a comparison does narrow the number for the conditions after it. A number compared with itself through two variables is likewise treated as two numbers.
 - A contradiction excludes a combination of alternatives as a whole. If it concerns one context, the answer for other contexts under this combination is withheld as well.
-- The lowest number of things is the size of the largest group in which every two are known to differ. Where the known differences form a ring, the true lower bound can be higher.
+- The lowest number of things is the size of the largest group in which every two are known to differ. Where the known differences form a ring, the true lower bound can be higher. Beyond 24 things the group is built up in order and can be smaller than the largest.
 - Whoever has released alternatives for their own view cannot bind themselves to them again. A later adoption is accepted and has no effect.
 - That two names mean one unit is taken into account where a question or rule asks for amounts in a unit (`?x price ?n [lb]`). Two amounts in units with different names cannot be compared or added.
+- A question for amounts in one unit leaves out amounts in other units, missing values and dates of unknown style without mentioning them, if it only asks for the value.
 - An interpretation has no grade. "Probably" can be written in the grounds and does not affect an answer.
 - Who made a claim, how many independent supports a finding has, and whether a claim has been adopted cannot be asked in the notation. The answer lists the interpretations, and `why` shows their authors and traces.
 - A question that rests on a false presupposition, such as the owner of a volume that did not yet exist, is answered with no or nothing. The kernel does not name the presupposition.

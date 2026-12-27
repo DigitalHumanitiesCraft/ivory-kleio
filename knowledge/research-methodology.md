@@ -7,9 +7,9 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Domänenwissen
+  name: Domain knowledge template
   version: "0.3"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/domain-knowledge
+  url: https://dhcraft.org/Promptotyping/templates/domain-knowledge.md
 status: draft
 language: en
 created: 2026-09-05

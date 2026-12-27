@@ -1,0 +1,130 @@
+# The user stories of the specification that the prototype can already answer, as far as a question
+# can show it. Each question names its story. All material is invented. The expected answers follow
+# from the acceptance criteria. They were written after the program had been tried on the same
+# records, so this file shows the state of the stories and is no independent test of the kernel.
+
+on 2026-12-27
+agent A person "Reader A"
+agent B person "Reader B"
+agent M machine "LLM agent"
+context lb "pound"
+context d "pence"
+context fl "florin"
+
+source S synthetic "Town book of Merzhofen"
+  S.1 "entry 1" wording "burned anno 1700 or 1710"
+  S.2 "entry 2" wording "burned between 1700 and 1710"
+  S.3 "entry 3" wording "paid 3 lb"
+  S.4 "entry 4" wording "paid 40 d"
+  S.5 "entry 5" wording "paid 2 fl"
+  S.6 "entry 6" wording "paid, the edge is cut off"
+  S.7 "entry 7" wording "given for God's sake"
+  S.8 "entry 8" wording "written about 1700"
+  S.9 "entry 9" wording "paid 3, the sign for the unit is blurred"
+
+claim Mill by A from S.1 because "Two years are named"
+  mill burned 1700 | 1710
+claim Inn by A from S.2 because "A span is named"
+  inn burned 1700..1710
+commit "wording"
+
+# Nothing says yet that a house has one date of burning. That it burned in 1700 or 1710 therefore
+# does not deny that it also burned in 1705.
+claim Once by A assumed because "The entry tells of the one fire that destroyed the house"
+  single burned
+commit "one fire"
+
+claim E3 by A from S.3 because "Wording"
+  e3 in book
+  e3 paid 3 [lb]
+claim E4 by A from S.4 because "Wording"
+  e4 in book
+  e4 paid 40 [d]
+claim E5 by A from S.5 because "Wording"
+  e5 in book
+  e5 paid 2 [fl]
+claim E6 by A from S.6 because "The amount stood at the edge"
+  e6 in book
+  e6 paid absent destroyed
+claim E7 by A from S.7 because "A gift has no price"
+  e7 in book
+  e7 paid absent not_applicable
+claim Entries by A assumed because "Five entries are five payments"
+  distinct e3, e4, e5, e6, e7
+claim Rate by A assumed because "Rate of the town, 240 pence"
+  ?e worth ?n * 240 [d] if ?e paid ?n [lb]
+claim Pence by A assumed because "Pence are not converted"
+  ?e worth ?n [d] if ?e paid ?n [d]
+commit "entries"
+
+claim Rate2 by A assumed replaces Rate because "The town reckoned 200 pence"
+  ?e worth ?n * 200 [d] if ?e paid ?n [lb]
+commit "rate"
+
+claim Pounds by A from S.9 because "The sign looks like lb"
+  e9 paid 3 [lb]
+claim Pennies by B from S.9 because "The sign looks like d"
+  e9 paid 3 [d]
+choice Sign by A one of Pounds, Pennies because "One sign, two readings"
+adopt Pennies by B because "My reading"
+adopt Pounds by A because "My reading"
+adopt Pence by A because "Mine"
+adopt Rate2 by A because "Mine"
+adopt Pence by B because "Agreed"
+adopt Rate2 by B because "Agreed"
+commit "sign"
+
+claim About by M from S.8 because "About is taken as ten years either way"
+  letter written 1690..1710
+commit "proposal"
+claim About2 by B from S.8 replaces About because "In this book, about means five years at most"
+  letter written 1695..1705
+commit "decision"
+
+ask "US-01 before anyone says that there was one fire" at "wording"
+  whether mill burned 1705
+  -> always: nothing
+ask "US-01 two years" at "one fire"
+  whether mill burned 1705
+  -> always: denied because Mill Once
+ask "US-01 a span" at "one fire"
+  whether inn burned 1705
+  -> always: possibly because Inn
+
+ask "US-02 what each entry says about the amount" at "entries"
+  find ?e, ?amount where ?e in book, ?e paid ?amount
+  -> always: ?e = e3, ?amount = 3 [lb]; ?e = e4, ?amount = 40 [d]; ?e = e5, ?amount = 2 [fl]; ?e = e6, ?amount = absent destroyed; ?e = e7, ?amount = absent not_applicable
+
+ask "US-03 the sum over the whole book" at "entries"
+  find ?sum where ?sum := sum ?e worth of (?e in book)
+  -> always: nothing
+  -> gap: 760 [d] without e5 e6 e7
+ask "US-03 the sum over what can be converted" at "entries"
+  find ?sum where ?sum := sum ?e worth of (?e in book, ?e worth ?amount)
+  -> always: ?sum = 760 [d] because E3 E4 Entries Pence Rate
+
+ask "US-04 the same sum after the rate has changed" at "rate"
+  find ?sum where ?sum := sum ?e worth of (?e in book, ?e worth ?amount)
+  -> always: ?sum = 640 [d] because E3 E4 Entries Pence Rate2
+
+ask "US-05 both readings" at "sign"
+  find ?amount where e9 worth ?amount
+  -> Pounds: ?amount = 600 [d] because Pounds Rate2
+  -> Pennies: ?amount = 3 [d] because Pennies Pence
+ask "US-05 in the view of the second reader" at "sign" as B
+  find ?amount where e9 worth ?amount
+  -> always: ?amount = 3 [d] because Pennies Pence
+ask "US-05 in the view of the first reader" at "sign" as A
+  find ?amount where e9 worth ?amount
+  -> always: ?amount = 600 [d] because Pounds Rate2
+
+ask "US-06 the proposal of the machine" at "proposal"
+  find ?year where letter written ?year
+  -> always: ?year = 1690..1710 because About
+ask "US-06 after the decision of a person" at "decision"
+  find ?year where letter written ?year
+  -> always: ?year = 1695..1705 because About2
+
+# Not covered: US-04 asks for a list of the results that rested on the old rate. The program names
+#   the records that use a record, and no results (milestone M4).
+# Not covered: US-07 needs to know whether a doubt comes from an extraction or from the source.

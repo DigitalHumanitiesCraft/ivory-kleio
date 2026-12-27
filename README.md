@@ -8,7 +8,7 @@ Ivory KLEIO investigates how source evidence, historical context and uncertainty
 
 ## Current status
 
-This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and the rules by which people draw conclusions. It answers a question separately for every combination of open readings that can hold together. [Difficult cases](research-artefacts/cases/catalogue/README.md) on texts, places, events, quantities and theory test it. They are invented. A further case holds one page of a real store book. A [comparison](research-artefacts/sql-comparison/README.md) with ten of the cases in SQLite shows what an existing database can and cannot take over. Records are kept in a file format of our own, which is tested against simulated crashes. The indexes and the selection of the [native engine](knowledge/engine-architecture.md) and the interface for agents are not implemented yet. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
+This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and the rules by which people draw conclusions. It answers a question separately for every combination of open readings that can hold together. [Difficult cases](research-artefacts/cases/catalogue/README.md) on texts, places, events, quantities and theory test it. They are invented. A further case holds one page of a real store book. A [comparison](research-artefacts/sql-comparison/README.md) with ten of the cases in SQLite shows that SQL can answer them once a general evaluation has been added. Records are kept in a file format of our own, which is tested against simulated crashes. The [native engine](knowledge/engine-architecture.md) finds claims through its own indexes and evaluates a question on what can affect it. Keeping answers up to date after a change and the [interface for agents](knowledge/agent-interface-specification.md) are not implemented yet. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
 
 Start with the [scientific one-pager](research-artefacts/ivory-kleio-proposal.md) for the argument, the [knowledge index](knowledge/INDEX.md) for maintained documentation, or the [work plan](knowledge/plan.md) for next work.
 
@@ -46,17 +46,19 @@ The model can propose interpretations, query plans and explanations. The kernel 
 
 Model confidence does not directly quantify historical certainty. Retained model outputs document what occurred, while a new invocation may produce a different proposal. The kernel remains callable independently of an LLM.
 
-The [architecture](knowledge/architecture.md) describes these boundaries. The [plan](knowledge/plan.md) names the next steps of the database. The general information model and the harness runtime remain open.
+The [architecture](knowledge/architecture.md) describes these boundaries. The [plan](knowledge/plan.md) names the next steps of the database. Whether the information model serves historians has not been reviewed, and how the harness works remains open.
 
 ## Prototype and website
 
-[Core model](knowledge/core-model.md) describes the prototype and [Notation](knowledge/notation.md) how records and questions are written. From a checkout with rustup and a C compiler installed, store the case of a disputed fire and ask when the town burned:
+[Core model](knowledge/core-model.md) describes the prototype and [Notation](knowledge/notation.md) how records and questions are written. From a checkout with rustup installed, store the case of a disputed fire and ask when the town burned:
 
 ```sh
 cargo run --locked --bin ivory -- load cases/quantities-3-fire.ivory target/fire.ivory-db
 cargo run --locked --bin ivory -- ask target/fire.ivory-db "find ?day where fire date ?day" --at 2
 cargo run --locked --bin ivory -- check cases/quantities-3-fire.ivory
 ```
+
+`load` refuses a file that exists, so a second run needs another name.
 
 The answer names the readings under which each date follows and the interpretations it rests on. `check` asks the questions written in the file and compares the answers with the expected ones.
 
@@ -70,7 +72,7 @@ cargo run --locked --bin ivory-temporal -- research-artefacts/cases/temporal-alt
 
 The repository selects Rust 1.98.1. The program loads the synthetic records, queries 1705, saves them to a new file and repeats the query after reopening it. Its JSON report contains `round_trip_verified: true`, with `possible: false` for record A and `possible: true` for record B. Each result includes the source, temporal interpretation and applied rule. The output path must not exist yet, so a repeated run needs a new filename.
 
-Run `cargo test --locked --all-targets` for repeatable contract, finite-model, reference-file and actual process tests. The process tests create their own temporary directories. [Testing](knowledge/testing.md) owns the deterministic strategy, offline commands and bounded mutation audit. [The knowledge index](knowledge/INDEX.md#core-knowledge) identifies the core documents and their distinct responsibilities.
+Run `cargo test --locked --all-targets` for all tests of the prototype and of the earlier experiment. They create their own temporary directories. [Testing](knowledge/testing.md) owns the deterministic strategy, offline commands and bounded mutation audit. [The knowledge index](knowledge/INDEX.md#core-knowledge) identifies the core documents and their distinct responsibilities.
 
 The website presents the project as a research specification, with precise statements of scope, implementation status, requirements and sources. [Website specification](knowledge/website-specification.md) defines its contents, and [Design](knowledge/design.md) records the neutral document format. A later executable browser demonstration should reuse the Rust operation through WebAssembly.
 
@@ -84,7 +86,7 @@ The website presents the project as a research specification, with precise state
 | [cases/](cases/) | Records, questions and expected answers for the prototype |
 | [src/bin/ivory.rs](src/bin/ivory.rs) | Command line access to a database file |
 | [src/bin/ivory-temporal.rs](src/bin/ivory-temporal.rs) | Executable save, reopen and query program |
-| [tests/](tests/) | Deterministic contract, model-space, reference-file and process tests |
+| [tests/](tests/) | Tests of the prototype and of the earlier experiment |
 | [source-material/](source-material/README.md) | Acquisition and reuse conventions for research inputs |
 | [site/](site/) | Astro website, generated-source integration and verification scripts |
 | [AGENTS.md](AGENTS.md) | Shared working instructions for coding agents |

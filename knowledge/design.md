@@ -7,9 +7,9 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Design
+  name: Design template
   version: "0.2"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/design
+  url: https://dhcraft.org/Promptotyping/templates/design.md
 status: draft
 language: en
 created: 2026-09-05

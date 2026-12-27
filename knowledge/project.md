@@ -7,9 +7,9 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Projekt-Wissensdokument
+  name: Project template
   version: "0.3"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/project
+  url: https://dhcraft.org/Promptotyping/templates/project.md
 status: draft
 language: en
 created: 2026-09-05
@@ -52,7 +52,7 @@ These objectives concern both representation and execution. A value that stores 
 
 The specification investigates which requirements generalise across source forms, which distinctions need primitive types, and which belong to contextual rules. It also asks how competing readings, jointly applicable properties and contradictory evidence differ, how their dependencies affect operations, and how revisions identify affected results.
 
-The database contribution is an engine that works on historical information directly. The owner decided on 2026-12-27 that this information shall not be modelled on top of an existing database, whose storage and indexes know nothing of sources, readings and contradictions. This is an aim of the research. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) does not prove its necessity, because the ten cases it tried could be answered in SQL once a general evaluation had been added. Whether native storage and indexes do better is to be measured, as described in the [plan](plan.md). [Engine architecture](engine-architecture.md) describes the design.
+The database contribution is an engine that works on historical information directly. The owner decided on 2026-12-27 that this information shall not be modelled on top of an existing database, whose storage and indexes know nothing of sources, readings and contradictions. This is an aim of the research. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) gives no reason for storage of our own, because the ten cases it tried could be answered in SQL once a general evaluation had been added. Whether native storage and indexes do better is to be measured, as described in the [plan](plan.md). [Engine architecture](engine-architecture.md) describes the design.
 
 The harness contribution concerns whether model-mediated work helps researchers understand and revise interpretations over that same kernel. Formal validation establishes conformity to a declared operation. Scholarly adoption remains an attributable research decision.
 

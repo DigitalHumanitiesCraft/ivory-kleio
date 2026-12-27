@@ -7,14 +7,14 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Testing
+  name: Testing template
   version: "0.3"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/testing
+  url: https://dhcraft.org/Promptotyping/templates/testing.md
 status: draft
 language: en
 created: 2026-09-05
 updated: 2026-12-27
-related: [specification, temporal-specification, architecture, research-methodology, journal]
+related: [specification, engine-architecture, agent-interface-specification, temporal-specification, architecture, research-methodology, journal]
 ---
 
 # Testing
@@ -25,7 +25,7 @@ This document owns verification procedures and their evidence limits. [Core mode
 
 The semantic core receives all relevant inputs explicitly. Equal validated ordered input, query, domain and rule version must produce equal structured output. A deterministic output can preserve several possible historical interpretations. [The contract](temporal-specification.md#determinism-and-equivalence) defines which comparisons require full result equality and which preserve only the possibility answer.
 
-Tests use fixed inputs, complete enumeration within a stated size, or random collections from a fixed seed. Expected answers are stated independently or computed through a different representation. They never come from the operation under test. No test depends on a live model, network response, current time or random historical interpretation. Random temporary directory names isolate file operations and never enter the compared research result.
+Tests use fixed inputs, complete enumeration within a stated size, or random collections from a fixed seed. Expected answers are stated independently or computed through a different representation. They never come from the operation under test, with two exceptions named below, namely the comparison of the selection with the whole collection and the stories file. No test depends on a live model, network response, current time or random historical interpretation. Random temporary directory names isolate file operations and never enter the compared research result.
 
 ## Reference model acceptance
 
@@ -57,26 +57,26 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 |---|---|---|
 | Cases | Expected answers written in the case files, for the catalogue before the first run. Every question is asked and compared completely. | [cases.rs](../tests/cases.rs), [cases/](../cases/) |
 | Rules of the kernel | The smallest example for each rule, with its expected answer | [rules.rs](../tests/rules.rs) |
-| Evaluation | A second, deliberately simple evaluation of everything at once for many random collections. It has to find the same conclusions, the same contradictory combinations and the same answers. Every explanation is checked to be sufficient, and for facts about things, chains and identity also to be minimal. | [evaluation.rs](../tests/evaluation.rs), [simple evaluation](../tests/simple/mod.rs) |
+| Evaluation | A second, deliberately simple evaluation of everything at once for many random collections. It has to find the same conclusions, the same contradictory combinations and the same answers. Explanations that rest on no count, denial or complete record are checked to be sufficient, and those about things, chains and identity also to be minimal. | [evaluation.rs](../tests/evaluation.rs), [simple evaluation](../tests/simple/mod.rs) |
 | Numbers and dates | Day numbers and dates against a count day by day, years of several styles, all small sets of numbers against their elements | [values.rs](../tests/values.rs) |
-| File | A [simulated disk](../tests/disk/mod.rs) stops or fails at every write and synchronisation, twice in a row. After a power cut it keeps every subset of the sectors that were not synchronised. Every byte of a sample is changed, and the sample is cut off at every length. | [log.rs](../tests/log.rs) |
-| Records | After every commit and every refused one, the state equals the one built anew from all commits. All case files and random records of every kind come back unchanged from the file and from the notation. Random changes to the content with a correct checksum are refused or read as what they say. | [store.rs](../tests/store.rs), [random records](../tests/random/mod.rs) |
+| File | A [simulated disk](../tests/disk/mod.rs) stops or fails at every write and synchronisation, twice in a row. After a power cut it keeps every subset of the sectors that were not synchronised. Every byte of a sample is changed, the sample is cut off at every length, and lengths and numbers are falsified with a correct checksum. | [log.rs](../tests/log.rs) |
+| Records | After every commit and every refused one, the state equals the one built anew from all commits. All case files and random records of every kind come back unchanged from the file and from the notation. Random changes to the content with a correct checksum are refused or read as what they say. A second program is kept out while the file is open. | [store.rs](../tests/store.rs), [random records](../tests/random/mod.rs) |
 | Indexes | A plain pass over all records. Every search is compared with it after every commit and every refused one, for all case files and random collections. | [tests.rs](../src/index/tests.rs) |
-| Selection | The evaluation of the whole collection. Answers, grounds, contradictions, gaps and relevant interpretations have to be equal, for all case files and for [random collections](../tests/mixed/mod.rs) with nearly everything the notation can say. The same questions to a small and a large register have to cost the same. | [selection.rs](../tests/selection.rs) |
+| Selection | The evaluation of the whole collection. Answers, grounds, contradictions, gaps and relevant interpretations have to be equal, unless the whole collection exceeds the limits, for all case files and for [random collections](../tests/mixed/mod.rs) with nearly everything the notation can say. The same questions to a small and a large register have to cost the same. | [selection.rs](../tests/selection.rs) |
 | Process | The built `ivory` program | [program.rs](../tests/program.rs) |
 
-The random collections come from a fixed seed. The variable `IVORY_SEED` gives another one, to search further. The tests also stop if an answer rests on an interpretation that the selection had not accepted, because this shows an oversight even where the answers are equal. If selection and whole collection give different answers, the test leaves out every line that is not needed for the difference and shows the rest.
+The random collections come from a fixed seed. For the evaluation and the selection the variable `IVORY_SEED` gives another one, to search further. The tests also stop if an answer rests on an interpretation that the selection had not accepted, because this shows an oversight even where the answers are equal. If selection and whole collection give different answers, the test leaves out every line that is not needed for the difference and shows the rest.
 
 The collections of the comparison with the simple evaluation contain rules, denials, identities, premises, alternatives, contexts, single values, whole numbers with units, years, thresholds, counts, complete records, withdrawals and replacements. The simple evaluation does not know fractions, months and days, sums, other calculations, a context named in a rule, reported statements and the views of persons. These rest on the rules and cases alone. The collections for the selection contain them as well, but there the evaluation is only compared with itself, so an error that both runs share remains unnoticed.
 
 Four deviations are known and left out of the comparison.
 
 - The context to which a count is limited can be one of several.
-- A count or a sum names one way to everything counted, so its grounds are not checked to be minimal.
+- A count or a sum names one way to everything counted, so its grounds are not checked.
 - A "no" rests on everything that failed, so its grounds are not compared.
 - Two rules about one unknown number are treated as independent by both evaluations, as the [core model](core-model.md#limits) states.
 
-A case can be checked and questioned by hand:
+A case can be checked and questioned by hand. `load` refuses a file that exists, so a second run needs another name.
 
 ```sh
 cargo run --locked --bin ivory -- check cases/quantities-3-fire.ivory
@@ -90,11 +90,15 @@ cargo run --locked --bin ivory -- verify target/persons.ivory-db
 cargo run --locked --bin ivory -- export target/persons.ivory-db
 ```
 
+The [stories file](../cases/stories.ivory) asks the questions behind the [user stories](specification.md#epics-and-user-stories). It was written after the program had been tried on the same records. It shows how far a story is met and is no independent test.
+
 An expected answer in a case file may be corrected only if the case description was wrong, and with a comment that says so. If the kernel cannot give an expected answer, the file says `Not covered` with the reason.
 
 The program can also end while the power stays on, and creating the file can be interrupted. After a write of many sectors failed, only its first and last changed sectors are tried in every combination. Nothing tests that the directory is synchronised.
 
 The simulated disk assumes that sectors of 512 bytes are written completely or not at all and that a successful synchronisation keeps its promise. After a failed one, programs still see the new content although it is not durable. A power failure on real hardware has not been tested.
+
+These checks give the same result on every run. The checks of crashes, changed bytes and cut files are exhaustive within the stated size, and the random collections are a sample. None of them shows that the program is free of errors. A mathematical proof is conceivable for small parts such as the form of a record and the recovery, and is not planned. Whether a reading is right remains a decision of historians.
 
 ### Planted faults
 
@@ -187,4 +191,4 @@ Check knowledge metadata, index coverage and repository-relative links after a r
 
 ## Engine and harness evaluation
 
-[Engine architecture](engine-architecture.md#checks) names the checks that the native engine has to pass. Those of the log, of the form of a record, of the indexes and of the selection are in place. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.
+[Engine architecture](engine-architecture.md#checks) names the checks for the parts still to be built, and [Agent interface](agent-interface-specification.md#evaluation) how the translation of requests is measured. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.

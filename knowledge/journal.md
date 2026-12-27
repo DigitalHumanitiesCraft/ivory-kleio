@@ -7,9 +7,9 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Journal
+  name: Journal template
   version: "0.4"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/journal
+  url: https://dhcraft.org/Promptotyping/templates/journal.md
 status: active
 language: en
 created: 2026-09-05
@@ -23,21 +23,35 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 ## Open
 
-- Milestones M0 to M3 of the [plan](plan.md) are finished. M4 and later await the owner's agreement.
+- Milestones M0 to M3 of the [plan](plan.md) are finished. M4 and later await the owner's agreement. For M5 the [agent interface](agent-interface-specification.md) is drafted and names three open decisions.
+- The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
 - Both conditions for giving up the selection need the owner's judgement, as the entry on indexes and selection explains. A realistic collection to judge the first one by is missing until M6.
 - Whoever has released alternatives for their own view cannot be bound by them again. The owner decides whether a later adoption should do that.
 - The evaluation itself is slow where very many claims meet, and the selection does not help there. Examples are a count over thousands of things, a rule that identifies everyone of the same surname, and thousands of alternatives that overlap in a chain. This belongs to M8.
-- With M5, `script` is divided into the notation of records and the checking of cases, because `store` and `script` need each other at present. `log` receives an error type of its own.
+- `log` receives an error type of its own when `script` is divided in M5.
+- Whether the second possible difference between selection and whole collection is acceptable, described in the [engine architecture](engine-architecture.md#what-is-known-and-what-may-differ), is the owner's decision.
 - Before a rule for records becomes stricter, a file that violates it has to be told apart from a damaged one.
 - Two sets of documents could be reduced, which deletes files and therefore needs the owner's agreement.
   - The [design](design.md) and the [website specification](website-specification.md) could become one document `website.md`. From the design it would take fonts, palette, form of the controls and the note that the interface for agents needs its own design. From the website specification it would take the table of sections, the rules for the temporal example and the list for acceptance.
   - The temporal experiment could be retired with its [specification](temporal-specification.md), code, tests and workflow, once its case passes as a case file of the kernel. Its version policy, its rule against silent repair and its equivalence relations would first move to the engine architecture and to [Testing](testing.md).
 - The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The preparation script renders several files of `knowledge/`. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
-- This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-27 conflicts in the index, the journal and the specification, because `main` gained epics and user stories on 2026-12-25. The stories say that no kernel exists and have to be compared with the prototype. Before the merge the exclusion list needs `src/`, `tests/`, `cases/`, the Cargo files and `rust-toolchain.toml`, because the branch build would otherwise publish them.
+- This branch lacks that `_config.yml`. A merge with `main` conflicts in the index, the journal and the specification. The user stories of `main` and its journal entry of 2026-12-25 are carried over here, so in the specification and the journal the text of this branch can be kept. Before the merge the exclusion list needs `src/`, `tests/`, `cases/`, `examples/`, `scripts/`, the Cargo files and `rust-toolchain.toml`, because the branch build would otherwise publish them.
 - No scholar has reviewed the [core model](core-model.md) or the cases.
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-27 knowledge checked against the program and distilled
+
+- Trigger: the owner's commission to curate and distil the knowledge base.
+- Found: README, website pages and proposal still called the native engine unbuilt, and the README asked for a C compiler. The engine document claimed a test with files of random bytes that does not exist. Checks were described in two documents. Nine addresses of templates led nowhere.
+- Found: the seven user stories written on `main` had been compared with no program. Tried with the command line, two are met, four partly and one is not. A question for 1705 is denied for "1700 or 1710" only if someone has recorded that the event has one date. A sum over several names is refused until someone has recorded that they differ. [A case file](../cases/stories.ivory) keeps the questions.
+- Decided: an agent separated the use through agents from the engine document, because it answers another question and changes at other times. The decisions of the owner and of agents since 2026-12-27 stand as ADR-01 to ADR-05 in the [specification](specification.md#decisions). Both can be revised.
+- Corrected: the statement of 2026-12-25 that all stories are unmet because no kernel exists. The specification gives their present state.
+- Changed: [Agent interface](agent-interface-specification.md) is new. The [engine architecture](engine-architecture.md#what-a-change-of-the-evaluation-requires) states what a change of the evaluation requires. The [plan](plan.md) keeps the finished milestones as results only.
+- Found: an agent without knowledge of the reasoning compared the documents with the code. It found among other things that rule 7 of the core model omitted who can release the alternatives of a machine, that the engine document claimed a search by ranges and contexts, that a sum over uncertain names was called refused although it gives a gap, and that the requirements for M5 could not be decided. These were checked in the code and corrected.
+- Found: more than 32 sets of grounds can make the list of relevant interpretations differ between selection and whole collection. The owner agreed to one difference only, the one about limits. This second one is therefore open.
+- Evidence: `cases/stories.ivory`, all addresses in the documents requested once, tests of the case files, the selection and the evaluation, type check and content tests of the website
 
 ### 2026-12-27 indexes and selection
 
@@ -164,6 +178,12 @@ Faults inserted by hand into kernel and values before the review were noticed by
 The owner asked how to develop a database for historical information in Rust and commissioned the first step as a draft. `CASE-STAG-001` states six entries, five readings and five questions with expected answers on page 75 of the Stagville blotter. An LLM agent compared the entries with the page image. No person has verified them. The arithmetic is recomputed by a script beside the case. No operation was implemented, and the readings are not adopted.
 
 The contract places a comparison with existing database systems before the kernel. The approaches recorded so far in hist-info-model are mainly ontologies, graph and document models. Database research on uncertainty and lineage has not been read for this project.
+
+### 2026-12-25 integrated epics and user stories
+
+The project owner ordered epics and user stories in Scholar-Centred Design for every specification. An agent turned the three user workflows of the [specification](specification.md#epics-and-user-stories) into US-01, US-04 and US-06 and added stories for requirement candidates that had none. The requirement that the interpretation of a natural-language request be visible in the proposed operation moved unchanged to the operation requirements.
+
+All stories are proposals and unmet, because no kernel exists. The two personas are inferred from the application context and the objectives, since the repository records no conversation with a historian. Requirement candidates, minimum prototype and reading states are unchanged. The website build was not run.
 
 ### 2026-12-17 published pages checked
 

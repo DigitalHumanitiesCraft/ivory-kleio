@@ -31,4 +31,4 @@ A model's confidence in its extraction does not quantify the historical distribu
 
 A library or command-line tool can call the same kernel without an LLM. This boundary makes it possible to evaluate the core separately and compare agent-mediated workflows against direct use.
 
-The Rust reference model implements one synthetic temporal query with source attribution and JSON snapshots. A general prototype of the kernel exists. The native engine and the interface for agents remain proposed. The [architecture](../../generated/architecture/) records the current technical direction. The [agent interpretation case](../../generated/agent-case/) defines the proposed evidence for a later workflow.
+The Rust reference model implements one synthetic temporal query with source attribution and JSON snapshots. A general prototype of the database exists, with storage and indexes of its own. The interface for agents remains proposed. The [architecture](../../generated/architecture/) records the current technical direction. The [agent interpretation case](../../generated/agent-case/) defines the proposed evidence for a later workflow.

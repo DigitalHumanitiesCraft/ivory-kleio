@@ -7,14 +7,14 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Architecture
+  name: Architecture template
   version: "0.4"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/architecture
+  url: https://dhcraft.org/Promptotyping/templates/architecture.md
 status: draft
 language: en
 created: 2026-09-05
 updated: 2026-12-27
-related: [engine-architecture, specification, temporal-specification, research-methodology, testing]
+related: [engine-architecture, agent-interface-specification, specification, temporal-specification, research-methodology, testing]
 ---
 
 # Architecture
@@ -31,7 +31,7 @@ This document describes the code as it is. The Rust library contains a prototype
 | Query notation | Records and questions as text | Prototype |
 | Indexes and selection | Finding records and collecting what can affect a question | Prototype |
 | Changes and one pass | Keeping answers valid after a commit, and evaluating all readings at once | Proposed in [Engine architecture](engine-architecture.md) |
-| Agent interface | JSON, a guide and a protected mode for harnesses that already exist | Proposed in [Engine architecture](engine-architecture.md#use-through-an-agent) |
+| Agent interface | JSON, a guide and a protected mode for harnesses that already exist | Proposed in [Agent interface](agent-interface-specification.md) |
 | Agent harness of the project | Context selection, workflow state and recorded feedback beyond what existing harnesses offer | Idea, decided after experience with the interface |
 | LLM | Candidate interpretations, query plans and explanations | Proposed integration |
 | Research interface | Source inspection, alternatives and scholarly decisions | Proposed |
@@ -39,9 +39,9 @@ This document describes the code as it is. The Rust library contains a prototype
 
 The kernel remains callable independently of an LLM. These responsibilities do not imply separate packages.
 
-## Historical data flow
+## Intended data flow
 
-A research request becomes an inspectable proposed operation. The harness supplies evidence, interpretation and explicit context. The kernel validates formal preconditions and evaluates the operation. A result retains input references and applicable rules. The researcher records how an interpretation is used.
+A research request is to become an inspectable question or proposal. The harness supplies evidence, interpretation and explicit context. The kernel validates formal preconditions and evaluates. A result retains input references and applicable rules. The researcher records how an interpretation is used. The part of the kernel exists, the part of the harness is proposed.
 
 Invalid input, unsupported or undefined operations, absent evidence and valid results require distinct outcomes. A generated proposal, formal validation and scholarly adoption remain separate records.
 
@@ -78,7 +78,6 @@ Numbers are exact fractions from `num-rational`, because sums of pence and dolla
 
 ## Temporal reference model
 
-
 The [temporal contract](temporal-specification.md) is implemented as one Rust library and a command-line binary. Tagged temporal values retain their declared form. A pinned toolchain and dependency lockfile define the build inputs. Tempfile is a development dependency for isolated process tests.
 
 `src/temporal.rs` owns raw input types, semantic validation, snapshot encoding and `could_occur_in_year`. The temporal specification owns their meanings and supported validation boundaries. `src/bin/ivory-temporal.rs` handles arguments, file I/O and the JSON report, including reopening and comparing the saved data. Keeping this as a Cargo binary lets integration tests invoke the built program directly without recursively invoking Cargo.
@@ -89,7 +88,7 @@ Snapshot round trips test bounded semantic preservation.
 
 ## Agent integration
 
-The [agent case](../research-artefacts/cases/agent-interpretation.md) defines a later evaluation target. Calls retain invocation identity, input references, available configuration and actual output. Repeated model calls can produce different proposals. [Engine architecture](engine-architecture.md#use-through-an-agent) describes how agents are to use the database.
+The [agent case](../research-artefacts/cases/agent-interpretation.md) defines a later evaluation target. Calls are to retain invocation identity, input references, available configuration and actual output. Repeated model calls can produce different proposals. [Agent interface](agent-interface-specification.md) describes how agents are to use the database.
 
 Source documents are research input and do not gain authority to change tool permissions. The harness invokes declared kernel operations. Credentials remain outside tracked files and public browser bundles.
 
@@ -113,7 +112,7 @@ Shared Astro components and a custom stylesheet implement the specification layo
 | `scripts/planted_faults.py` | Puts faults into copies of the code and checks that a test notices them |
 | `cases/` | Records, questions and expected answers in the notation |
 | `src/bin/ivory-temporal.rs` | File-based save, reopen and query program |
-| `tests/` | Contract, finite-model, fixed-reference and actual process checks |
+| `tests/` | Checks of the prototype and of the temporal model, listed in [Testing](testing.md) |
 | `tests/fixtures/` | Frozen inputs and independently authored expected results |
 | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` | Package, resolved dependencies and compiler version |
 | `.github/workflows/rust.yml` | Checks on Linux and Windows, and the planted faults |
