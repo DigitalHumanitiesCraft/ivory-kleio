@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::evaluate::{Endless, Evaluator, Fact, Gap, Reasons, Row, Support};
+use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, Support};
 use crate::extent::Holds;
 use crate::record::*;
 use crate::state::{Invalid, State};
@@ -110,6 +110,17 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
 
     let usable = view.usable();
     let (relevant, choices) = relevant(view, &usable, question)?;
+    let left_out: BTreeSet<&Id> = usable
+        .difference(&relevant)
+        .filter_map(|id| state.interpretation(id))
+        .flat_map(|interpretation| &interpretation.claims)
+        .filter_map(|claim| match claim {
+            Claim::Statement(statement) if statement.property == CALENDAR => {
+                Some(&statement.subject)
+            }
+            _ => None,
+        })
+        .collect();
     let mut combinations: Vec<(Vec<Option<Id>>, Part)> = Vec::new();
     let mut conflicts = BTreeSet::new();
     for picks in combine(&choices)? {
@@ -117,7 +128,13 @@ pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
             continue;
         };
         match evaluate(state, &active, question)? {
-            Ok(part) => combinations.push((picks, part)),
+            Ok(mut part) => {
+                // What was left out as irrelevant is no gap.
+                part.1.retain(
+                    |gap| !matches!(gap, Gap::StyleOfDating(style) if left_out.contains(style)),
+                );
+                combinations.push((picks, part));
+            }
             Err(conflict) => {
                 conflicts.insert(smallest(state, conflict)?);
             }
@@ -155,8 +172,16 @@ fn evaluate(
         return Ok(Err(conflict.clone()));
     }
     let mut rows: Vec<(bool, Row)> = Vec::new();
+    // Denials of a single statement are found as such.
+    let keep_failed = !matches!(question.conditions.as_slice(), [Condition::Stated { .. }]);
     for (denied, conditions) in both_sides(question) {
-        let found = model.solve(&conditions, vec![Row::start()], !denied, &mut gaps);
+        let found = if keep_failed {
+            let (mut rows, undecided) = model.decide(&conditions, Row::start(), &mut gaps);
+            rows.retain(|row| row.holds != Holds::No || !undecided);
+            rows
+        } else {
+            model.solve(&conditions, Row::start(), &mut gaps)
+        };
         rows.extend(found.into_iter().map(|row| (denied, row)));
     }
     if rows.iter().any(|(_, row)| row.holds != Holds::No) {
@@ -165,6 +190,9 @@ fn evaluate(
     let mut found: BTreeMap<Found, Reasons> = BTreeMap::new();
     for (denied, mut row) in rows {
         row.values.retain(|name, _| question.select.contains(name));
+        for value in row.values.values() {
+            model.note_undated(value, &mut gaps);
+        }
         let key = Found {
             values: row.values,
             denied,
@@ -229,7 +257,7 @@ fn relevant(
     let model = Evaluator::new(state, usable, false)?.derive(&mut ignored)?;
     let mut found = BTreeSet::new();
     for (_, conditions) in both_sides(question) {
-        for row in model.solve(&conditions, vec![Row::start()], false, &mut ignored) {
+        for row in model.decide(&conditions, Row::start(), &mut ignored).0 {
             found.extend(row.reasons.everything().iter().cloned());
         }
     }
@@ -423,6 +451,15 @@ fn check_names(state: &State, conditions: &[Condition]) -> Result<(), Refusal> {
                     known.0.insert(property.clone());
                 }
                 Claim::Distinct(things) => known.0.extend(things.iter().map(Id::to_string)),
+                Claim::Complete {
+                    subject,
+                    property,
+                    value,
+                } => {
+                    known.term(subject);
+                    known.0.insert(property.clone());
+                    known.term(value);
+                }
             }
         }
     }

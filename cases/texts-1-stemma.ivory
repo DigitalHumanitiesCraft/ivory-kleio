@@ -126,6 +126,9 @@ ask "3. How was Ulrich related to Eberhard?" at "before R10"
   find ?k where Ulrich kin_of_Eberhard ?k
   -> R7: ?k = grandson because Compete Names R1 R2 R2-G R3 R4 R7 Readings
   -> R8: ?k = nephew
+ask "3. Can he have been his son?" at "before R10"
+  whether Ulrich kin_of_Eberhard ?k, ?k = son
+  -> always: no
 ask "4. What did O say about kinship?" at "after R10"
   find ?r where O kin_reading ?r
   -> Nepos: ?r = nepos

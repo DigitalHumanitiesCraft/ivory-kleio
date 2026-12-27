@@ -59,11 +59,6 @@ claim W4 by Editor from S6.a, S7.a because "Pranter calls himself steward only w
 claim Eve_of_St_James by Editor from S6.a because "Every 24 July of the years 1445 to 1500"
   letter date 1445-07-24 | 1446-07-24 | 1447-07-24 | 1448-07-24 | 1449-07-24 | 1450-07-24 | 1451-07-24 | 1452-07-24 | 1453-07-24 | 1454-07-24 | 1455-07-24 | 1456-07-24 | 1457-07-24 | 1458-07-24 | 1459-07-24 | 1460-07-24 | 1461-07-24 | 1462-07-24 | 1463-07-24 | 1464-07-24 | 1465-07-24 | 1466-07-24 | 1467-07-24 | 1468-07-24 | 1469-07-24 | 1470-07-24 | 1471-07-24 | 1472-07-24 | 1473-07-24 | 1474-07-24 | 1475-07-24 | 1476-07-24 | 1477-07-24 | 1478-07-24 | 1479-07-24 | 1480-07-24 | 1481-07-24 | 1482-07-24 | 1483-07-24 | 1484-07-24 | 1485-07-24 | 1486-07-24 | 1487-07-24 | 1488-07-24 | 1489-07-24 | 1490-07-24 | 1491-07-24 | 1492-07-24 | 1493-07-24 | 1494-07-24 | 1495-07-24 | 1496-07-24 | 1497-07-24 | 1498-07-24 | 1499-07-24 | 1500-07-24 @modern
 
-# A date written in a question is not resolved into days, so the bounds of question 4 are recorded.
-claim Bounds by Editor assumed because "First and last 24 July about which question 4 asks"
-  excluded_years first 1455-07-24 @modern
-  excluded_years last 1470-07-24 @modern
-
 claim R1 by Editor from S1.a, S2.a, S3.a given W1 because "N did not exist before 1471"
   lindach_1380 denotes O
 claim R2 by Editor from S2.a, S3.a because "Waste in 1455 and in 1471, with no unrecorded resettlement in between"
@@ -138,5 +133,5 @@ ask "4. When and where can the letter have been written?" at "S8"
   -> At_O: ?v = O, ?d = 1449-07-24 | 1450-07-24 | 1451-07-24 | 1452-07-24 | 1453-07-24 | 1454-07-24
   -> At_N: ?v = N, ?d = 1471-07-24 | 1472-07-24 | 1473-07-24 | 1474-07-24
 ask "4. Can it have been written between 24 July 1455 and 24 July 1470?" at "S8"
-  whether letter date ?d, excluded_years first ?a, excluded_years last ?b, ?d >= ?a, ?d <= ?b
+  whether letter date ?d, ?d >= 1455-07-24 @modern, ?d <= 1470-07-24 @modern
   -> always: no

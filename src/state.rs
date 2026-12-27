@@ -238,6 +238,17 @@ impl State {
                     return Err(Invalid::TooFewMembers(new.id.clone()));
                 }
                 Claim::Distinct(_) => {}
+                Claim::Complete {
+                    subject,
+                    property,
+                    value,
+                } => {
+                    text(property, "property")?;
+                    thing(subject, "the subject")?;
+                    let mut any = BTreeSet::new();
+                    self.bind(subject, &mut any)?;
+                    self.bind(value, &mut any)?;
+                }
             }
         }
         if let Some(old) = &new.supersedes {
@@ -313,10 +324,14 @@ impl State {
                     result,
                     item,
                     property,
+                    within,
                     of,
                 } => {
                     text(property, "property")?;
                     thing(item, "what is added")?;
+                    if let Some(context) = within {
+                        known(&self.contexts, context, "context")?;
+                    }
                     let mut inner = bound.clone();
                     self.check_conditions(of, &mut inner)?;
                     self.check_term(item, &inner)?;

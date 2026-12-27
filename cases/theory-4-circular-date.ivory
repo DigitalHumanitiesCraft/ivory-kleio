@@ -72,12 +72,14 @@ claim R10 by Enzigk from S2back.a because "Received in 1483, so written in that 
   letter_B written until(?year) if letter_B received ?year
 commit "2012"
 
-# Not covered: question 1 in its number, because supports cannot be counted in a question, and
-# `because` is satisfied by one matching support even if there are others. `ivory ask` lists the
-# one below as the only support. R6, R7 and R8 add none, as each depends on R3.
+# Not covered: question 1 in its number, because supports cannot be counted in a question. That
+# there is only one follows from the second question: without R3 nothing is left of R6, R7 and R8.
 ask "1. Which arguments support 1468 for letter A?" at "2005"
   find ?year where letter_A written ?year
   -> always: ?year = 1468 because Account R2 R3 W1
+ask "1. What supports a year for letter A apart from the tower?" at "2005" without R3
+  find ?year where letter_A written ?year
+  -> always: nothing
 ask "2. When was A written?" at "2007"
   find ?year where letter_A written ?year
   -> Upper: ?year = 1468 because Chronicle Upper W1

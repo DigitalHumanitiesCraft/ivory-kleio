@@ -79,19 +79,8 @@ claim R7 by Dostler from S1.40, S6.a because "Barbara Kolb, a woman entered in 1
 claim R8 by Dostler from S3.4 given R7 because "In force, but not followed without exception"
   not ?a followed_without_exception "yes" if ?book kept_under ?a, ?a bars ?group, ?p belongs_to ?group, ?book enters ?p
   ?book can_enter_some ?group if ?book kept_under ?a, ?a bars ?group, not ?a followed_without_exception "yes"
-# Dostler replaces the assumption of another scholar. The program allows that only to the author,
-# so the state of 2018 is her view: she takes over everything else and rejects the assumption.
-reject Strict by Dostler because "Folio 40 shows a woman entered in 1651"
-adopt Books by Dostler because "Holds in 2018"
-adopt Article by Dostler because "Holds in 2018"
-adopt Woman by Dostler because "Holds in 2018"
-adopt Listed by Dostler because "Holds in 2018"
-adopt Reasons by Dostler because "Holds in 2018"
-adopt R1 by Dostler because "Holds in 2018"
-adopt R2 by Dostler because "Holds in 2018"
-adopt R4 by Dostler because "Holds in 2018"
-adopt R7 by Dostler because "Holds in 2018"
-adopt R8 by Dostler because "Holds in 2018"
+# Only its author can replace an assumption, and Amsel did not. The questions about the state after
+# 2018 therefore set Strict aside.
 commit "2018"
 
 on 2020-01-01
@@ -128,28 +117,31 @@ ask "3. Whom did the roll admit?" at "2020"
 ask "4. Is the exclusion rule a sufficient reason for her absence from volume II?" at "1990"
   find ?reason where ?reason sufficient_reason_in volume_2
   -> always: ?reason = article_4 because Article Books R1 R4 Reasons Strict Woman
-ask "4. Is the rule a sufficient reason after 2018?" at "2018" as Dostler
+ask "4. Is the rule a sufficient reason after 2018?" at "2018" without Strict
   find ?reason where ?reason sufficient_reason_in volume_2
   -> always: nothing
-ask "4. Is the rule a possible reason after 2018?" at "2018" as Dostler
+ask "4. Is the rule a possible reason after 2018?" at "2018" without Strict
   find ?reason where ?reason possible_reason_in volume_2
   -> always: ?reason = article_4
-ask "4. Was the article followed without exception?" at "2018" as Dostler
+ask "4. Can the assumption of 1990 stand beside folio 40?" at "2018"
+  whether article_4 followed_without_exception "yes"
+  -> contradiction: Article Books R7 R8 Strict
+ask "4. Was the article followed without exception?" at "2018" without Strict
   whether article_4 followed_without_exception "yes"
   -> always: denied because Article Books R7 R8
 ask "4. Does her absence show whether she practised the craft?" at "1990"
   whether Apollonia practised dyeing
   -> always: nothing
-ask "4. Does her absence show whether she practised the craft?" at "2018" as Dostler
+ask "4. Does her absence show whether she practised the craft?" at "2018" without Strict
   whether Apollonia practised dyeing
   -> always: nothing
 ask "5. Is the loss of volume I the reason why there is no entry for her?" at "1990"
   whether loss_of_volume_1 explains_silence_on Apollonia
   -> always: denied because Article Books R2 R4 Reasons Strict Woman
-ask "5. Is the loss of volume I the reason?" at "2018" as Dostler
+ask "5. Is the loss of volume I the reason?" at "2018" without Strict
   whether loss_of_volume_1 explains_silence_on Apollonia
   -> always: nothing
-ask "5. Could volume I contain a woman, and what did it say?" at "2018" as Dostler
+ask "5. Could volume I contain a woman, and what did it say?" at "2018" without Strict
   find ?group, ?text where volume_1 can_enter_some ?group, volume_1 text ?text
   -> always: ?group = women, ?text = absent destroyed because Article Books R2 R7 R8
 ask "4. Whose name stands on folio 40?" at "1990"

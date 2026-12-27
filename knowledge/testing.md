@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-09-17
+updated: 2026-12-27
 related: [specification, temporal-specification, architecture, research-methodology, journal]
 ---
 
@@ -51,24 +51,30 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 
 ## Prototype acceptance
 
-[Core model](core-model.md#acceptance-cases) states the cases and their expected answers. The same Cargo commands run their tests.
+[Core model](core-model.md) states the behaviour, and the [case catalogue](../research-artefacts/cases/catalogue/README.md) the questions a database for historical information should answer. The same Cargo commands run all tests.
 
 | Layer | Independent basis and assertion | Executable source |
 |---|---|---|
-| Acceptance cases | Expected answers written by hand. Those on money come from the source page and the Stagville contract. | [cases.rs](../tests/cases.rs) |
-| Kernel rules | A minimal kind of value, and all small premise graphs compared with a bit-mask reference | [kernel.rs](../tests/kernel.rs) |
-| Kinds of value | Day numbers against a day-by-day count, conversion chains, refusals and malformed input | [values.rs](../tests/values.rs) |
+| Cases | Expected answers written in the case files, for the catalogue before the first run. Every question is asked and compared completely. | [cases.rs](../tests/cases.rs), [cases/](../cases/) |
+| Rules of the kernel | The smallest example for each rule, with its expected answer | [rules.rs](../tests/rules.rs) |
+| Evaluation | A second, deliberately simple evaluation of everything at once for many random collections with rules, denials, identities, premises and alternatives. Every explanation is checked to be sufficient and minimal. | [evaluation.rs](../tests/evaluation.rs) |
+| Numbers and dates | Day numbers and dates against a count day by day, years of several styles, all small sets of numbers against their elements | [values.rs](../tests/values.rs) |
 | Durability | A file cut after every byte of its last commits, damage, foreign files and locking | [store.rs](../tests/store.rs) |
-| Process | The built `ivory` program | [ivory_cli.rs](../tests/ivory_cli.rs) |
+| Process | The built `ivory` program | [program.rs](../tests/program.rs) |
 
-A database with all cases can be written and questioned by hand:
+The random collections come from a fixed seed. They contain no numbers, dates, counts or complete records, so these rest on the rules and cases alone.
+
+A case can be checked and questioned by hand:
 
 ```sh
-cargo run --locked --bin ivory -- demo target/demo.ivory
-cargo run --locked --bin ivory -- claims target/demo.ivory entity:johann-meier died
-cargo run --locked --bin ivory -- claims target/demo.ivory entity:johann-meier died --at 11
-cargo run --locked --bin ivory -- why target/demo.ivory workshop-closed
+cargo run --locked --bin ivory -- check cases/quantities-3-fire.ivory
+cargo run --locked --bin ivory -- load cases/basic-persons.ivory target/persons.ivory-db
+cargo run --locked --bin ivory -- ask target/persons.ivory-db "find ?when where johann_meier died ?when"
+cargo run --locked --bin ivory -- ask target/persons.ivory-db "find ?when where johann_meier died ?when" --at 1
+cargo run --locked --bin ivory -- why target/persons.ivory-db Death1702
 ```
+
+An expected answer in a case file may be corrected only if the case description was wrong, and with a comment that says so. If the kernel cannot give an expected answer, the file says `Not covered` with the reason.
 
 Cutting a file simulates an interrupted write. A power failure on real hardware has not been tested.
 
@@ -101,7 +107,7 @@ cargo install cargo-mutants --version 27.1.0 --locked
 cargo mutants --no-shuffle --no-times --output target/mutation-audit
 ```
 
-[The configuration](../.cargo/mutants.toml) scopes automatic mutations to `src/temporal.rs`, `src/kernel/` and `src/values/` and passes `--locked --offline` to Cargo. The standard error-source chaining method is excluded because it has no declared historical-semantic guarantee. Error display remains in scope because CLI tests depend on reported error categories. The tool mutates scratch copies; never run this audit with `--in-place`.
+[The configuration](../.cargo/mutants.toml) scopes automatic mutations to the library in `src/` and passes `--locked --offline` to Cargo. The standard error-source chaining method is excluded because it has no declared historical-semantic guarantee. Error display remains in scope because CLI tests depend on reported error categories. The tool mutates scratch copies; never run this audit with `--in-place`.
 
 A caught mutant must compile and then fail a test. An unviable mutant that fails compilation supplies no detection evidence. A timeout is inconclusive and requires inspection. For a surviving mutation, determine whether it changes a promised behavior; add an independently grounded test for a real gap, or document why the mutation is equivalent or outside the contract. Do not assert a universal coverage percentage from this audit. Its generated mutation set does not cover every conceivable semantic defect.
 

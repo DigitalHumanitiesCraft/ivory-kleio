@@ -8,7 +8,7 @@ Ivory KLEIO investigates how source evidence, historical context and uncertainty
 
 ## Current status
 
-This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and how such claims depend on or exclude each other. Ten cases on dating, money, identity, contradiction, absence, changing terms, transmission, material evidence, linked hypotheses and revision test it. All but one are invented. A query language, storage for large collections and the agent harness remain unimplemented. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
+This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and the rules by which people draw conclusions. It answers a question separately for every combination of open readings that can hold together. [Difficult cases](research-artefacts/cases/catalogue/README.md) on texts, places, events, quantities and theory test it. All but one are invented. Storage for large collections and the agent harness remain unimplemented. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
 
 Start with the [scientific one-pager](research-artefacts/ivory-kleio-proposal.md) for the argument, the [knowledge index](knowledge/INDEX.md) for maintained documentation, or the [work plan](knowledge/plan.md) for next work.
 
@@ -50,15 +50,15 @@ The [architecture](knowledge/architecture.md) describes these boundaries. The ge
 
 ## Prototype and website
 
-[Core model](knowledge/core-model.md) describes the prototype. From a checkout with rustup installed, write the ten cases into a database and ask it a question:
+[Core model](knowledge/core-model.md) describes the prototype and [Notation](knowledge/notation.md) how records and questions are written. From a checkout with rustup installed, store the case of a disputed fire and ask when the town burned:
 
 ```sh
-cargo run --locked --bin ivory -- demo target/demo.ivory
-cargo run --locked --bin ivory -- claims target/demo.ivory entity:johann-meier died
-cargo run --locked --bin ivory -- why target/demo.ivory workshop-closed
+cargo run --locked --bin ivory -- load cases/quantities-3-fire.ivory target/fire.ivory-db
+cargo run --locked --bin ivory -- ask target/fire.ivory-db "find ?day where fire date ?day" --at 2
+cargo run --locked --bin ivory -- check cases/quantities-3-fire.ivory
 ```
 
-The answer names the interpretations it rests on, and `why` shows their grounds, their traces and what depends on them.
+The answer names the readings under which each date follows and the interpretations it rests on. `check` asks the questions written in the file and compares the answers with the expected ones.
 
 An [earlier experiment](knowledge/temporal-specification.md) is a Rust reference model for the temporal example. It retains source wording and interpretation, answers one year-membership query with a structured explanation, and preserves the result through JSON save and reload.
 
@@ -80,7 +80,8 @@ The website presents the project as a research specification, with precise state
 |---|---|
 | [knowledge/](knowledge/INDEX.md) | Maintained purpose, requirements, architecture, website brief, design, method and work continuity |
 | [research-artefacts/](research-artefacts/) | Scientific proposal, source inventory, reading notes and acceptance cases |
-| [src/](src/) | Rust kernel, kinds of value, acceptance cases and the earlier temporal model |
+| [src/](src/) | Rust kernel and the earlier temporal model |
+| [cases/](cases/) | Records, questions and expected answers for the prototype |
 | [src/bin/ivory.rs](src/bin/ivory.rs) | Command line access to a database file |
 | [src/bin/ivory-temporal.rs](src/bin/ivory-temporal.rs) | Executable save, reopen and query program |
 | [tests/](tests/) | Deterministic contract, model-space, reference-file and process tests |

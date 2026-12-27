@@ -208,6 +208,19 @@ impl Reader {
         if self.keyword("distinct") {
             return Ok(Claim::Distinct(self.names()?));
         }
+        if self.keyword("complete")
+            && let Ok(subject) = self.subject()
+            && let Ok(property) = self.word()
+            && let Ok(Expression::Term(value)) = self.expression()
+            && self.at == self.tokens.len()
+        {
+            return Ok(Claim::Complete {
+                subject,
+                property,
+                value,
+            });
+        }
+        self.at = start;
         let denied = self.keyword("not");
         let subject = self.subject()?;
         let property = self.word()?;
@@ -293,6 +306,14 @@ impl Reader {
         Ok(found)
     }
 
+    fn context(&mut self) -> Read<Option<Id>> {
+        if self.keyword("within") {
+            self.name().map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
     fn condition(&mut self) -> Read<Condition> {
         let named = matches!(self.tokens.get(self.at + 1), Some(Token::Sign(":=")));
         if named {
@@ -313,6 +334,7 @@ impl Reader {
                     result,
                     item,
                     property,
+                    within: self.context()?,
                     of: self.inner()?,
                 });
             }
@@ -324,11 +346,7 @@ impl Reader {
             let subject = self.subject()?;
             let property = self.word()?;
             let value = self.expression()?;
-            let within = if self.keyword("within") {
-                Some(self.name()?)
-            } else {
-                None
-            };
+            let within = self.context()?;
             return Ok(Condition::Stated {
                 subject,
                 property,
@@ -511,7 +529,7 @@ impl Reader {
     }
 }
 
-fn number(text: &str) -> Read<Number> {
+pub(crate) fn number(text: &str) -> Read<Number> {
     let wrong =
         || format!("{text:?} is not a number. A date needs its style, as in {text} @modern");
     if let Some((above, below)) = text.split_once('/') {
@@ -573,7 +591,7 @@ pub fn show(value: &Value) -> String {
         Value::Text(text) => format!("{text:?}"),
         Value::Thing(id) => id.to_string(),
         Value::Quantity { number, unit } => {
-            let shown = extent(number, |number| number.to_string());
+            let shown = extent(number, show_number);
             match unit {
                 Some(unit) => format!("{shown} [{unit}]"),
                 None => shown,
@@ -618,6 +636,23 @@ pub fn show(value: &Value) -> String {
             format!("absent {}", name.map_or("", |(name, _)| name))
         }
         Value::Unknown => "unknown".into(),
+    }
+}
+
+/// Writes a number as a decimal if that is exact, otherwise as a fraction.
+pub(crate) fn show_number(number: Number) -> String {
+    let scale = [10, 100, 1000]
+        .into_iter()
+        .find(|scale| scale % number.denom() == 0);
+    match (scale, number.numer().checked_mul(scale.unwrap_or(1))) {
+        (Some(scale), Some(scaled)) if !number.is_integer() => {
+            let digits = scale.ilog10() as usize;
+            let shown = (scaled / number.denom()).unsigned_abs();
+            let sign = if scaled < 0 { "-" } else { "" };
+            let scale = scale as u64;
+            format!("{sign}{}.{:0digits$}", shown / scale, shown % scale)
+        }
+        _ => number.to_string(),
     }
 }
 
@@ -708,7 +743,7 @@ pub fn show_gap(gap: &Gap) -> String {
         Gap::StyleOfDating(style) => {
             format!("calendar or beginning of the year of {style} is not established")
         }
-        Gap::NoSuchDate(id) => format!("the date of {id} does not exist in its style of dating"),
+        Gap::NoSuchDate(date) => format!("{} does not exist in its style of dating", show(date)),
         Gap::Incomparable(a, b) => format!("{} and {} cannot be compared", show(a), show(b)),
         Gap::Incalculable(a, b) => format!("{} and {} cannot be combined", show(a), show(b)),
         Gap::NothingFound => "nothing was found to count or add".into(),

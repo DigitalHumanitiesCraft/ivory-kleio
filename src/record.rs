@@ -179,6 +179,8 @@ pub enum Condition {
         result: String,
         item: Term,
         property: String,
+        /// The value of the property has to apply in this context.
+        within: Option<Id>,
         of: Vec<Condition>,
     },
 }
@@ -207,6 +209,14 @@ pub enum Claim {
     /// No two of these are the same thing. Without such a claim, two names may
     /// belong to one thing, and the kernel neither counts nor adds them as two.
     Distinct(BTreeSet<Id>),
+    /// Everything of this kind is recorded, for instance every member of a guild.
+    /// What is not recorded is then denied. Only such a claim turns silence into
+    /// evidence, and the denial rests on it.
+    Complete {
+        subject: Term,
+        property: String,
+        value: Term,
+    },
 }
 
 /// The act by which an agent makes claims on the basis of traces, of other

@@ -18,6 +18,8 @@ pub enum Perspective {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unusable {
     Withdrawn,
+    /// The question asks what follows without it.
+    SetAside,
     NotAdopted,
     SupersededBy(Id),
     PremiseUnusable(Id),
@@ -38,6 +40,11 @@ pub struct View<'a> {
 
 impl<'a> View<'a> {
     pub fn new(state: &'a State, perspective: &Perspective) -> Self {
+        Self::without(state, perspective, &BTreeSet::new())
+    }
+
+    /// The view that would result if these interpretations had been withdrawn.
+    pub fn without(state: &'a State, perspective: &Perspective, set_aside: &BTreeSet<Id>) -> Self {
         let mut unusable: BTreeMap<Id, Unusable> = BTreeMap::new();
         let mut verdicts: BTreeMap<&Id, Verdict> = BTreeMap::new();
         for decision in state.decisions() {
@@ -60,6 +67,7 @@ impl<'a> View<'a> {
         for interpretation in state.interpretations().rev() {
             let id = &interpretation.id;
             let reason = match (perspective, verdicts.get(id)) {
+                _ if set_aside.contains(id) => Some(Unusable::SetAside),
                 (_, Some(Verdict::Withdraw)) => Some(Unusable::Withdrawn),
                 (Perspective::AdoptedBy(_), verdict) if verdict != Some(&Verdict::Adopt) => {
                     Some(Unusable::NotAdopted)

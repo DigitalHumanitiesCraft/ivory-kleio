@@ -33,14 +33,8 @@ claim R2 by A from S6.a because "Jörg is his legitimate son, and the Jörg Beck
 claim Widow by A from S1.a, S2.a because "The entry shows her as a widow holding the right"
   Els widow_of Hans
   Els held_as_widow_on 1509-05-02 @modern
-  ?x widow_right_of ?w if ?w held_as_widow_on ?d, ?x falls_on ?d
 claim R6 by A from S5.a because "The guild applied the ordinance in practice"
-  ?x widow_right_of ?w if ?x falls_on ?d, ?w held_as_widow_on ?s, ?s <= ?d, ?m bride ?w, ?m date ?e, ?d < ?e
-  not ?x widow_right_of ?w if ?x falls_on ?d, ?m bride ?w, ?m date ?e, ?d >= ?e
-claim Asked by A assumed because "The days asked about"
-  day_1509 falls_on 1509-05-02 @modern
-  day_1510 falls_on 1510-06-01 @modern
-  day_1511 falls_on 1511-11-11 @modern
+  ?w lost_widow_right ?d if ?m bride ?w, ?m date ?d
 commit "before"
 
 source S3 synthetic "Tax book, 11 November 1511"
@@ -102,11 +96,11 @@ ask "3. Was Ursel related to Bartli by blood?" at "after"
   -> Full or Half: yes
   -> Step: denied
 ask "4. Did Els hold the guild right as a widow on 2 May 1509?" at "after"
-  whether day_1509 widow_right_of Els
-  -> always: yes because Asked Modern Widow
+  whether Els held_as_widow_on 1509-05-02 @modern
+  -> always: yes because Modern Widow
 ask "4. Did Els hold the guild right as a widow on 1 June 1510?" at "after"
-  whether day_1510 widow_right_of Els
-  -> always: possibly; possibly not
+  whether Els held_as_widow_on ?a, ?a <= 1510-06-01 @modern, Els lost_widow_right ?b, ?b > 1510-06-01 @modern
+  -> always: possibly
 ask "4. Did Els hold the guild right as a widow on 11 November 1511?" at "after"
-  whether day_1511 widow_right_of Els
-  -> always: denied because Asked Modern R6 R7 Widow
+  whether Els held_as_widow_on ?a, ?a <= 1511-11-11 @modern, Els lost_widow_right ?b, ?b > 1511-11-11 @modern
+  -> always: no because Modern R6 R7 Widow

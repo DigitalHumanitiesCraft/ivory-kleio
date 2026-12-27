@@ -64,10 +64,11 @@ Every id is used once in a script, across all kinds of record. Ids and names beg
 | `not subject property value` | It does not have this value. |
 | `... within law` | Limited to a context. It also applies in contexts that belong to it. |
 | `statement if condition, condition` | A rule. If all conditions hold, so does the statement. |
-| `single date` | The property has one value for each subject. Ranges stated for it narrow each other, and other values contradict each other. |
+| `single date` | The property has one value for each subject. Ranges stated for it narrow each other, and values that cannot be reconciled contradict each other. Two names do so only if someone says that they belong to two things. |
 | `distinct a, b, c` | No two of these names belong to one thing. |
 | `a is b` | Both names belong to one thing. What is stated of one is found for the other. |
 | `not a is b` | They belong to two things. |
+| `complete ?x member dyers` | Everything that fits this pattern is recorded. What is not recorded is denied, and the denial rests on this claim. Without such a claim silence says nothing. |
 
 ## Values
 
@@ -92,15 +93,15 @@ Conditions are evaluated from left to right, so a variable needs a value before 
 | Form | Meaning |
 |---|---|
 | `?x father ?y` | Finds everything stated or derived. Variables take any value. |
-| `not ?x father ?y` | Finds stated or derived denials. Silence is never a denial. |
+| `not ?x father ?y` | Finds stated or derived denials. If the names are known, it also finds what is missing in a record claimed to be `complete`. |
 | `?x price ?n [lb]` | Finds amounts in this unit and takes the bare number |
 | `?x owner ?y within law` | Finds what applies in this context. Without `within`, everything is found, and the answer names the contexts to which it is limited. |
 | `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible. |
 | `?n := ?a * ?b` | Names a calculated value |
-| `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. |
-| `?n := sum ?x price of (...)` | Sum of a property over the different things found. It is refused if a value is missing or two names may belong to one thing. |
+| `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. |
+| `?n := sum ?x price of (...)` | Sum of a property over the different things found, with its unit. It is refused if a value is missing, if two names may belong to one thing, or if nothing is found. `sum ?x price within law of (...)` takes the values that apply in a context. |
 
-Calculations use `+`, `-`, `*`, `/`, brackets and the following functions. The units `day` and `year` can be added to dates, for instance `?d + 2 [day]`. The difference of two dates is counted in `[day]`. A unit after a product counts the whole product. To convert units, multiply the bare numbers and give the new unit: `?x worth ?n * ?r [d] if ?x price ?n [lb], lb pence ?r`.
+Calculations use `+`, `-`, `*`, `/`, brackets and the following functions. The units `day` and `year` can be added to dates, for instance `?d + 2 [day]`. The difference of two dates is counted in `[day]`. A unit after a product counts the whole product. After a sum or difference it belongs to the last number, so `(?a - ?b) [lb]` needs its brackets. To convert units, multiply the bare numbers and give the new unit: `?x worth ?n * ?r [d] if ?x price ?n [lb], lb pence ?r`.
 
 | Function | Meaning |
 |---|---|
@@ -122,7 +123,7 @@ ask "1. Who bought the mill?" at "before" as A
   -> gap: S3 and S4 might be one thing
 ```
 
-`at` names the commit after which the question is asked. `as` asks in the view of an agent and can be left out. `whether` instead of `find ... where` asks if the conditions are met, and is answered with `yes`, `possibly`, `no` or `denied`.
+`at` names the commit after which the question is asked. `as` asks in the view of an agent. This view contains what the agent adopted and nothing else. Own claims have to be adopted as well, because an author can put forward readings without deciding for one. `without R3, R4` asks what would follow if these interpretations had been withdrawn. Both can be left out. `whether` instead of `find ... where` asks if the conditions are met, and is answered with `yes`, `possibly`, `no` or `denied`.
 
 Each expected line gives one outcome. Before the colon stand the picks under which it follows, joined with `+`, or `always` if no open choice matters. Several combinations with one outcome are joined with `or`. Picks that follow from others can be left out, as long as the line names all combinations of the outcome and no others. `neither R5 R6` means that no member of an open choice holds. After the colon stands what was found, with several findings separated by semicolons.
 
@@ -131,8 +132,10 @@ Each expected line gives one outcome. Before the colon stand the picks under whi
 | `?who = hospital` | Certain under these picks |
 | `possibly ?who = hospital` | Depends on numbers or dates that are not known exactly |
 | `not ?who = hospital` | Denied |
-| `no`, `no ?a = ...` | A comparison in the question is certainly false |
+| `no`, `no ?a = ...` | Everything recorded that comes into question certainly fails one of the conditions. If something remains of which nothing is known, the answer is `nothing`. |
 | `nothing` | The database has no answer. This says nothing about the past. |
 | `... within law` | Limited to these contexts |
 
-All outcomes must be listed. Lines with `contradiction:` and `gap:` and the reasons after `because` are compared where they are given. A question about a name that no record mentions is refused with `refused: no record mentions ...`.
+Numbers are shown as decimals where that is exact. Each finding names the interpretations it rests on, with alternatives joined by `or`. A count or sum rests on everything that was counted. If ranges narrow each other, the finding rests on all of them, even where one alone would be enough.
+
+All outcomes must be listed. Lines with `contradiction:` and `gap:` and the reasons after `because` are compared where they are given. Reasons have to be one of the alternatives, complete and without additions. A question about a name that no record mentions is refused with `refused: no record mentions ...`.

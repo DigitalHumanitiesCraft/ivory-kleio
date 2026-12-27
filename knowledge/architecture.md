@@ -13,22 +13,23 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-09-17
+updated: 2026-12-27
 related: [specification, temporal-specification, research-methodology, testing]
 ---
 
 # Architecture
 
-The Rust library contains a prototype of the general historical kernel with durable storage and the earlier temporal experiment. A query language, storage for large collections and the agent harness remain proposed components. The documentation website is implemented with Astro and Starlight.
+The Rust library contains a prototype of the general historical kernel with durable storage and a query notation, and the earlier temporal experiment. Storage for large collections and the agent harness remain proposed components. The documentation website is implemented with Astro and Starlight.
 
 ## Components
 
 | Component | Responsibility | State |
 |---|---|---|
 | Temporal reference model | Synthetic year interpretations, validated possibility queries and JSON snapshots | Implemented |
-| General historical kernel | Traces, statements, interpretations, contexts and relations, with exchangeable kinds of value | Prototype |
+| General historical kernel | Claims with grounds, disputable rules, alternatives, contradictions and reasons | Prototype |
 | Persistence | Append-only file with atomic commits, revisions and recovery | Prototype |
-| Query language and indexes | Questions as text and efficient access to large collections | Proposed |
+| Query notation | Records and questions as text | Prototype |
+| Indexes | Efficient access to large collections | Proposed |
 | Agent harness | Context selection, typed tool calls, workflow state and recorded feedback | Proposed |
 | LLM | Candidate interpretations, query plans and explanations | Proposed integration |
 | Research interface | Source inspection, alternatives and scholarly decisions | Proposed |
@@ -46,21 +47,26 @@ The relationships between token, interpretation, assertion and entity remain res
 
 ## Kernel prototype
 
-[Core model](core-model.md) owns the meaning of records and answers. The code separates four concerns.
+[Core model](core-model.md) owns the meaning of records and answers, [Notation](notation.md) their written form.
 
 | Module | Responsibility |
 |---|---|
-| `kernel::model` | Record types and the trait `ValueKind` |
-| `kernel::state` | Content at one revision and the rules a record must meet |
-| `kernel::view` | Reading under a perspective, consistency and supports |
-| `kernel::store` | Commits, revisions and the file |
-| `values` | Kinds of value and their operations, built on the public kernel interface |
+| `record` | What is stored |
+| `state` | Content at one revision and the conditions a record must meet |
+| `store` | Commits, revisions and the file |
+| `view` | Which interpretations and alternatives count for whom |
+| `evaluate` | What follows from interpretations taken to hold, with reasons and contradictions |
+| `answer` | What matters for a question, the combinations of alternatives, and their summary |
+| `extent`, `calendar`, `value` | Sets of possible numbers, day numbers and values |
+| `text`, `script` | The notation, and files with records, questions and expected answers |
 
-The kernel depends on no kind of value. A test instantiates it with a minimal one. Adding a kind means a new module under `values` and a variant in `Value`.
+Evaluation derives facts by applying every rule until nothing changes. Rules that count, or that conclude from what a complete record lacks, wait until everything they look at has been derived, and a rule that would count its own result is refused. Each fact keeps the smallest sets of interpretations that lead to it, as in systems that maintain assumptions.
+
+A question is evaluated twice. A first pass replaces every number and date by an unknown one and takes all alternatives together. It decides which interpretations and alternatives can matter, and is meant to err only by including too many. The exact pass then runs once for each combination of the alternatives that matter. The number of combinations is limited, and a question that exceeds the limit is refused.
 
 The file is text. Its first line names format and version, and each further line is one commit in JSON, written and synchronised before the commit is acknowledged. An unfinished last line is removed on opening, and any other damage is reported without repair. The file is locked while it is open. An embedded storage engine such as redb was considered and set aside, because the prototype reads everything into memory and needs only an ordered, atomic append. It becomes useful with indexes and collections that exceed memory.
 
-Amounts use exact fractions from `num-rational`, because sums of pence and dollars are not exact in floating point.
+Numbers are exact fractions from `num-rational`, because sums of pence and dollars are not exact in floating point.
 
 ## Temporal reference model
 
@@ -97,7 +103,9 @@ Shared Astro components and a custom stylesheet implement the specification layo
 |---|---|
 | `knowledge/` | Maintained project knowledge |
 | `research-artefacts/` | Corpus, proposal, reading notes and acceptance cases |
-| `src/` | Rust temporal reference model |
+| `src/` | Rust kernel prototype and temporal reference model |
+| `src/bin/ivory.rs` | Command line of the prototype |
+| `cases/` | Records, questions and expected answers in the notation |
 | `src/bin/ivory-temporal.rs` | File-based save, reopen and query program |
 | `tests/` | Contract, finite-model, fixed-reference and actual process checks |
 | `tests/fixtures/` | Frozen inputs and independently authored expected results |

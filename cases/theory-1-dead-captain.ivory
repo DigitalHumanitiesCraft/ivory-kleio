@@ -91,14 +91,10 @@ ask "2. Who of those present did not know? Research in 1961" at "1961"
 ask "2. Did the mayor know? Research in 2009" at "2009" as Tarrach
   whether meeting informed_member Ostertag
   -> always: yes because Calendar Minute R5 R6 W3
-ask "2. Did Kern know? Research in 2009" at "2009" as Tarrach
-  whether Kern knew_at meeting
-  -> R7: denied
-  -> R8: yes
-ask "2. Did Lutz know? Research in 2009" at "2009" as Tarrach
-  whether Lutz knew_at meeting
-  -> R7: denied
-  -> R8: yes
+ask "2. Who knew at the meeting? Research in 2009" at "2009" as Tarrach
+  find ?who where ?who knew_at meeting
+  -> R7: ?who = Ostertag; not ?who = Kern; not ?who = Lutz
+  -> R8: ?who = Ostertag; ?who = Kern; ?who = Lutz
 ask "2. Did the council as a body not know? Research in 2009" at "2009" as Tarrach
   whether council knew_at meeting
   -> always: nothing

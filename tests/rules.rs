@@ -836,7 +836,7 @@ commit "all"
 ask "no such day" at "all"
   whether a date ?d, ?d = ?d
   -> always: nothing
-  -> gap: the date of a does not exist in its style of dating
+  -> gap: 1345-02-29 @modern does not exist in its style of dating
 "#
     ));
 }
@@ -875,6 +875,359 @@ ask "did he" at "all"
 ask "who said it" at "all"
   find ?who where ?who said ?q, ?q reports_subject haan, ?q reports_property "burned", ?q reports_value barn, ?q reports_denial "no"
   -> always: ?who = barbara
+"#,
+    );
+}
+
+#[test]
+fn a_date_can_be_written_in_a_rule_or_a_question() {
+    let styles = r#"
+claim Styles by A assumed because "g"
+  modern calendar "julian"
+  modern year_begins "01-01"
+"#;
+    holds(&format!(
+        r#"{styles}
+claim R by A from t because "g"
+  a date 1400-05-01 @modern
+  ?x early yes if ?x date ?d, ?d < 1450 @modern
+  a closed span(?d, 1410 @modern) if a date ?d
+commit "all"
+ask "in a comparison" at "all"
+  find ?x where ?x date ?d, ?d < 1500-01-01 @modern
+  -> always: ?x = a because R Styles
+ask "as a value" at "all"
+  whether a date 1400-05-01 @modern
+  -> always: yes because R Styles
+ask "in a rule" at "all"
+  find ?x where ?x early yes
+  -> always: ?x = a because R Styles
+ask "in a conclusion" at "all"
+  find ?d where a closed ?d
+  -> always: ?d = 1400-05-01..1410-12-31
+"#
+    ));
+    holds(
+        r#"
+claim R by A from t because "g"
+  a date 1400-05-01 @modern
+commit "all"
+ask "unknown style" at "all"
+  find ?x where ?x date ?d, ?d < 1500-01-01 @modern
+  -> always: nothing
+  -> gap: calendar or beginning of the year of modern is not established
+"#,
+    );
+}
+
+#[test]
+fn a_date_that_does_not_matter_changes_nothing() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a colour red
+  a date 1400 @modern
+claim R2 by A from t because "g"
+  a colour red
+choice C by A one of R1, R2 because "g"
+commit "all"
+ask "colour" at "all"
+  find ?x where a colour ?x
+  -> always: ?x = red because R1
+"#,
+    );
+}
+
+#[test]
+fn difference_is_found_from_both_sides() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  not a is b
+  b is x
+  distinct c, d
+  ?y other yes if ?y named ?z, not ?y is a
+  b named "b"
+commit "all"
+ask "as written" at "all"
+  whether a is b
+  -> always: denied
+ask "turned round" at "all"
+  whether b is a
+  -> always: denied
+ask "by another name" at "all"
+  whether a is x
+  -> always: denied
+ask "from a list" at "all"
+  whether d is c
+  -> always: denied
+ask "in a rule" at "all"
+  whether b other yes
+  -> always: yes
+ask "not said" at "all"
+  whether a is c
+  -> always: nothing
+"#,
+    );
+}
+
+/// The order of the names must not change how many things are known to differ.
+#[test]
+fn a_count_does_not_depend_on_names() {
+    for open in ["a", "z"] {
+        holds(&format!(
+            r#"
+claim R1 by A from t because "g"
+  distinct m, n, o
+  m kind mill
+  n kind mill
+  o kind mill
+  {open} kind mill
+commit "all"
+ask "all" at "all"
+  find ?n where ?n := count ?x of (?x kind mill)
+  -> always: ?n = 3..4
+"#
+        ));
+    }
+}
+
+/// Two names for the holder of one office are no contradiction as long as nobody
+/// says that they belong to two people.
+#[test]
+fn a_single_value_with_two_names_stays_open() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  office holder kolb
+  office holder zeidler
+claim One by A assumed because "g"
+  single holder
+commit "open"
+claim R2 by A from t because "g"
+  distinct kolb, zeidler
+commit "two people"
+ask "open" at "open"
+  find ?x where office holder ?x
+  -> always: ?x = kolb; ?x = zeidler
+  -> gap: kolb and zeidler might be one thing
+ask "two people" at "two people"
+  find ?x where office holder ?x
+  -> contradiction: One R1 R2
+"#,
+    );
+}
+
+#[test]
+fn what_is_certain_rules_out_what_is_only_possible() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a n 1..5
+  ?x size large if ?x n ?n, ?n > 3
+claim R2 by A from t because "g"
+  not a size large
+commit "all"
+ask "size" at "all"
+  whether a size large
+  -> always: denied because R2
+"#,
+    );
+}
+
+/// Silence counts only where someone claims that the record is complete, and only
+/// as long as that claim stands.
+#[test]
+fn silence_of_a_complete_record_denies() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  kolb member dyers
+  haan member dyers
+claim R2 by B from t because "g"
+  zeidler member dyers
+claim R3 by B from t because "g"
+  zeidler lives_in town
+  bader member coopers
+choice C by B at most one of R2, R3 because "g"
+claim List by A from t because "The leaves are numbered without a gap"
+  complete ?x member dyers
+claim W by A assumed because "g"
+  ?x outsider yes if ?x lives_in town, not ?x member dyers
+commit "complete"
+withdraw List by A because "g"
+commit "not complete"
+ask "listed" at "complete"
+  whether kolb member dyers
+  -> always: yes
+ask "missing in the list" at "complete"
+  whether zeidler member dyers
+  -> R2: yes
+  -> R3 or neither R2 R3: denied because List
+ask "a conclusion from silence" at "complete"
+  whether zeidler outsider yes
+  -> R3: yes because List R3 W
+  -> R2 or neither R2 R3: nothing
+ask "another list" at "complete"
+  whether kolb member coopers
+  -> always: nothing
+ask "without the claim" at "not complete"
+  whether zeidler outsider yes
+  -> always: nothing
+"#,
+    );
+    // Another name may turn up later as a name of someone who is listed.
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  kolb member dyers
+  z lives_in town
+  complete ?x member dyers
+commit "two names"
+claim R2 by A from t because "g"
+  z is kolb
+commit "one man"
+ask "two names" at "two names"
+  whether z member dyers
+  -> always: denied
+ask "one man" at "one man"
+  whether z member dyers
+  -> always: yes
+"#,
+    );
+    // Concluding membership from missing membership has no stable answer.
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  z lives_in town
+  complete ?x member dyers
+  ?x member dyers if ?x lives_in town, not ?x member dyers
+commit "all"
+ask "circle" at "all"
+  whether z member dyers
+  -> refused: a rule counts what depends on its own result
+"#,
+    );
+}
+
+#[test]
+fn zero_needs_a_reason() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a n 1
+  b n 2
+  not c member guild
+claim R2 by A from t because "g"
+  complete ?x member dyers
+  complete zeidler journeyman ?x
+commit "all"
+ask "all excluded by comparison" at "all"
+  find ?n where ?n := count ?x of (?x n ?m, ?m > 3)
+  -> always: ?n = 0 because R1
+ask "all excluded by denial" at "all"
+  find ?n where ?n := count ?x of (?x member guild)
+  -> always: ?n = 0 because R1
+ask "complete" at "all"
+  find ?n where ?n := count ?x of (zeidler journeyman ?x)
+  -> always: ?n = 0 because R2
+ask "somebody else" at "all"
+  find ?n where ?n := count ?x of (a journeyman ?x)
+  -> always: nothing
+  -> gap: nothing was found to count or add
+"#,
+    );
+}
+
+#[test]
+fn a_sum_can_be_taken_within_a_context() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a size 3 within law
+  a size 5 within custom
+  b size 4 within law
+  distinct a, b
+commit "all"
+ask "in law" at "all"
+  find ?n where ?n := sum ?x size within law of (?x size ?any within law)
+  -> always: ?n = 7
+ask "everywhere" at "all"
+  find ?n where ?n := sum ?x size of (?x size ?any within law)
+  -> always: nothing
+  -> gap: 4 without a
+"#,
+    );
+}
+
+#[test]
+fn a_question_can_set_an_interpretation_aside() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by A from t replaces R1 because "g"
+  a p two
+claim R3 by A given R2 because "g"
+  a q three
+commit "all"
+ask "as recorded" at "all"
+  find ?x where a q ?x
+  -> always: ?x = three
+ask "without a premise" at "all" without R2
+  find ?x where a q ?x
+  -> always: nothing
+ask "what it replaced" at "all" without R2
+  find ?x where a p ?x
+  -> always: ?x = one
+ask "no such interpretation" at "all" without R9
+  find ?x where a p ?x
+  -> refused: no record mentions R9
+"#,
+    );
+}
+
+/// With several conditions a denial answers the question as a whole.
+#[test]
+fn a_denied_condition_makes_the_answer_no() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+  not a q b
+commit "all"
+ask "both" at "all"
+  whether a p b, a q b
+  -> always: no because R1
+"#,
+    );
+}
+
+/// "No" needs a reason for every candidate. One of which nothing is known leaves
+/// the question open.
+#[test]
+fn one_failing_candidate_is_not_a_no() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  term_1 year 1430
+  term_2 year 1431
+  term_1 holder kolb
+  book since 1612
+commit "all"
+ask "another term" at "all"
+  whether ?t year ?y, ?y = 1431, ?t holder kolb
+  -> always: nothing
+ask "counted" at "all"
+  find ?n where ?n := count ?t of (?t year ?y, ?y = 1431, ?t holder kolb)
+  -> always: nothing
+  -> gap: nothing was found to count or add
+ask "every term" at "all"
+  whether ?t year ?y, ?y = 1440, ?t holder kolb
+  -> always: no because R1
+ask "an owner before the book existed" at "all"
+  whether book since ?a, ?a <= 1590, ?who holder book
+  -> always: no because R1
 "#,
     );
 }

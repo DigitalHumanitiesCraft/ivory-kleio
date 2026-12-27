@@ -30,7 +30,6 @@ claim Summer by A assumed because "Summer is taken as June to August"
   ?b date 1388-06-01..1388-08-31 @modern if ?b season summer_1388
 claim DifferentDays by A assumed because "Burnings on two days more than a month apart are two events"
   not ?a is ?b if ?a burned Oberrode, ?b burned Oberrode, ?a date ?d, ?b date ?e, ?e > ?d + 31 [day]
-  not ?b is ?a if ?a burned Oberrode, ?b burned Oberrode, ?a date ?d, ?b date ?e, ?e > ?d + 31 [day]
 claim OneDeath by A assumed because "The same men die in one event only"
   ?a is ?b if ?men died_in ?a, ?men died_in ?b
 claim Annals by A from S1.a because "Reading of the entry"

@@ -25,6 +25,8 @@ claim Usage by Editor from S1.a, S2.a because "What each book says about its own
   millers_book korn_means spelt
 claim Meaning by Editor assumed because "A word means what it means in the usage that it follows"
   ?entry grain ?grain if ?entry word korn, ?entry follows ?usage, ?usage korn_means ?grain
+  not ?entry grain rye if ?entry grain spelt
+  not ?entry grain spelt if ?entry grain rye
 claim Entries by Editor from S3.a, S4.a, S5.a because "The entries as written"
   entry_S3 in_book rent_book
   entry_S3 word korn
@@ -49,6 +51,7 @@ claim W1 by Tollmar assumed because "Both books use the same Malter"
 claim W2 by Tollmar assumed because "Folios 8 and 9 contain only the entries S3 and S5"
   entry_S3 on_leaves folios_8_and_9
   entry_S5 on_leaves folios_8_and_9
+  complete ?entry on_leaves folios_8_and_9
 claim R1 by Tollmar from S3.a, S1.a because "The word follows the rule of the book"
   entry_S3 follows rent_book
 claim R2 by Tollmar from S4.a, S2.a because "The word follows the miller's own usage"
@@ -76,10 +79,13 @@ ask "1. How much rye do folios 8 and 9 record?" at "before S7"
   find ?rye where ?rye := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain rye)
   -> R4: ?rye = 5 [malter]
   -> R5: ?rye = 8 [malter]
-# Not covered: question 1 in its direct form for spelt under R5. The expected answer is 0. A sum
-# over no entries is answered with `nothing`, and W2, that the leaves hold no other entries, cannot
-# be stated so that it makes the sum complete. The question below subtracts the rye from the whole.
-ask "1. How much is recorded that is not rye?" at "before S7"
+ask "1. How many entries record spelt?" at "before S7"
+  find ?n where ?n := count ?e of (?e on_leaves folios_8_and_9, ?e grain spelt)
+  -> R4: ?n = 1
+  -> R5: ?n = 0
+# A sum over no entries is answered with `nothing` even where their number is known to be 0, so
+# the quantity of spelt is what remains of the whole without the rye.
+ask "1. How much spelt do they record?" at "before S7"
   find ?spelt where ?all := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain ?any), ?rye := sum ?f quantity of (?f on_leaves folios_8_and_9, ?f grain rye), ?spelt := ?all - ?rye
   -> R4: ?spelt = 3 [malter]
   -> R5: ?spelt = 0 [malter]
@@ -106,7 +112,7 @@ ask "5. Which grain in which entry of the rent book?" at "S7"
   -> always: ?e = entry_S3, ?grain = rye; ?e = entry_S5, ?grain = spelt
 ask "5. Why spelt in S5?" at "S7"
   find ?grain where entry_S5 grain ?grain
-  -> always: ?grain = spelt because Entries Meaning R1 R6 Slip Usage W2
+  -> always: not ?grain = rye; ?grain = spelt because Entries Meaning R1 R6 Slip Usage W2
 ask "5. Question 2 again" at "S7"
   find ?n where ?n := sum ?e quantity of (?e on_leaves folios_8_and_9, ?e grain ?any)
   -> always: ?n = 8 [malter]

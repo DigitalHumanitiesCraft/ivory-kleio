@@ -158,7 +158,7 @@ pub struct Row {
 pub enum Gap {
     /// The calendar or the beginning of the year is not established.
     StyleOfDating(Id),
-    NoSuchDate(Id),
+    NoSuchDate(Value),
     /// Different units, or values of different kinds.
     Incomparable(Value, Value),
     Incalculable(Value, Value),
@@ -190,11 +190,26 @@ pub struct Evaluator<'a> {
     levels: usize,
     singles: BTreeMap<&'a str, Reasons>,
     distinct: Vec<(&'a BTreeSet<Id>, Reasons)>,
+    complete: Vec<Complete<'a>>,
     base: Vec<Fact>,
 }
 
+/// Everything that fits this pattern is recorded.
+#[derive(Clone)]
+struct Complete<'a> {
+    subject: &'a Term,
+    property: &'a str,
+    value: &'a Term,
+    reasons: Reasons,
+}
+
+/// What is stated about each style of dating, by style and property.
+type Styles = BTreeMap<(Id, String), Vec<(String, Reasons)>>;
+
 pub struct Model<'a> {
     state: &'a State,
+    complete: Vec<Complete<'a>>,
+    styles: Styles,
     exact: bool,
     pub facts: Vec<Fact>,
     index: BTreeMap<(String, bool), Vec<usize>>,
@@ -216,6 +231,7 @@ impl<'a> Evaluator<'a> {
             levels: 0,
             singles: BTreeMap::new(),
             distinct: Vec::new(),
+            complete: Vec::new(),
             base: Vec::new(),
         };
         for (id, statement) in state.reported() {
@@ -259,6 +275,16 @@ impl<'a> Evaluator<'a> {
                         found.singles.insert(property, joined);
                     }
                     Claim::Distinct(things) => found.distinct.push((things, reasons.clone())),
+                    Claim::Complete {
+                        subject,
+                        property,
+                        value,
+                    } => found.complete.push(Complete {
+                        subject,
+                        property,
+                        value,
+                        reasons: reasons.clone(),
+                    }),
                 }
             }
         }
@@ -268,7 +294,8 @@ impl<'a> Evaluator<'a> {
         Ok(found)
     }
 
-    /// A rule that counts has to wait until everything it counts is complete.
+    /// A rule that counts, or that concludes from what is missing in a complete
+    /// record, has to wait until everything it looks at has been derived.
     fn order_rules(&mut self) -> Result<(), Endless> {
         let uses: Vec<(&str, Vec<(&str, bool)>)> = self
             .rules
@@ -276,7 +303,7 @@ impl<'a> Evaluator<'a> {
             .map(|(rule, ..)| {
                 // Sameness and styles of dating can affect every fact.
                 let mut used = vec![(IS, false), (CALENDAR, false), (YEAR_BEGINS, false)];
-                properties(&rule.conditions, false, &mut used);
+                properties(&rule.conditions, false, &self.complete, &mut used);
                 (rule.property.as_str(), used)
             })
             .collect();
@@ -362,10 +389,11 @@ impl<'a> Evaluator<'a> {
                 holds: Holds::Yes,
                 reasons: reasons.clone(),
             };
-            for row in model.solve(&rule.conditions, vec![start], false, gaps) {
+            for mut row in model.solve(&rule.conditions, start, gaps) {
+                let conclusion = model.settle(&rule.value, &mut row);
                 let (Some(Value::Thing(subject)), Some(value)) = (
                     model.term(&rule.subject, &row),
-                    model.compute(&rule.value, &row, gaps),
+                    model.compute(&conclusion, &row, gaps),
                 ) else {
                     continue;
                 };
@@ -387,6 +415,8 @@ impl<'a> Evaluator<'a> {
     fn build(&self, facts: Vec<Fact>, gaps: &mut BTreeSet<Gap>) -> Model<'a> {
         let mut model = Model {
             state: self.state,
+            complete: self.complete.clone(),
+            styles: Styles::new(),
             exact: self.exact,
             facts: Vec::new(),
             index: BTreeMap::new(),
@@ -398,9 +428,11 @@ impl<'a> Evaluator<'a> {
         let facts = merged(self.exact, facts);
         model.connect(&facts);
         self.separate(&mut model, &facts);
-        let facts = self.resolve_dates(facts, gaps);
-        let facts = self.narrow(facts, &mut model);
+        model.styles = styles(&facts);
+        let facts = self.resolve_dates(facts, &model);
+        let facts = self.narrow(facts, &mut model, gaps);
         self.find_denials(&facts, &mut model);
+        let facts = self.weigh(facts, &model);
         for (at, fact) in facts.iter().enumerate() {
             let key = (fact.property.clone(), fact.denied);
             model.index.entry(key).or_default().push(at);
@@ -445,71 +477,53 @@ impl<'a> Evaluator<'a> {
     }
 
     /// Turns dates as written into days, where their style is established.
-    fn resolve_dates(&self, facts: Vec<Fact>, gaps: &mut BTreeSet<Gap>) -> Vec<Fact> {
-        let mut styles: BTreeMap<(&Id, &str), Vec<(&str, &Reasons)>> = BTreeMap::new();
-        for fact in &facts {
-            if let Value::Text(text) = &fact.value
-                && (fact.property == CALENDAR || fact.property == YEAR_BEGINS)
-                && fact.holds == Holds::Yes
-                && !fact.denied
-            {
-                let known = styles
-                    .entry((&fact.subject, fact.property.as_str()))
-                    .or_default();
-                known.push((text, &fact.reasons));
-            }
-        }
-        let resolved = facts.iter().map(|written| {
-            let mut fact = written.clone();
-            let Value::Dates { possible, style } = &written.value else {
-                if !self.exact && fact.value.is_range() {
-                    fact.value = Value::Unknown;
-                }
-                return fact;
-            };
-            let stated = |property| {
-                styles
-                    .get(&(style, property))
-                    .map_or(&[][..], Vec::as_slice)
-            };
-            let (calendar, new_year) = (stated(CALENDAR), stated(YEAR_BEGINS));
-            if !self.exact {
-                for (_, reasons) in calendar.iter().chain(new_year) {
-                    fact.reasons = fact.reasons.beside(reasons);
-                }
+    fn resolve_dates(&self, facts: Vec<Fact>, model: &Model) -> Vec<Fact> {
+        let resolved = facts.into_iter().map(|mut fact| {
+            if let Some((value, reasons)) = model.days(&fact.value) {
+                fact.value = value;
+                fact.reasons = if self.exact {
+                    fact.reasons.and(&reasons)
+                } else {
+                    fact.reasons.beside(&reasons)
+                };
+            } else if !self.exact && fact.value.is_range() {
                 fact.value = Value::Unknown;
-                return fact;
-            }
-            let ([(calendar, first)], [(new_year, second)]) = (calendar, new_year) else {
-                gaps.insert(Gap::StyleOfDating(style.clone()));
-                return fact;
-            };
-            let (Some(calendar), Some(new_year)) =
-                (Calendar::parse(calendar), NewYear::parse(new_year))
-            else {
-                gaps.insert(Gap::StyleOfDating(style.clone()));
-                return fact;
-            };
-            let intervals: Option<Vec<Interval>> = possible
-                .iter()
-                .map(|span| span.interval(calendar, new_year))
-                .collect();
-            match intervals.and_then(Extent::of) {
-                Some(number) => {
-                    fact.value = Value::days(number, calendar);
-                    fact.reasons = fact.reasons.and(first).and(second);
-                }
-                None => {
-                    gaps.insert(Gap::NoSuchDate(fact.subject.clone()));
-                }
             }
             fact
         });
         merged(self.exact, resolved.collect())
     }
 
+    /// Drops what is only possible if the opposite is certain.
+    fn weigh(&self, facts: Vec<Fact>, model: &Model) -> Vec<Fact> {
+        if !self.exact {
+            return facts;
+        }
+        let certain: Vec<Fact> = facts
+            .iter()
+            .filter(|fact| fact.holds == Holds::Yes)
+            .cloned()
+            .collect();
+        let refuted = |fact: &Fact| {
+            certain.iter().any(|other| {
+                other.property == fact.property
+                    && other.denied != fact.denied
+                    && self.state.applies(&other.within, &fact.within)
+                    && model.sameness(&other.subject, &fact.subject).is_some()
+                    && matches!(
+                        model.equal(&other.value, &fact.value),
+                        Some((Holds::Yes, _))
+                    )
+            })
+        };
+        facts
+            .into_iter()
+            .filter(|fact| fact.holds == Holds::Yes || !refuted(fact))
+            .collect()
+    }
+
     /// Lets the values of single-valued properties narrow each other.
-    fn narrow(&self, facts: Vec<Fact>, model: &mut Model) -> Vec<Fact> {
+    fn narrow(&self, facts: Vec<Fact>, model: &mut Model, gaps: &mut BTreeSet<Gap>) -> Vec<Fact> {
         let counts = |fact: &Fact| {
             self.singles.contains_key(fact.property.as_str())
                 && !fact.denied
@@ -549,6 +563,11 @@ impl<'a> Evaluator<'a> {
                     if let Some(same) = same {
                         sides = sides.or(&same);
                     }
+                    if let (Value::Thing(a), Value::Thing(b)) = (&fact.value, &other.value)
+                        && let Some(different) = model.difference(a, b)
+                    {
+                        sides = sides.or(&different);
+                    }
                     continue;
                 }
                 let mut reasons = other.reasons.and(single);
@@ -557,10 +576,24 @@ impl<'a> Evaluator<'a> {
                 }
                 let both = match (&narrowed.value, &other.value) {
                     (Value::Thing(a), Value::Thing(b)) => {
-                        if let Some(Some(same)) = model.sameness(a, b) {
-                            reasons = reasons.and(&same);
+                        match (model.sameness(a, b), model.difference(a, b)) {
+                            (Some(same), _) => {
+                                if let Some(same) = same {
+                                    reasons = reasons.and(&same);
+                                }
+                                Some(narrowed.value.clone())
+                            }
+                            (None, Some(different)) => {
+                                reasons = reasons.and(&different);
+                                None
+                            }
+                            // Two names for one thing would settle it, and nobody
+                            // says that they are two.
+                            (None, None) => {
+                                gaps.insert(Gap::PossiblySame(a.min(b).clone(), a.max(b).clone()));
+                                continue;
+                            }
                         }
-                        model.sameness(a, b).map(|_| narrowed.value.clone())
                     }
                     (a, b) if a.compare(Comparison::Equal, b).is_none() => continue,
                     (a, b) => a.intersect(b),
@@ -728,21 +761,60 @@ impl Model<'_> {
         }
     }
 
-    /// Finds every way to meet the conditions. With `keep_failed`, comparisons
-    /// that are certainly false keep their row, marked with [`Holds::No`].
+    /// Finds every way to meet the conditions.
     pub fn solve(
         &self,
         conditions: &[Condition],
-        start: Vec<Row>,
-        keep_failed: bool,
+        start: Row,
         gaps: &mut BTreeSet<Gap>,
     ) -> Vec<Row> {
-        let mut rows = start;
+        self.run(conditions, start, None, gaps)
+    }
+
+    /// Like [`Model::solve`], and also keeps what certainly fails a condition,
+    /// marked with [`Holds::No`]. The second value says whether something was
+    /// dropped because nothing is known about it. Then nobody can say that no
+    /// candidate meets the conditions.
+    pub fn decide(
+        &self,
+        conditions: &[Condition],
+        start: Row,
+        gaps: &mut BTreeSet<Gap>,
+    ) -> (Vec<Row>, bool) {
+        let mut undecided = false;
+        let rows = self.run(conditions, start, Some(&mut undecided), gaps);
+        (rows, undecided)
+    }
+
+    fn run(
+        &self,
+        conditions: &[Condition],
+        start: Row,
+        mut undecided: Option<&mut bool>,
+        gaps: &mut BTreeSet<Gap>,
+    ) -> Vec<Row> {
+        let keep_failed = undecided.is_some();
+        let mut rows = vec![start];
         for condition in conditions {
             let mut next = Vec::new();
             for row in &rows {
+                let mut row = row.clone();
+                let condition = &self.settle_condition(condition, &mut row);
+                let row = &row;
+                let before = next.len();
                 match condition {
-                    Condition::Stated { .. } => self.find(condition, row, gaps, &mut next),
+                    Condition::Stated { .. } => {
+                        self.find(condition, row, gaps, &mut next);
+                        if keep_failed {
+                            let mut failed = Vec::new();
+                            self.find(&opposite(condition), row, gaps, &mut failed);
+                            failed.retain(|row| row.holds == Holds::Yes || !self.exact);
+                            next.extend(failed.into_iter().map(|row| Row {
+                                holds: if self.exact { Holds::No } else { row.holds },
+                                ..row
+                            }));
+                        }
+                    }
                     Condition::Compared(left, comparison, right) => {
                         next.extend(self.compare(left, *comparison, right, row, keep_failed, gaps));
                     }
@@ -762,9 +834,22 @@ impl Model<'_> {
                         result,
                         item,
                         property,
+                        within,
                         of,
                     } => {
-                        next.extend(self.sum(result, item, property, of, row, gaps));
+                        let wanted = (property.as_str(), within);
+                        next.extend(self.sum(result, item, wanted, of, row, gaps));
+                    }
+                }
+                if let Some(undecided) = &mut undecided
+                    && (next.len() == before || !self.exact)
+                {
+                    // Once a condition fails, silence about the others changes
+                    // nothing. A reach evaluation does not know what fails.
+                    if row.holds == Holds::No || !self.exact {
+                        next.push(row.clone());
+                    } else {
+                        **undecided = true;
                     }
                 }
             }
@@ -780,7 +865,10 @@ impl Model<'_> {
             found
                 .entry((row.values, row.within))
                 .and_modify(|(holds, reasons)| {
-                    if row.holds > *holds {
+                    if !self.exact {
+                        *holds = row.holds.max(*holds);
+                        *reasons = reasons.or(&row.reasons);
+                    } else if row.holds > *holds {
                         (*holds, *reasons) = (row.holds, row.reasons.clone());
                     } else if row.holds == *holds {
                         *reasons = reasons.or(&row.reasons);
@@ -816,9 +904,28 @@ impl Model<'_> {
         else {
             return;
         };
+        if *denied {
+            self.find_missing(condition, row, gaps, found);
+        }
+        if *denied && property == IS {
+            for ((a, b), reasons) in &self.different {
+                for (a, b) in [(a, b), (b, a)] {
+                    let (a, b) = (Value::Thing(a.clone()), Value::Thing(b.clone()));
+                    if let Some(row) = self.unify(subject, &a, row.clone(), gaps)
+                        && let Some(mut row) = self.unify_expression(value, &b, row, gaps)
+                    {
+                        row.reasons = row.reasons.and(reasons);
+                        found.push(row);
+                    }
+                }
+            }
+        }
         let key = (property.clone(), *denied);
         for at in self.index.get(&key).into_iter().flatten() {
             let fact = &self.facts[*at];
+            if is_identity(fact, true) {
+                continue;
+            }
             let mut row = row.clone();
             match within {
                 // Whoever names the context takes responsibility for using the
@@ -835,7 +942,7 @@ impl Model<'_> {
             }
             row.holds = row.holds.min(fact.holds);
             let subject_value = Value::Thing(fact.subject.clone());
-            if let Some(row) = self.unify(subject, &subject_value, row)
+            if let Some(row) = self.unify(subject, &subject_value, row, gaps)
                 && let Some(mut row) = self.unify_expression(value, &fact.value, row, gaps)
             {
                 row.reasons = row.reasons.and(&fact.reasons);
@@ -844,7 +951,178 @@ impl Model<'_> {
         }
     }
 
-    fn unify(&self, term: &Term, value: &Value, mut row: Row) -> Option<Row> {
+    /// Denies what a complete record does not contain.
+    fn find_missing(
+        &self,
+        condition: &Condition,
+        row: &Row,
+        gaps: &mut BTreeSet<Gap>,
+        found: &mut Vec<Row>,
+    ) {
+        let Condition::Stated { subject, value, .. } = condition else {
+            return;
+        };
+        let known = |term: &Term| self.term(term, row).is_some();
+        let bound = match value {
+            Expression::Term(term) => known(term),
+            // Everything else is calculated from values that are known here.
+            _ => self.compute(value, row, &mut BTreeSet::new()).is_some(),
+        };
+        if !known(subject) || !bound {
+            return;
+        }
+        let Some(reasons) = self.recorded_completely(condition, row) else {
+            return;
+        };
+        let mut stated = Vec::new();
+        self.find(&opposite(condition), row, gaps, &mut stated);
+        let mut missing = row.clone();
+        missing.reasons = row.reasons.and(&reasons);
+        if !self.exact {
+            for row in stated {
+                missing.reasons = missing.reasons.beside(&row.reasons);
+            }
+        } else {
+            match stated.iter().map(|row| row.holds).max() {
+                Some(Holds::Yes) => return,
+                Some(_) => missing.holds = missing.holds.min(Holds::Possibly),
+                None => {}
+            }
+        }
+        found.push(missing);
+    }
+
+    /// Whether someone claims that everything the condition could find is recorded.
+    fn recorded_completely(&self, condition: &Condition, row: &Row) -> Option<Reasons> {
+        let Condition::Stated {
+            subject,
+            property,
+            value,
+            ..
+        } = condition
+        else {
+            return None;
+        };
+        let covered = |pattern: &Term, wanted: Option<Value>| match pattern {
+            Term::Variable(_) => Some(None),
+            Term::Fixed(fixed) => match self.equal(fixed, &wanted?)? {
+                (Holds::Yes, reasons) => Some(reasons),
+                (_, reasons) => (!self.exact).then_some(reasons),
+            },
+        };
+        let mut ignored = BTreeSet::new();
+        let wanted = self.compute(value, row, &mut ignored);
+        let claims = self.complete.iter().filter_map(|complete| {
+            if complete.property != property {
+                return None;
+            }
+            let subject = covered(complete.subject, self.term(subject, row))?;
+            let value = covered(complete.value, wanted.clone())?;
+            let same = subject.into_iter().chain(value);
+            Some(same.fold(complete.reasons.clone(), |all, one| all.and(&one)))
+        });
+        claims.reduce(|a, b| a.or(&b))
+    }
+
+    /// Notes why a date as written cannot be used. Returns whether it is one.
+    pub(crate) fn note_undated(&self, value: &Value, gaps: &mut BTreeSet<Gap>) -> bool {
+        let Value::Dates { style, .. } = value else {
+            return false;
+        };
+        gaps.insert(match self.style(style) {
+            Some(_) => Gap::NoSuchDate(value.clone()),
+            None => Gap::StyleOfDating(style.clone()),
+        });
+        true
+    }
+
+    fn stated_style(&self, style: &Id, property: &str) -> &[(String, Reasons)] {
+        let key = (style.clone(), property.to_string());
+        self.styles.get(&key).map_or(&[], Vec::as_slice)
+    }
+
+    fn style(&self, style: &Id) -> Option<(Calendar, NewYear, Reasons)> {
+        let calendar = self.stated_style(style, CALENDAR);
+        let new_year = self.stated_style(style, YEAR_BEGINS);
+        let ([(calendar, first)], [(new_year, second)]) = (calendar, new_year) else {
+            return None;
+        };
+        Some((
+            Calendar::parse(calendar)?,
+            NewYear::parse(new_year)?,
+            first.and(second),
+        ))
+    }
+
+    /// The days a date as written can mean. `None` for other values, and for dates
+    /// whose style is not established or does not have them.
+    fn days(&self, value: &Value) -> Option<(Value, Reasons)> {
+        let Value::Dates { possible, style } = value else {
+            return None;
+        };
+        if !self.exact {
+            let stated = [CALENDAR, YEAR_BEGINS].map(|property| self.stated_style(style, property));
+            let all = stated.into_iter().flatten().map(|(_, reasons)| reasons);
+            let none = Reasons::one(Support::new());
+            return Some((Value::Unknown, all.fold(none, |all, one| all.beside(one))));
+        }
+        let (calendar, new_year, reasons) = self.style(style)?;
+        let intervals: Option<Vec<Interval>> = possible
+            .iter()
+            .map(|span| span.interval(calendar, new_year))
+            .collect();
+        let days = Value::days(Extent::of(intervals?)?, calendar);
+        Some((days, reasons))
+    }
+
+    /// Replaces dates written in a rule or a question by days.
+    fn settle(&self, expression: &Expression, row: &mut Row) -> Expression {
+        match expression {
+            Expression::Term(Term::Fixed(value)) => match self.days(value) {
+                Some((days, reasons)) => {
+                    row.reasons = if self.exact {
+                        row.reasons.and(&reasons)
+                    } else {
+                        row.reasons.clone().beside(&reasons)
+                    };
+                    Expression::Term(Term::Fixed(days))
+                }
+                None => expression.clone(),
+            },
+            Expression::Term(_) => expression.clone(),
+            Expression::Apply(function, arguments) => {
+                let settled = arguments.iter().map(|one| self.settle(one, row)).collect();
+                Expression::Apply(*function, settled)
+            }
+            Expression::InUnit(number, unit) => {
+                Expression::InUnit(Box::new(self.settle(number, row)), unit.clone())
+            }
+        }
+    }
+
+    fn settle_condition(&self, condition: &Condition, row: &mut Row) -> Condition {
+        let mut settled = condition.clone();
+        match &mut settled {
+            Condition::Stated { value, .. } | Condition::Named(_, value) => {
+                *value = self.settle(value, row);
+            }
+            Condition::Compared(left, _, right) => {
+                *left = self.settle(left, row);
+                *right = self.settle(right, row);
+            }
+            // Their conditions are settled when they are evaluated.
+            Condition::Count { .. } | Condition::Sum { .. } => {}
+        }
+        settled
+    }
+
+    fn unify(
+        &self,
+        term: &Term,
+        value: &Value,
+        mut row: Row,
+        gaps: &mut BTreeSet<Gap>,
+    ) -> Option<Row> {
         let known = match term {
             Term::Fixed(fixed) => fixed.clone(),
             Term::Variable(name) => match row.values.get(name) {
@@ -852,6 +1130,9 @@ impl Model<'_> {
                 None => return Some(row.with(name, value.clone())),
             },
         };
+        if self.note_undated(&known, gaps) | self.note_undated(value, gaps) {
+            return None;
+        }
         let (holds, reasons) = self.equal(&known, value)?;
         row.holds = row.holds.min(holds);
         if let Some(reasons) = reasons {
@@ -868,14 +1149,14 @@ impl Model<'_> {
         gaps: &mut BTreeSet<Gap>,
     ) -> Option<Row> {
         match expression {
-            Expression::Term(term) => self.unify(term, value, row),
+            Expression::Term(term) => self.unify(term, value, row, gaps),
             Expression::InUnit(number, unit) => match value {
                 Value::Unknown => self.unify_expression(number, value, row, gaps),
                 Value::Quantity {
                     number: amount,
                     unit: Some(counted),
                 } => {
-                    let row = self.unify(unit, &Value::Thing(counted.clone()), row)?;
+                    let row = self.unify(unit, &Value::Thing(counted.clone()), row, gaps)?;
                     let amount = Value::Quantity {
                         number: amount.clone(),
                         unit: None,
@@ -886,7 +1167,7 @@ impl Model<'_> {
             },
             Expression::Apply(..) => {
                 let computed = self.compute(expression, &row, gaps)?;
-                self.unify(&Term::Fixed(computed), value, row)
+                self.unify(&Term::Fixed(computed), value, row, gaps)
             }
         }
     }
@@ -939,7 +1220,9 @@ impl Model<'_> {
                     return Some(Value::Unknown);
                 }
                 let result = calculate(*function, &first, &second);
-                if result.is_none() {
+                if result.is_none()
+                    && !(self.note_undated(&first, gaps) | self.note_undated(&second, gaps))
+                {
                     gaps.insert(Gap::Incalculable(first, second));
                 }
                 result
@@ -996,7 +1279,9 @@ impl Model<'_> {
             match a.compare(comparison, &b) {
                 Some(holds) => holds,
                 None => {
-                    gaps.insert(Gap::Incomparable(a, b));
+                    if !(self.note_undated(&a, gaps) | self.note_undated(&b, gaps)) {
+                        gaps.insert(Gap::Incomparable(a, b));
+                    }
                     return None;
                 }
             }
@@ -1027,14 +1312,19 @@ impl Model<'_> {
         row: &Row,
         gaps: &mut BTreeSet<Gap>,
     ) -> Option<Row> {
-        let found = self.solve(of, vec![row.clone()], false, gaps);
+        let (found, undecided) = self.decide(of, row.clone(), gaps);
+        let (failed, found): (Vec<Row>, Vec<Row>) =
+            found.into_iter().partition(|item| item.holds == Holds::No);
         let mut out = row.clone();
         // One name stands for each thing found, with whether it certainly belongs.
         let mut things: Vec<(Value, Holds)> = Vec::new();
         for item in &found {
-            let value = self.term(counted, item)?;
             out.within.extend(item.within.iter().cloned());
             out.reasons = self.also(&out.reasons, &item.reasons);
+            // In a reach evaluation, conditions without a match leave this open.
+            let Some(value) = self.term(counted, item) else {
+                continue;
+            };
             let mut known = false;
             for (thing, holds) in &mut things {
                 let (one, reasons) = self.relation(thing, &value);
@@ -1050,27 +1340,39 @@ impl Model<'_> {
                 things.push((value, item.holds));
             }
         }
-        if things.is_empty() {
-            gaps.insert(Gap::NothingFound);
-            return None;
-        }
+        let complete = match of {
+            [only] => self.recorded_completely(only, row),
+            _ => None,
+        };
         if !self.exact {
+            if let Some(reasons) = complete {
+                out.reasons = out.reasons.beside(&reasons);
+            } else if things.is_empty() {
+                return None;
+            }
             return Some(out.with(result, Value::Unknown));
         }
-        // At least as many as are certainly found and known to differ from each
-        // other. The search takes them in order, so the bound can be too low.
-        let mut apart: Vec<&Value> = Vec::new();
-        for (thing, holds) in &things {
-            if *holds == Holds::Yes
-                && apart
-                    .iter()
-                    .all(|other| self.relation(other, thing).0 == Holds::No)
-            {
-                apart.push(thing);
+        if things.is_empty() {
+            // Zero needs a reason: everything that came into question is excluded, or
+            // the record is complete.
+            if (failed.is_empty() || undecided) && complete.is_none() {
+                gaps.insert(Gap::NothingFound);
+                return None;
+            }
+            for reasons in failed.iter().map(|item| &item.reasons).chain(&complete) {
+                out.reasons = self.also(&out.reasons, reasons);
             }
         }
+        let certain: Vec<&Value> = things
+            .iter()
+            .filter(|(_, holds)| *holds == Holds::Yes)
+            .map(|(thing, _)| thing)
+            .collect();
+        let apart = largest_group(certain.len(), |a, b| {
+            self.relation(certain[a], certain[b]).0 == Holds::No
+        });
         let number = |count: usize| Some(Number::from_integer(count as i64));
-        let number = Extent::between(number(apart.len()), number(things.len()))?;
+        let number = Extent::between(number(apart), number(things.len()))?;
         Some(out.with(result, Value::Quantity { number, unit: None }))
     }
 
@@ -1078,7 +1380,7 @@ impl Model<'_> {
         &self,
         result: &str,
         item: &Term,
-        property: &str,
+        (property, within): (&str, &Option<Id>),
         of: &[Condition],
         row: &Row,
         gaps: &mut BTreeSet<Gap>,
@@ -1086,7 +1388,7 @@ impl Model<'_> {
         let mut out = row.clone();
         let mut items: Vec<Id> = Vec::new();
         let mut complete = true;
-        for found in self.solve(of, vec![row.clone()], false, gaps) {
+        for found in self.solve(of, row.clone(), gaps) {
             let Some(Value::Thing(id)) = self.term(item, &found) else {
                 continue;
             };
@@ -1126,13 +1428,13 @@ impl Model<'_> {
                 property: property.into(),
                 value: Expression::Term(Term::Variable(name.clone())),
                 denied: false,
-                within: None,
+                within: within.clone(),
             };
             let start = Row {
                 values: BTreeMap::new(),
                 ..out.clone()
             };
-            let values = self.solve(&[wanted], vec![start], false, gaps);
+            let values = self.solve(&[wanted], start, gaps);
             if !self.exact {
                 for found in values {
                     out.reasons = self.also(&out.reasons, &found.reasons);
@@ -1247,17 +1549,91 @@ fn merged(exact: bool, facts: Vec<Fact>) -> Vec<Fact> {
         .collect()
 }
 
-fn properties<'a>(conditions: &'a [Condition], counted: bool, found: &mut Vec<(&'a str, bool)>) {
+fn opposite(condition: &Condition) -> Condition {
+    let mut opposite = condition.clone();
+    if let Condition::Stated { denied, .. } = &mut opposite {
+        *denied = !*denied;
+    }
+    opposite
+}
+
+/// Collects what is stated about styles of dating.
+fn styles(facts: &[Fact]) -> Styles {
+    let mut found = Styles::new();
+    for fact in facts {
+        if let Value::Text(text) = &fact.value
+            && (fact.property == CALENDAR || fact.property == YEAR_BEGINS)
+            && fact.holds == Holds::Yes
+            && !fact.denied
+        {
+            let key = (fact.subject.clone(), fact.property.clone());
+            let stated = (text.clone(), fact.reasons.clone());
+            found.entry(key).or_default().push(stated);
+        }
+    }
+    found
+}
+
+/// The size of the largest group in which every two are apart. Above a limit that
+/// no source is likely to reach, a group is built up in order and can be too small.
+fn largest_group(count: usize, apart: impl Fn(usize, usize) -> bool) -> usize {
+    fn grow(allowed: u32, size: usize, best: &mut usize, neighbours: &[u32]) {
+        if size + allowed.count_ones() as usize <= *best {
+            return;
+        }
+        if allowed == 0 {
+            *best = size;
+            return;
+        }
+        let next = allowed.trailing_zeros() as usize;
+        grow(allowed & neighbours[next], size + 1, best, neighbours);
+        grow(allowed & !(1 << next), size, best, neighbours);
+    }
+    if count > 24 {
+        let mut group: Vec<usize> = Vec::new();
+        for next in 0..count {
+            if group.iter().all(|other| apart(*other, next)) {
+                group.push(next);
+            }
+        }
+        return group.len();
+    }
+    let neighbours: Vec<u32> = (0..count)
+        .map(|a| {
+            (0..count)
+                .filter(|b| a != *b && apart(a, *b))
+                .fold(0, |all, b| all | 1 << b)
+        })
+        .collect();
+    let mut best = 0;
+    grow((1 << count) - 1, 0, &mut best, &neighbours);
+    best
+}
+
+fn properties<'a>(
+    conditions: &'a [Condition],
+    counted: bool,
+    complete: &[Complete],
+    found: &mut Vec<(&'a str, bool)>,
+) {
     for condition in conditions {
         match condition {
-            Condition::Stated { property, .. } => found.push((property, counted)),
+            Condition::Stated {
+                property, denied, ..
+            } => {
+                let missing = *denied && complete.iter().any(|one| one.property == property);
+                found.push((property, counted || missing));
+                if missing {
+                    found.push((IS, true));
+                }
+            }
             Condition::Count { of, .. } => {
                 found.push((IS, true));
-                properties(of, true, found);
+                properties(of, true, complete, found);
             }
             Condition::Sum { property, of, .. } => {
                 found.extend([(property.as_str(), true), (IS, true)]);
-                properties(of, true, found);
+                properties(of, true, complete, found);
             }
             Condition::Compared(..) | Condition::Named(..) => {}
         }

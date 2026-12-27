@@ -15,7 +15,7 @@ language: en
 created: 2026-09-05
 updated: 2026-12-27
 version: "0.1"
-related: [project, research-methodology, requirements-integration, specification, core-model, temporal-specification, architecture, testing, website-specification, design, plan, journal]
+related: [project, research-methodology, requirements-integration, specification, core-model, notation, temporal-specification, architecture, testing, website-specification, design, plan, journal]
 ---
 
 # Index
@@ -30,7 +30,8 @@ Ivory KLEIO connects historical information modelling with an agentic research e
 | [Research methodology](research-methodology.md) | How are sources read and concepts formalized? | A research procedure or source criterion changes |
 | [Requirements integration](requirements-integration.md) | How do dissertation findings, R representation needs, H operations and existing examples connect? | A mapped requirement, source passage, example or evidence boundary changes |
 | [Specification](specification.md) | Which research requirements and adoption criteria apply? | A sourced requirement, product boundary or adoption decision changes |
-| [Core model](core-model.md) | How does the prototype represent historical information, and what do its answers mean? | A record, rule, kind of value, operation or acceptance case changes |
+| [Core model](core-model.md) | How does the prototype represent historical information, and what do its answers mean? | A record, a rule of the kernel, the evaluation or a known limit changes |
+| [Notation](notation.md) | How are records, questions and expected answers written? | An entry, claim, condition or form of answer changes |
 | [Temporal specification](temporal-specification.md) | What do the data, operation and versions of the earlier year experiment mean? | A temporal field, rule, error, equivalence or acceptance criterion changes |
 | [Architecture](architecture.md) | How is the implementation organized and what remains proposed? | A component, dependency or technical choice changes |
 | [Testing](testing.md) | How is each promised behavior checked and what does that establish? | A test procedure or evidence boundary changes |
@@ -48,11 +49,11 @@ The general specification retains provisional research requirements. The tempora
 
 ## Storage zones
 
-`knowledge/` contains maintained project knowledge. `research-artefacts/` contains the [corpus inventory](../research-artefacts/corpus.csv), reading records and cases. The temporal and agent cases are synthetic, and the [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) is a draft on a historical source. [Source material](../source-material/README.md) records acquisition and reuse. Local downloads use the ignored `source-material/local/` location.
+`knowledge/` contains maintained project knowledge. `research-artefacts/` contains the [corpus inventory](../research-artefacts/corpus.csv), reading records and cases. The temporal and agent cases and the [case catalogue](../research-artefacts/cases/catalogue/README.md) are synthetic, and the [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) is a draft on a historical source. [Source material](../source-material/README.md) records acquisition and reuse. Local downloads use the ignored `source-material/local/` location.
 
 `site/` contains the website source. Its preparation script renders selected canonical documents and the corpus into ignored generated Markdown. [Build this website](../site/src/content/docs/contributing/website.md) describes maintenance.
 
-`src/kernel/` contains the general model, `src/values/` the kinds of value and `src/cases.rs` the acceptance cases of the prototype, which `src/bin/ivory.rs` makes available on the command line. `src/temporal.rs` and `src/bin/ivory-temporal.rs` contain the earlier year experiment. `tests/` checks both contracts, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`; mutation reports also live there. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
+`src/` contains the prototype, whose modules [Architecture](architecture.md#kernel-prototype) lists, and `src/bin/ivory.rs` makes it available on the command line. `cases/` holds its cases. `src/temporal.rs` and `src/bin/ivory-temporal.rs` contain the earlier year experiment. `tests/` checks both contracts, and `tests/fixtures/` retains fixed inputs and independently written expectations. Cargo writes build output under ignored `target/`; mutation reports also live there. [Testing](testing.md#reference-model-acceptance) owns the commands and evidence limits.
 
 The root [AGENTS.md](../AGENTS.md) provides the shared action layer. [CLAUDE.md](../CLAUDE.md) routes to it for runtimes that load that filename.
 

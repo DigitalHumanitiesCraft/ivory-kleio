@@ -6,10 +6,12 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::answer::{Answer, Outcome, Pick, Question, ask};
+use crate::answer::{Answer, Outcome, Pick, Question, Refusal, ask};
 use crate::record::*;
 use crate::store::{Store, StoreError};
-use crate::text::{Reader, show_answer, show_findings, show_found, show_outcome, show_pick};
+use crate::text::{
+    Reader, number, show_answer, show_findings, show_found, show_number, show_outcome, show_pick,
+};
 use crate::view::{Perspective, View};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,6 +27,8 @@ pub struct Asked {
     /// The note of the commit after which the question is asked.
     pub at: String,
     pub perspective: Perspective,
+    /// Interpretations the question sets aside.
+    pub without: BTreeSet<Id>,
     pub question: Question,
     pub expected: Vec<String>,
 }
@@ -161,6 +165,7 @@ enum Entry {
         title: String,
         at: String,
         perspective: Perspective,
+        without: BTreeSet<Id>,
         question: Option<Question>,
         expected: Vec<String>,
     },
@@ -234,6 +239,7 @@ impl Entry {
                 title,
                 at,
                 perspective,
+                without,
                 question,
                 expected,
             } => {
@@ -250,6 +256,7 @@ impl Entry {
                     title,
                     at,
                     perspective,
+                    without,
                     question,
                     expected,
                 });
@@ -408,12 +415,18 @@ fn header(reader: &mut Reader, line: usize, today: Option<&str>) -> Result<Entry
             } else {
                 Perspective::Open
             };
+            let without = if reader.keyword("without") {
+                reader.names()?
+            } else {
+                BTreeSet::new()
+            };
             let (question, expected) = (None, Vec::new());
             Ok(Entry::Question {
                 line,
                 title,
                 at,
                 perspective,
+                without,
                 question,
                 expected,
             })
@@ -447,8 +460,18 @@ impl Script {
                 .iter()
                 .rposition(|commit| commit.note == asked.at);
             let state = revision.and_then(|at| store.at(at + 1)).unwrap_or_default();
-            let view = View::new(&state, &asked.perspective);
-            let (answer, differences) = match ask(&view, &asked.question) {
+            let unknown = asked
+                .without
+                .iter()
+                .find(|id| state.interpretation(id).is_none());
+            let answer = match unknown {
+                Some(id) => Err(Refusal::UnknownName(id.to_string())),
+                None => {
+                    let view = View::without(&state, &asked.perspective, &asked.without);
+                    ask(&view, &asked.question)
+                }
+            };
+            let (answer, differences) = match answer {
                 Ok(answer) => (
                     show_answer(&answer, true),
                     differences(&answer, &asked.expected),
@@ -561,11 +584,20 @@ fn describes(under: &str, outcome: &Outcome, answer: &Answer) -> bool {
 fn parts(findings: &str) -> BTreeSet<BTreeSet<String>> {
     findings
         .split("; ")
-        .map(|found| {
-            found
-                .split(", ")
-                .map(|part| part.trim().to_string())
-                .collect()
-        })
+        .map(|found| found.split(", ").map(plain).collect())
         .collect()
+}
+
+/// Writes numbers in one way, so that `25/2` and `12.5` agree.
+fn plain(text: &str) -> String {
+    let one = |word: &str| {
+        let ends = word
+            .split("..")
+            .map(|end| number(end).map_or(end.into(), show_number));
+        ends.collect::<Vec<_>>().join("..")
+    };
+    text.split_whitespace()
+        .map(one)
+        .collect::<Vec<_>>()
+        .join(" ")
 }

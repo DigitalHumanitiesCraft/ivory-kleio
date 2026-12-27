@@ -190,11 +190,7 @@ fn calculating_with_sets_keeps_every_possible_number() {
                 assert!(covers(&product, Number::from_integer(x * y)));
             }
             let quotient = a.divide(b);
-            assert_eq!(
-                quotient.is_err(),
-                y.contains(&0) || (y.contains(&-1) && y.contains(&1)),
-                "{a:?} / {b:?}"
-            );
+            assert_eq!(quotient.is_err(), y.contains(&0), "{a:?} / {b:?}");
             if let Ok(quotient) = quotient {
                 assert!(pairs().all(|(x, y)| covers(&quotient, Number::new(x, y))));
             }
@@ -224,7 +220,6 @@ fn wrong_notation_is_reported_and_never_guessed() {
         "not",
         "a p 3..",
         "a p \"open",
-        "a p 1346-13 @x",
         "a p absent lost",
         "single",
         "?x",

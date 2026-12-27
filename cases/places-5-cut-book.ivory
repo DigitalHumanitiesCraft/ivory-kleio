@@ -130,10 +130,10 @@ ask "2. Did he own the herbal, after S7?" at "S7"
   whether Conrad owned herbal
   -> always: yes because Note_1431 W1
 # Not covered: question 3 as a refusal. The database cannot say that a question presupposes a
-# volume which did not exist. It finds no owner, and the reason has to be asked for separately.
+# volume which did not exist. It says no and names the interpretation behind it.
 ask "3. Who owned MS 40 in 1590?" at "S7"
   find ?who where MS_40 bound_from ?a, ?a <= 1590, ?who owned MS_40
-  -> always: nothing
+  -> always: no because R2
 ask "3. Did MS 40 exist in 1590?" at "S7"
   whether MS_40 bound_from ?a, ?a <= 1590
   -> always: no because R2

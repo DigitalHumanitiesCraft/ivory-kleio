@@ -120,11 +120,6 @@ ask "4. Under Grafenberg in 1575?" at "after S6"
 ask "4. How many mills were there?" at "after S6"
   find ?n where ?n := count ?mill of (?part part_of ?mill)
   -> always: ?n = 1
-# Not covered: question 4, the abbey in 1575. The expected number is 0. Finding nothing to count
-# gives no answer, although both parts of the mill are known not to be under the abbey:
-ask "4. Was the hearth under the abbey in 1575?" at "after S6"
-  whether hearth high_justice Abbey within y1575
-  -> always: denied because Lordships R7
-ask "4. Was the stable under the abbey in 1575?" at "after S6"
-  whether stable high_justice Abbey within y1575
-  -> always: denied because Lordships R7
+ask "4. Under the abbey in 1575?" at "after S6"
+  find ?n where ?n := count ?mill of (?part part_of ?mill, ?part high_justice Abbey within y1575)
+  -> always: ?n = 0 because Lordships R7 W3

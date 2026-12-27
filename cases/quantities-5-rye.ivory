@@ -23,6 +23,7 @@ claim R1 by Editor from S1.a, S2.a, S3.a because "These are all rye purchases of
   hospital bought rye_arnsee
   hospital bought rye_bruck
   hospital bought rye_clausen
+  complete hospital bought ?p
   distinct rye_arnsee, rye_bruck, rye_clausen
   rye_arnsee quantity 40 [arnsee]
   rye_bruck quantity 60 [bruck]
@@ -81,7 +82,7 @@ ask "2. How much was bought from Clausen?" at "S1 to S4"
   -> always: ?n = 12 [clausen]
 ask "3. What did an Arnsee scheffel of rye cost?" at "S1 to S4"
   find ?p, ?n where ?p price_per_arnsee_scheffel ?n
-  -> always: ?p = rye_arnsee, ?n = 15 [kr]; ?p = rye_bruck, ?n = 65/4..75/4 [kr]
+  -> always: ?p = rye_arnsee, ?n = 15 [kr]; ?p = rye_bruck, ?n = 16.25..18.75 [kr]
 ask "3. Was rye from Bruck dearer?" at "S1 to S4"
   whether rye_bruck price_per_arnsee_scheffel ?b, rye_arnsee price_per_arnsee_scheffel ?a, ?b > ?a
   -> always: yes because Ordinance Prices R1 R2 R3 R4 R7
@@ -94,7 +95,7 @@ ask "4. How much rye did it buy, in Arnsee scheffel?" at "S5"
   -> gap: 280/3 [arnsee] without rye_clausen
 ask "4. What did an Arnsee scheffel of rye cost?" at "S5"
   find ?p, ?n where ?p price_per_arnsee_scheffel ?n
-  -> always: ?p = rye_arnsee, ?n = 15 [kr]; ?p = rye_bruck, ?n = 117/8..135/8 [kr]
+  -> always: ?p = rye_arnsee, ?n = 15 [kr]; ?p = rye_bruck, ?n = 14.625..16.875 [kr]
 ask "4. Was rye from Bruck dearer?" at "S5"
   whether rye_bruck price_per_arnsee_scheffel ?b, rye_arnsee price_per_arnsee_scheffel ?a, ?b > ?a
   -> always: possibly because Ordinance Prices R1 R2 R5 R6 R7

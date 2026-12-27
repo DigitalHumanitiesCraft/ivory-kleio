@@ -88,9 +88,9 @@ ask "2. What was received in the whole year?" at "S1 to S5"
   find ?n where year receipt ?n
   -> R7: ?n = 2190.. [d] because Quarters R1 R4 R10
   -> R8: ?n = 2190 [d] because R1 R4 R8
-# The quarter with the highest receipt is the one that exceeds three others.
+# The quarter with the highest receipt is the one that no other exceeds.
 ask "3. Which quarter brought in the most?" at "S1 to S5"
-  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?less := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m < ?n), ?less = 3
+  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?more := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m > ?n), ?more = 0
   -> R7: possibly ?q = q3; possibly ?q = q4
   -> R8: ?q = q3
 ask "3. Does the third quarter exceed the first and the second?" at "S1 to S5"
@@ -107,7 +107,7 @@ ask "4. What was received in the first three quarters?" at "S6"
   find ?a, ?b, ?c where q1 receipt ?a, q2 receipt ?b, q3 receipt ?c
   -> always: ?a = 1050 [d], ?b = 0 [d], ?c = 1140 [d]
 ask "4. Which quarter brought in the most?" at "S6"
-  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?less := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m < ?n), ?less = 3
+  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?more := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m > ?n), ?more = 0
   -> always: ?q = q3
 ask "5. What was received in the third quarter?" at "R6 withdrawn"
   find ?n where q3 receipt ?n
@@ -116,7 +116,7 @@ ask "5. What was received in the fourth quarter and in the whole year?" at "R6 w
   find ?n, ?y where q4 receipt ?n, year receipt ?y
   -> always: ?n = 690 [d], ?y = 2880 [d] because R1 R4 R9
 ask "5. Which quarter brought in the most?" at "R6 withdrawn"
-  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?less := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m < ?n), ?less = 3
+  find ?q where ?q quarter_of year, ?q receipt ?n [d], ?more := count ?o of (?o quarter_of year, ?o receipt ?m [d], ?m > ?n), ?more = 0
   -> always: possibly ?q = q1; possibly ?q = q3
 ask "5. Can the second quarter have exceeded the first?" at "R6 withdrawn"
   whether q1 receipt ?a [d], q2 receipt ?b [d], ?b > ?a

@@ -56,16 +56,12 @@ claim R6 by Marquer from S1.a, S4.a given R1, W1, W2, Scopes because "The total 
   in_1700 inwohner (?n + ?j) [hh] within usage_1710 if in_1700 inwohner ?n [hh] within usage_1700, in_1700 journeymen ?j [hh]
 commit "1995"
 
-# This revision is a supposition of question 4 and no event of the history of research.
-withdraw R3 by Quandner because "Supposed in question 4"
-commit "supposition: R3 withdrawn"
-
 ask "1. How do the figures as written differ?" at "1988"
   find ?difference, ?percent where in_1700 written ?a [hh], in_1720 written ?b [hh], ?difference := ?b - ?a, ?percent := ?difference / ?a * 100
   -> always: ?difference = 30, ?percent = 25 because Lists W1
 ask "1. How did the number change in the narrow scope of 1700?" at "1988"
   find ?a, ?b, ?difference, ?percent where in_1700 inwohner ?a [hh] within usage_1700, in_1720 inwohner ?b [hh] within usage_1700, ?difference := ?b - ?a, ?percent := ?difference / ?a * 100
-  -> always: ?a = 120, ?b = 105, ?difference = -15, ?percent = -25/2
+  -> always: ?a = 120, ?b = 105, ?difference = -15, ?percent = -12.5
 ask "1. How did the number change in the wide scope of 1710?" at "1988"
   find ?a, ?b, ?difference where in_1700 inwohner ?a [hh] within usage_1710, in_1720 inwohner ?b [hh] within usage_1710, ?difference := ?b - ?a
   -> always: ?a = 120.., ?b = 150, ?difference = ..30
@@ -90,15 +86,15 @@ ask "4. How many householders of the lower class in 1720?" at "1995"
 ask "4. How many people of the lower class in 1720?" at "1995"
   find ?n where in_1720 lower_class ?n [person]
   -> always: nothing
-ask "4. The lower class, if R3 is withdrawn" at "supposition: R3 withdrawn"
+ask "4. The lower class, if R3 is withdrawn" at "1995" without R3
   find ?n where in_1720 lower_class ?n [hh]
   -> always: nothing
 ask "4. Its growth, before" at "1995"
   find ?n where lower_class_of_Ostried growth ?n [hh]
   -> always: ?n = 30 because Lists R3 R4 W1
-ask "4. Its growth, if R3 is withdrawn" at "supposition: R3 withdrawn"
+ask "4. Its growth, if R3 is withdrawn" at "1995" without R3
   find ?n where lower_class_of_Ostried growth ?n [hh]
   -> always: nothing
-ask "4. The Inwohner, if R3 is withdrawn" at "supposition: R3 withdrawn"
+ask "4. The Inwohner, if R3 is withdrawn" at "1995" without R3
   find ?narrow, ?wide where in_1720 inwohner ?narrow [hh] within usage_1700, in_1720 inwohner ?wide [hh] within usage_1710
   -> always: ?narrow = 105, ?wide = 150

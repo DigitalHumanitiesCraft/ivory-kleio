@@ -1,5 +1,6 @@
 //! Command line of the database.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -15,7 +16,7 @@ const USAGE: &str = "Usage:
   ivory check SCRIPT...                      ask the questions of scripts and compare the answers
   ivory load SCRIPT DATABASE                 create a database from the records of a script
   ivory log DATABASE                         list the revisions
-  ivory ask DATABASE QUESTION [--at N] [--as AGENT]
+  ivory ask DATABASE QUESTION [--at N] [--as AGENT] [--without INTERPRETATION]
   ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
 
 A question reads: find ?who where sale buyer ?who
@@ -67,10 +68,14 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
         ["ask", database, question, options @ ..] => {
             let store = open(database)?;
             let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
+            let mut without = BTreeSet::new();
             for option in options.chunks(2) {
                 match option {
                     ["--at", number] => revision = number.parse()?,
                     ["--as", agent] => perspective = Perspective::AdoptedBy(Id::from(*agent)),
+                    ["--without", id] => {
+                        without.insert(Id::from(*id));
+                    }
                     _ => return Err(USAGE.into()),
                 }
             }
@@ -80,7 +85,11 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             {
                 return Err(format!("there is no agent {agent}").into());
             }
-            let answer = ask(&View::new(&state, &perspective), &parse_question(question)?)?;
+            if let Some(id) = without.iter().find(|id| state.interpretation(id).is_none()) {
+                return Err(format!("there is no interpretation {id}").into());
+            }
+            let view = View::without(&state, &perspective, &without);
+            let answer = ask(&view, &parse_question(question)?)?;
             print!("{}", show_answer(&answer, true));
         }
         ["why", database, id] => {

@@ -41,27 +41,20 @@ claim R1 by Ruhl from S1.2, S2.a because "Hand 2 is the scribe who held office i
   layer_2 date 1473-01-01..1480-12-31 @modern
 claim R2 by Ruhl from S1.3 because "The ink of the stroke lies on top of the 9"
   layer_3 date from(?d) if layer_2 date ?d
-claim Page by Editor assumed because "The page shows a layer from the day on which it was written"
-  ?t shows ?a if ?t date ?d, layer_2 date ?l, ?d < ?l, kursner_entry first_amount ?a
-  ?t shows ?a if ?t date ?d, layer_2 date ?l, ?d >= ?l, kursner_entry later_amount ?a
-  ?t struck "no" if ?t date ?d, layer_3 date ?l, ?d < ?l
-  ?t struck "yes" if ?t date ?d, layer_3 date ?l, ?d >= ?l
-claim Moments by Editor assumed because "The days asked about"
-  end_1472 date 1472-12-31 @modern
-  mid_1475 date 1475-07-01 @modern
-  mid_1481 date 1481-07-01 @modern
-  may_1474 date 1474-05-04 @modern
-  end_1472 asked_about "yes"
-  may_1474 asked_about "yes"
-# Not covered without help: question 1, mid-1475. Without this distinction the
-# program lists "12, struck through" as possible for
-# mid-1475. It compares each condition with the full range of both layers and does
-# not see that layer 2 would have to lie before and after the same day.
-claim Early by Editor assumed because "Layer 2 was written by mid-1475"
-  layer_2 date until(?d) if mid_1475 date ?d
-claim Late by Editor assumed because "Layer 2 was written after mid-1475"
-  layer_2 date from(?d + 1 [day]) if mid_1475 date ?d
-choice Layer2 by Editor one of Early, Late because "One of the two is the case"
+# state_1 shows 12, state_2 shows 9, state_3 shows 9 with the stroke through the entry.
+claim Page by Editor given R2 because "The page shows a layer from the day on which it was written, and was still there in 1790"
+  state_1 shows ?a if kursner_entry first_amount ?a
+  state_1 struck "no"
+  state_1 from ?d if layer_1 date ?d
+  state_1 until ?d - 1 [day] if layer_2 date ?d
+  state_2 shows ?a if kursner_entry later_amount ?a
+  state_2 struck "no"
+  state_2 from ?d if layer_2 date ?d
+  state_2 until ?d - 1 [day] if layer_3 date ?d
+  state_3 shows ?a if kursner_entry later_amount ?a
+  state_3 struck "yes"
+  state_3 from ?d if layer_3 date ?d
+  state_3 until 1790.. @modern
 claim Paid by Editor from S1.3 because "The stroke means paid in full"
   stroke means "paid in full"
   debt paid_in_full "yes"
@@ -70,14 +63,20 @@ claim Void by Editor from S1.3 because "The stroke means that the entry is void"
 choice R3 by Editor one of Paid, Void because "Neither is preferred"
 claim R4 by Amsel from S1.2 because "The 9 corrects a writing error"
   debt first_amount 9 [gulden]
-  ?t owed 9 [gulden] if ?t asked_about "yes"
+  debt_of_9 amount 9 [gulden]
+  debt_of_9 from ?d if layer_1 date ?d
 claim R5 by Dorn from S1.2 because "The 9 records a part payment, 12 - 9 = 3"
   debt first_amount 12 [gulden]
   layer_2 records payment
   payment amount ?a - ?b if kursner_entry first_amount ?a, kursner_entry later_amount ?b
-  ?t owed ?a if ?t asked_about "yes", ?t date ?d, payment date ?p, ?d < ?p, debt first_amount ?a
-  ?t owed ?a - ?n if ?t asked_about "yes", ?t date ?d, payment date ?p, ?d >= ?p, debt first_amount ?a, payment amount ?n
+  debt_of_12 amount ?a if debt first_amount ?a
+  debt_of_12 from ?d if layer_1 date ?d
+  debt_of_12 until ?p - 1 [day] if payment date ?p
+  debt_of_9 amount ?a - ?n if debt first_amount ?a, payment amount ?n
+  debt_of_9 from ?p if payment date ?p
 choice Nine by Editor one of R4, R5 because "Two explanations of the 9"
+claim Still by Editor assumed because "The 9 gulden were owed at least until the 9 was written"
+  debt_of_9 until from(?d) if layer_2 date ?d
 claim R6 by Editor assumed because "A payment is entered on the day of payment or later"
   ?x date from(?d) if ?x records ?p, ?p date ?d
   ?p date until(?d) if ?x records ?p, ?x date ?d
@@ -106,17 +105,16 @@ withdraw R4 by Amsel because "Accepts R7"
 commit "S3"
 
 ask "1. What did the Kursner entry show at the end of 1472?" at "S1 and S2"
-  find ?a, ?s where end_1472 shows ?a, end_1472 struck ?s
-  -> always: ?a = 12 [gulden], ?s = "no" because Entries Modern Moments Page R1 R2
+  find ?a, ?struck where ?s shows ?a, ?s struck ?struck, ?s from ?f, ?s until ?u, ?f <= 1472-12-31 @modern, ?u >= 1472-12-31 @modern
+  -> always: ?a = 12 [gulden], ?struck = "no" because Entries Modern Page R1 R2
 ask "1. What did it show in mid-1475?" at "S1 and S2"
-  find ?a, ?s where mid_1475 shows ?a, mid_1475 struck ?s
-  -> Late: ?a = 12 [gulden], ?s = "no"
-  -> Early: possibly ?a = 9 [gulden], ?s = "no"; possibly ?a = 9 [gulden], ?s = "yes"
+  find ?a, ?struck where ?s shows ?a, ?s struck ?struck, ?s from ?f, ?s until ?u, ?f <= 1475-07-01 @modern, ?u >= 1475-07-01 @modern
+  -> always: possibly ?a = 12 [gulden], ?struck = "no"; possibly ?a = 9 [gulden], ?struck = "no"; possibly ?a = 9 [gulden], ?struck = "yes"
 ask "1. What did it show in mid-1481?" at "S1 and S2"
-  find ?a, ?s where mid_1481 shows ?a, mid_1481 struck ?s
-  -> always: possibly ?a = 9 [gulden], ?s = "no"; possibly ?a = 9 [gulden], ?s = "yes"
+  find ?a, ?struck where ?s shows ?a, ?s struck ?struck, ?s from ?f, ?s until ?u, ?f <= 1481-07-01 @modern, ?u >= 1481-07-01 @modern
+  -> always: possibly ?a = 9 [gulden], ?struck = "no"; possibly ?a = 9 [gulden], ?struck = "yes"
 ask "1. Which amount did it show in mid-1481?" at "S1 and S2"
-  find ?a where mid_1481 shows ?a
+  find ?a where kursner_entry later_amount ?a, layer_2 date ?d, ?d <= 1481-07-01 @modern
   -> always: ?a = 9 [gulden]
 ask "2. How much did Kursner owe at first?" at "S1 and S2"
   find ?a where debt first_amount ?a
@@ -126,29 +124,27 @@ ask "2. How much did Kursner owe at first?" at "S1 and S2"
 # may be entered later than it was made, so 3 gulden entered in 1473 or later may
 # have been paid before the end of 1472.
 ask "2. How much did he owe at the end of 1472?" at "S1 and S2"
-  find ?a where end_1472 owed ?a
+  find ?a where ?s amount ?a, ?s from ?f, ?s until ?u, ?f <= 1472-12-31 @modern, ?u >= 1472-12-31 @modern
   -> R4: ?a = 9 [gulden]
   -> R5: possibly ?a = 12 [gulden]; possibly ?a = 9 [gulden]
 ask "2. How much did he owe at the end of 1472?" at "S3"
-  find ?a where end_1472 owed ?a
+  find ?a where ?s amount ?a, ?s from ?f, ?s until ?u, ?f <= 1472-12-31 @modern, ?u >= 1472-12-31 @modern
   -> always: ?a = 12 [gulden]
-ask "2. How much did he owe on the day after the payment?" at "S3"
-  find ?a where may_1474 owed ?a
+ask "2. How much did he owe once the payment was made?" at "S3"
+  find ?a where ?s amount ?a, ?s from ?f, ?s until ?u, ?f <= 1474-05-03 @modern, ?u >= 1474-05-03 @modern
   -> always: ?a = 9 [gulden]
 ask "3. When was the correction written?" at "S3"
   find ?d where layer_2 date ?d
-  -> Early: ?d = 1474-05-03..1475-07-01
-  -> Late: ?d = 1475-07-02..1480-12-31
+  -> always: ?d = 1474-05-03..1480-12-31
 ask "3. What did the entry show at the end of 1472?" at "S3"
-  find ?a, ?s where end_1472 shows ?a, end_1472 struck ?s
-  -> always: ?a = 12 [gulden], ?s = "no"
+  find ?a, ?struck where ?s shows ?a, ?s struck ?struck, ?s from ?f, ?s until ?u, ?f <= 1472-12-31 @modern, ?u >= 1472-12-31 @modern
+  -> always: ?a = 12 [gulden], ?struck = "no"
 ask "3. What did it show in mid-1475?" at "S3"
-  find ?a, ?s where mid_1475 shows ?a, mid_1475 struck ?s
-  -> Late: ?a = 12 [gulden], ?s = "no"
-  -> Early: possibly ?a = 9 [gulden], ?s = "no"; possibly ?a = 9 [gulden], ?s = "yes"
+  find ?a, ?struck where ?s shows ?a, ?s struck ?struck, ?s from ?f, ?s until ?u, ?f <= 1475-07-01 @modern, ?u >= 1475-07-01 @modern
+  -> always: possibly ?a = 12 [gulden], ?struck = "no"; possibly ?a = 9 [gulden], ?struck = "no"; possibly ?a = 9 [gulden], ?struck = "yes"
 ask "3. What did it show in mid-1481?" at "S3"
-  find ?a, ?s where mid_1481 shows ?a, mid_1481 struck ?s
-  -> always: possibly ?a = 9 [gulden], ?s = "no"; possibly ?a = 9 [gulden], ?s = "yes"
+  find ?a, ?struck where ?s shows ?a, ?s struck ?struck, ?s from ?f, ?s until ?u, ?f <= 1481-07-01 @modern, ?u >= 1481-07-01 @modern
+  -> always: possibly ?a = 9 [gulden], ?struck = "no"; possibly ?a = 9 [gulden], ?struck = "yes"
 ask "4. What was the total of the page when it was first written?" at "S1 and S2"
   find ?n where page first_total ?n
   -> always: ?n = 44 [gulden]

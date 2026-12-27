@@ -55,12 +55,9 @@ claim March20 by Editor from S4.a because "The clerk counts three witnesses"
 claim R2 by Editor assumed because "Whoever only passes on what another reports is no witness for it"
   ?p witness_for ?q if ?p said_in_court ?q
   ?p has_it_from ?other if ?p said_in_court ?x, ?x reports_subject ?other, ?x reports_value ToVeit, ?other != ?p
-# That nobody says it cannot be derived, because silence is never a denial. It is
-# what Lamm finds by reading the three records in full.
-claim R6 by Lamm from S1.a, S2.a, S3.a because "None of the three says as their own statement that Haan did it"
-  not Barbara said_in_court Fire
-  not Veit said_in_court Fire
-  not miller said_in_court Fire
+claim Whole by Editor from S1.a, S2.a, S3.a because "The records are given in full, so nobody says in them what is not entered here"
+  complete ?p said_in_court ?q
+claim R6 by Lamm from S1.a, S2.a, S3.a given Whole because "None of the three says as their own statement that Haan did it"
   ?s misrepresents ?p if clerk wrote ?s, ?s reports_subject ?p, ?s reports_value ?q, not ?p said_in_court ?q
 claim Said by Editor from S2.a because "Veit says so"
   miller said_to_Veit Fire
@@ -90,15 +87,15 @@ claim NotTold by Editor from S5.a because "Barbara now says that he told her not
 choice Telling by Editor one of Told, NotTold because "One of the two is right"
 commit "after S5"
 
-ask "1. Who claims in court that Haan set the fire?" at "before S5"
-  find ?p where ?p said_in_court Fire
-  -> always: not ?p = Barbara; not ?p = Veit; not ?p = miller because R6
+ask "1. How many claim in court that Haan set the fire?" at "before S5"
+  find ?n where ?n := count ?p of (?p said_in_court Fire)
+  -> always: ?n = 0 because Whole
 ask "1. What did each of them say in court?" at "before S5"
   find ?p, ?s, ?denied, ?q where ?p said_in_court ?x, ?x reports_subject ?s, ?x reports_denial ?denied, ?x reports_value ?q
   -> always: ?p = Barbara, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = miller, ?denied = "no", ?q = Fire; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "laughing"; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "mockery"; ?p = miller, ?s = miller, ?denied = "yes", ?q = Fire
 ask "1. To whom does the clerk attribute the claim, against their own words?" at "before S5"
   find ?p where ?s misrepresents ?p, ?s reports_value Fire
-  -> always: ?p = Barbara; ?p = Veit; ?p = miller because March20 R6
+  -> always: ?p = Barbara; ?p = Veit; ?p = miller because March20 R6 Whole
 ask "2. Did the miller say the sentence to Veit?" at "before S5"
   whether miller said_to_Veit Fire
   -> Said: yes
@@ -140,15 +137,15 @@ ask "4. Who says the opposite, and when?" at "after S5"
   find ?p, ?day where ?record speaker ?p, ?record content NotToBarbara, ?record day ?day
   -> always: ?p = Barbara, ?day = "2 April 1588"
 
-ask "1. Who claims in court that Haan set the fire?" at "after S5"
-  find ?p where ?p said_in_court Fire
-  -> always: not ?p = Barbara; not ?p = Veit; not ?p = miller because R6
+ask "1. How many claim in court that Haan set the fire?" at "after S5"
+  find ?n where ?n := count ?p of (?p said_in_court Fire)
+  -> always: ?n = 0 because Whole
 ask "1. What did each of them say in court?" at "after S5"
   find ?p, ?s, ?denied, ?q where ?p said_in_court ?x, ?x reports_subject ?s, ?x reports_denial ?denied, ?x reports_value ?q
   -> always: ?p = Barbara, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = Veit, ?denied = "no", ?q = ToVeit; ?p = Veit, ?s = miller, ?denied = "no", ?q = Fire; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "laughing"; ?p = Veit, ?s = ToVeit, ?denied = "no", ?q = "mockery"; ?p = miller, ?s = miller, ?denied = "yes", ?q = Fire; ?p = Barbara, ?s = Veit, ?denied = "yes", ?q = ToVeit; ?p = Barbara, ?s = market_people, ?denied = "no", ?q = Fire
 ask "1. To whom does the clerk attribute the claim, against their own words?" at "after S5"
   find ?p where ?s misrepresents ?p, ?s reports_value Fire
-  -> always: ?p = Barbara; ?p = Veit; ?p = miller because March20 R6
+  -> always: ?p = Barbara; ?p = Veit; ?p = miller because March20 R6 Whole
 ask "2. Did the miller say the sentence to Veit?" at "after S5"
   whether miller said_to_Veit Fire
   -> Said: yes

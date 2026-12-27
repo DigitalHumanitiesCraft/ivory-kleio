@@ -15,3 +15,7 @@ serde_json = "1"
 
 [dev-dependencies]
 tempfile = "3"
+
+# The case files are evaluated in the tests, which is slow without optimisation.
+[profile.dev]
+opt-level = 1

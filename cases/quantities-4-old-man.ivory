@@ -23,7 +23,6 @@ source S5 synthetic "Birth note in a family book"
 claim R1 by Editor assumed because "All dates are in modern reckoning"
   modern calendar "julian"
   modern year_begins "01-01"
-  year_1461 ends 1461-12-31 @modern
 claim Born by Editor assumed because "A man is born once"
   single birth
 claim R2 by Editor from S1.a because "In the seventieth year: 69 years completed, 70 not. General rule"
@@ -40,6 +39,7 @@ claim List by Editor from S4.a because "Entries of the list"
   list names list_voss
   list_ruedl marked "alt"
   pader marked "alt"
+  complete ?p marked "alt"
 claim Ordinance by Editor from S3.a because "Whoever has completed sixty years"
   ordinance old_from 60
 claim R3 by Editor from S1.a, S2.a, S4.a because "Only one bearer of the name is known"
@@ -93,29 +93,19 @@ commit "S6"
 ask "1. When was the Hanns Ruedl of the notice born?" at "S1 to S5"
   find ?b where notice_ruedl birth ?b
   -> always: ?b = 1461-03-15..1462-03-14 because R1 R2
-# A date written in a question cannot be compared, so the last day of 1461 is recorded in R1.
 ask "1. Was he born in the calendar year 1461?" at "S1 to S5"
-  whether notice_ruedl birth ?b, year_1461 ends ?end, ?b <= ?end
+  whether notice_ruedl birth ?b, ?b <= 1461-12-31 @modern
   -> always: possibly
-ask "1. Had the witness completed 50 years?" at "S1 to S5"
-  whether witness_ruedl birth ?b, witness_ruedl stated ?d, ?b <= ?d - 50 [year]
+ask "1. Was the witness 50 or 51 years old?" at "S1 to S5"
+  whether witness_ruedl birth ?b, witness_ruedl stated ?d, ?b <= ?d - 50 [year], ?b > ?d - 52 [year]
   -> always: yes because R1 R2 R3 Witness
-ask "1. Had the witness completed 51 years?" at "S1 to S5"
-  whether witness_ruedl birth ?b, witness_ruedl stated ?d, ?b <= ?d - 51 [year]
-  -> always: possibly
-ask "1. Had the witness completed 52 years?" at "S1 to S5"
-  whether witness_ruedl birth ?b, witness_ruedl stated ?d, ?b <= ?d - 52 [year]
-  -> always: no
 ask "2. Was Hanns Ruedl, alt, old in the sense of the ordinance?" at "S1 to S5"
   whether list_ruedl birth ?b, list written ?d, ordinance old_from ?n, ?b <= ?d - ?n [year]
   -> always: no
   -> contradiction: Born List Ordinance R1 R2 R3 R4.ruedl Sense_60
-ask "2. Had he completed 58 years?" at "S1 to S5"
-  whether list_ruedl birth ?b, list written ?d, ?b <= ?d - 58 [year]
-  -> always: yes
-ask "2. Had he completed 59 years?" at "S1 to S5"
-  whether list_ruedl birth ?b, list written ?d, ?b <= ?d - 59 [year]
-  -> always: possibly
+ask "2. Was he 58 or 59 years old?" at "S1 to S5"
+  whether list_ruedl birth ?b, list written ?d, ?b <= ?d - 58 [year], ?b > ?d - 60 [year]
+  -> always: yes because List R1 R2 R3
 ask "3. Who in the first half was certainly old in the sense of the ordinance?" at "S1 to S5"
   find ?p where list names ?p, ?p birth ?b, list written ?d, ordinance old_from ?n, ?b <= ?d - ?n [year]
   -> R4.pader: ?p = list_voss; ?p = pader
@@ -124,15 +114,12 @@ ask "3. When was Contz Pader born?" at "S1 to S5"
   find ?b where pader birth ?b
   -> R4.pader: ?b = ..1460-05-01
   -> R5.pader: nothing
-ask "3. Had Voss completed 63 years?" at "S1 to S5"
-  whether list_voss birth ?b, list written ?d, ?b <= ?d - 63 [year]
-  -> always: yes
-ask "3. Had Voss completed 64 years?" at "S1 to S5"
-  whether list_voss birth ?b, list written ?d, ?b <= ?d - 64 [year]
-  -> always: no
+ask "3. Was Voss 63 years old?" at "S1 to S5"
+  whether list_voss birth ?b, list written ?d, ?b <= ?d - 63 [year], ?b > ?d - 64 [year]
+  -> always: yes because List R1 R6
 ask "3. Does the list call Voss old?" at "S1 to S5"
-  find ?mark where list_voss marked ?mark
-  -> always: nothing
+  whether list_voss marked "alt"
+  -> always: denied because List
 ask "4. What does alt mean in the two entries?" at "S6"
   find ?ruedl, ?pader where list_ruedl alt_means ?ruedl, pader alt_means ?pader
   -> R4.pader: ?ruedl = the_elder, ?pader = of_the_ordinance

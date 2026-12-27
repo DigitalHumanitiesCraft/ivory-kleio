@@ -79,6 +79,8 @@ claim L1434 by A from S4.a because "Written in the term 1434/35"
 claim L1435 by A from S4.a because "Written in the term 1435/36"
   letter written_in term_1435
 choice Written by A one of L1429, L1430, L1431, L1432, L1433, L1434, L1435 because "The terms that overlap with Peter's time as abbot"
+# A question that looks for the term of a day is answered `no` by any term that does not
+# contain the day. The days are therefore recorded and reach their term through R2.
 claim Asked by A assumed because "The days asked about"
   day_1432 falls_on 1432-02-03 @modern
   day_1435 falls_on 1435-01-01 @modern

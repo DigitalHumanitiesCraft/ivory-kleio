@@ -86,9 +86,9 @@ ask "1. Which source gives the year 1083?" at "before R8"
 ask "1. Is S1 a charter of 1083?" at "before R8"
   whether S1 false_date "yes"
   -> always: yes because Contents Dates False Modern R1
-# Not covered: that this follows from R2 (R3 in the case text) independently of R1.
-# The program narrows the date of S1 to that of R1 and names only this ground. The
-# second ground appears in question 2, once R1 is withdrawn.
+ask "1. Is it no charter of 1083 even without the comparison of the hands?" at "before R8" without R1
+  whether S1 false_date "yes"
+  -> always: yes because Abbot Contents Dates False Modern Offices R2 R4 Written
 ask "2. When was S1 written?" at "after R8"
   find ?d where S1 written ?d
   -> always: ?d = 1095-01-01..1310-12-31

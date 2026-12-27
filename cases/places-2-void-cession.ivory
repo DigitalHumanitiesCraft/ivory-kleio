@@ -28,21 +28,13 @@ source S6 synthetic "Court minute, Brunn, 14 February 1638, under the Velm baili
 claim Modern by Editor assumed because "Dates already converted to modern reckoning"
   modern calendar "gregorian"
   modern year_begins "01-01"
-# A date written in a question is not resolved into days, so the days asked about are recorded.
-claim Days_asked by Editor assumed because "The days about which the questions ask"
-  new_year_1636 day 1636-01-01 @modern
-  september_1634 day 1634-09-20 @modern
-  may_1635 day 1635-05 @modern
-  may_day_1634 day 1634-05-01 @modern
-claim Names by Editor from S2.a because "Three villages named side by side"
-  distinct Kessel, Brunn, Oberau
-claim Act by Editor from S1.a because "The treaty was concluded on this day"
+claim Act by Editor from S1.a because "The treaty was concluded on this day and excepts Kessel only"
   cession date 1634-05-01 @modern
   cession ceded_by Harn
   cession ceded_to Velm
   cession district Rodau
   cession excepts Kessel
-  not cession excepts ?v if ?v belongs Rodau, ?v != Kessel
+  complete cession excepts ?v
 claim W1 by Editor assumed because "A ceded district passes with every village that the treaty does not except"
   ?v under ?rule if ?c effective "yes", ?c founds ?rule, ?c district ?d, ?v belongs ?d, not ?c excepts ?v
 claim W4 by Editor assumed because "Before 1 May 1634 the whole district belonged to Harn"
@@ -108,32 +100,32 @@ withdraw Judgment by Editor because "S5 is a later forgery"
 commit "S5 is a forgery"
 
 ask "1. Under whom was Brunn on 1 January 1636?" at "S1 to S6"
-  find ?lord where new_year_1636 day ?t, Brunn under ?rule, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
+  find ?lord where Brunn under ?rule, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1636-01-01 @modern, ?b >= 1636-01-01 @modern
   -> always: ?lord = Velm within fact; ?lord = Velm within law_then; ?lord = Harn within law_1641
 ask "1. In fact" at "S1 to S6"
-  find ?lord where new_year_1636 day ?t, Brunn under ?rule within fact, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
-  -> always: ?lord = Velm because Days_asked Modern R4
+  find ?lord where Brunn under ?rule within fact, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1636-01-01 @modern, ?b >= 1636-01-01 @modern
+  -> always: ?lord = Velm because Modern R4
 ask "1. In law as it stood in 1636" at "S1 to S6"
-  find ?lord where new_year_1636 day ?t, Brunn under ?rule within law_then, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
+  find ?lord where Brunn under ?rule within law_then, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1636-01-01 @modern, ?b >= 1636-01-01 @modern
   -> always: ?lord = Velm
 ask "1. In law as seen from 1641 onward" at "S1 to S6"
-  find ?lord where new_year_1636 day ?t, Brunn under ?rule within law_1641, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
+  find ?lord where Brunn under ?rule within law_1641, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1636-01-01 @modern, ?b >= 1636-01-01 @modern
   -> always: ?lord = Harn
 ask "2. Under whom was Oberau on 20 September 1634?" at "S1 to S6"
-  find ?lord where september_1634 day ?t, Oberau under ?rule, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
+  find ?lord where Oberau under ?rule, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1634-09-20 @modern, ?b >= 1634-09-20 @modern
   -> always: ?lord = Harn within fact; ?lord = Velm within law_then; ?lord = Harn within law_1641
 ask "2. In law as it stood then, with the grounds" at "S1 to S6"
-  find ?lord where september_1634 day ?t, Oberau under ?rule within law_then, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
-  -> always: ?lord = Velm because Act Days_asked Modern Names R1 R2 W1
+  find ?lord where Oberau under ?rule within law_then, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1634-09-20 @modern, ?b >= 1634-09-20 @modern
+  -> always: ?lord = Velm because Act Modern R1 R2 W1
 ask "3. Who ruled Kessel in fact in May 1635?" at "S1 to S6"
-  find ?lord where may_1635 day ?t, Kessel under ?rule within fact, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
+  find ?lord where Kessel under ?rule within fact, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1635-05 @modern, ?b >= 1635-05 @modern
   -> always: nothing
 ask "3. Under whom was it in law?" at "S1 to S6"
-  find ?lord where may_1635 day ?t, Kessel under ?rule within law, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
-  -> always: ?lord = Harn because Days_asked Modern R3 W4
+  find ?lord where Kessel under ?rule within law, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1635-05 @modern, ?b >= 1635-05 @modern
+  -> always: ?lord = Harn because Modern R3 W4
 ask "4. Did a cession take place on 1 May 1634?" at "S1 to S6"
-  whether may_day_1634 day ?t, cession date ?t, cession ceded_by Harn, cession ceded_to Velm
-  -> always: yes because Act Days_asked Modern
+  whether cession date 1634-05-01 @modern, cession ceded_by Harn, cession ceded_to Velm
+  -> always: yes because Act Modern
 ask "4. Did it take legal effect?" at "S1 to S6"
   whether cession effective "yes"
   -> always: yes within law_then; denied within law_1641
@@ -144,8 +136,8 @@ ask "5. Why is it valid as seen from 1641?" at "S1 to S6"
   whether sentence valid "yes" within law_1641
   -> always: yes because Act Judgment Modern R7 Sentence
 ask "5. Who held Brunn on 1 January 1636, after the withdrawal?" at "S5 is a forgery"
-  find ?lord where new_year_1636 day ?t, Brunn under ?rule, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= ?t, ?b >= ?t
+  find ?lord where Brunn under ?rule, ?rule lord ?lord, ?rule from ?a, ?rule until ?b, ?a <= 1636-01-01 @modern, ?b >= 1636-01-01 @modern
   -> always: ?lord = Velm within fact; ?lord = Velm within law_then
 ask "5. Is the sentence valid, after the withdrawal?" at "S5 is a forgery"
   whether sentence valid "yes"
-  -> always: yes within law_then because Act Modern Names R1 R2 Sentence W1 W5
+  -> always: yes within law_then because Act Modern R1 R2 Sentence W1 W5

@@ -123,11 +123,14 @@ ask "2. What does Wolfstein claim instead?" at "2015" as Wolfstein
 # Not covered: question 3 for R3 with R4. The case holds that the two can stand together although
 # R4 does not support R3. A claim is stored with its premises, so R3 falls wherever R2 falls, and
 # whether its statement alone would agree with R4 cannot be asked.
-# Not covered: question 3 for R1. The program finds that R1 contradicts the wording that it cites.
-# It cannot give the wording precedence, so R1 also blocks the answer "nine".
+# Not covered: question 3 for R1. The program finds that R1 contradicts the wording that it cites, but
+# gives the wording no precedence. R1 has to be set aside by whoever asks.
 ask "3. Does R1 agree with the passage that it cites?" at "2015"
   find ?n where group size ?n
   -> contradiction: Nine R1
+ask "3. How many were there according to the passage?" at "2015" without R1
+  find ?n where group size ?n
+  -> always: ?n = 9 because Nine
 ask "3. Does Wolfstein hold that a group went to the miller?" at "2015" as Wolfstein
   whether group went_to miller
   -> always: yes

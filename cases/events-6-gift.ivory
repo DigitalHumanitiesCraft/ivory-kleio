@@ -25,6 +25,8 @@ claim OneDate by A assumed because "A gift is made on one day"
   single date
 claim Obit by A from S2.a because "The second day before the nones of November is 4 November"
   Gotfrid died 1242-11-04 @modern
+claim Silent by A from S2.a because "The entry reports his death and no gift"
+  complete necrology records ?act
 claim DeadMan by A assumed because "A dead man cannot be present"
   not ?act present ?p if ?act date ?d, ?p died ?e, ?d > ?e
   ?act date until(?e) if ?act present ?p, ?p died ?e
@@ -125,7 +127,7 @@ ask "2. In how many documents is the gift recorded?" at "after"
   -> always: ?n = 4
 ask "2. Does the necrology mention it?" at "after"
   whether necrology records gift
-  -> always: nothing
+  -> always: denied because Silent
 ask "3. How many hides did Rudolf give?" at "after"
   find ?n where gift hides ?n
   -> always: ?n = 10 [hide] because Descent Hides Original R3 R6

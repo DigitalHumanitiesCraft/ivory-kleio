@@ -99,9 +99,11 @@ ask "4. The estimate for the householders alone is unchanged" at "S5"
   find ?n where village_1540 householder_souls ?n
   -> R6: ?n = 5301/37 [person]
   -> R7: ?n = 155..186 [person]
-# Not covered: question 5, "is it shown that the population was the same?", because the
-# kernel cannot say that a comparison is circular. It answers "yes" under R6. Only the grounds
-# reveal that both sides rest on Souls.
+# Not covered: question 5 as put, because the program cannot say that a comparison is circular.
+# It answers `yes` under R6. Setting the counts of 1695 aside shows that 171 is no figure of 1540.
+ask "5. How many souls were there in 1540, without the counts of 1695?" at "S5" without Souls
+  find ?n where village_1540 souls ?n
+  -> always: ?n = 185..222 [person] because Estimate R7 R8 R9
 ask "5. Are the numbers of souls equal in 1540 and 1695?" at "S5"
   whether village_1540 souls ?a [person], village_1695 souls ?b [person], ?a = ?b
   -> R6: yes because Estimate R6 R8 R9 Souls
