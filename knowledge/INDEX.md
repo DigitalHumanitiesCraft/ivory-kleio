@@ -15,7 +15,7 @@ language: en
 created: 2026-09-05
 updated: 2026-12-27
 version: "0.1"
-related: [project, research-methodology, requirements-integration, specification, core-model, notation, engine-architecture, agent-interface-specification, temporal-specification, architecture, testing, website-specification, design, plan, journal]
+related: [project, research-methodology, requirements-integration, specification, core-model, notation, engine-architecture, agent-interface-specification, temporal-specification, architecture, testing, website-specification, design, plan, journal, journal-archive]
 ---
 
 # Index
@@ -48,6 +48,7 @@ The general specification retains provisional research requirements. The tempora
 | [Design](design.md) | How should the website present research and interactions? | A visual or interaction choice gains evidence |
 | [Plan](plan.md) | Which milestones lead to the native engine, and which of them are agreed? | A milestone is agreed, finished or changed |
 | [Journal](journal.md) | What is open, including incoming deltas, and which substantive transitions occurred and why? | A change is integrated, corrected or rejected, or a point opens or closes |
+| [Journal archive](journal-archive.md) | What is the full wording of entries that the journal has condensed? | The journal is condensed |
 
 ## Storage zones
 
