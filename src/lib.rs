@@ -3,8 +3,9 @@
 //! A prototype database for historical information.
 //!
 //! [`record`] defines what is stored: traces, statements, interpretations,
-//! contexts and the relations between interpretations. [`store`] keeps the
-//! records in an SQLite file and [`state`] checks them. [`view`] decides
+//! contexts and the relations between interpretations. [`state`] checks the
+//! records and [`store`] keeps them, in a file of our own that [`log`] writes and in
+//! the form that [`codec`] gives them. [`view`] decides
 //! which interpretations count for whom. [`answer`] draws conclusions with the
 //! rules people have recorded, separately for every combination of alternatives
 //! that can hold together. [`text`] is the notation for records and questions.
@@ -14,8 +15,10 @@
 
 pub mod answer;
 pub mod calendar;
+pub mod codec;
 pub mod evaluate;
 pub mod extent;
+pub mod log;
 pub mod record;
 pub mod script;
 pub mod state;

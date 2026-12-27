@@ -1,0 +1,262 @@
+"""Plant faults in the program, one at a time, and check that a test notices each.
+
+A test that never fails proves nothing. This script copies the repository into
+temporary folders, replaces one piece of code in a copy, runs the test that has to
+notice it, and restores the code. The repository itself is never changed. A fault that
+does not compile, or whose code no longer exists, counts as a failure of this script,
+so the list has to be kept up to date with the code.
+
+Usage: python scripts/planted_faults.py [--jobs N] [NAME ...]
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from queue import Queue
+from typing import NamedTuple
+
+ROOT = Path(__file__).resolve().parent.parent
+COPIED = ["src", "tests", "cases", "examples", "knowledge", "research-artefacts"]
+FILES = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
+TIME_LIMIT = 300
+
+
+class Fault(NamedTuple):
+    name: str
+    file: str
+    code: str
+    fault: str
+    test: str
+
+
+FAULTS = [
+    # What follows from the records
+    Fault(
+        "ignored contradiction",
+        "src/answer.rs",
+        "    if let Some(conflict) = model.conflicts.first() {\n        *steps",
+        "    if let Some(conflict) = model.conflicts.first().filter(|_| false) {\n        *steps",
+        "evaluation",
+    ),
+    Fault(
+        "ignored contradiction between two single values",
+        "src/evaluate.rs",
+        "            if one != Holds::No\n                || fact.holds != Holds::Yes",
+        "            if one != Holds::No\n                || fact.holds == Holds::Yes",
+        "evaluation",
+    ),
+    Fault(
+        "ignored release",
+        "src/state.rs",
+        "            !released(&|agent| self.may_end(agent, &choice.agent).is_ok())",
+        "            true",
+        "rules",
+    ),
+    Fault(
+        "missing premise",
+        "src/state.rs",
+        "                open.extend(&interpretation.premises);",
+        "",
+        "evaluation",
+    ),
+    Fault(
+        "machine divides the view of a person",
+        "src/state.rs",
+        "                if self.agents[&choice.agent].kind == AgentKind::Machine {\n"
+        "                    return false;\n                }\n",
+        "",
+        "rules",
+    ),
+    Fault(
+        "replacement of a withdrawn member is lost",
+        "src/view.rs",
+        "replaced.get(member).copied().unwrap_or(member)",
+        "member",
+        "evaluation",
+    ),
+    Fault(
+        "uncertain occasion makes a count uncertain",
+        "src/evaluate.rs",
+        "            holds: Holds::Yes,\n            ..self.clone()",
+        "            holds: self.holds,\n            ..self.clone()",
+        "rules",
+    ),
+    Fault(
+        "disputes are not looked for",
+        "src/answer.rs",
+        "        for dispute in &model.disputes {",
+        "        for dispute in model.disputes.iter().take(0) {",
+        "evaluation",
+    ),
+    # The file
+    Fault(
+        "frame is not synchronised",
+        "src/log.rs",
+        "        self.disk.write_at(self.newest.end, &bytes)?;\n        self.disk.sync()?;",
+        "        self.disk.write_at(self.newest.end, &bytes)?;",
+        "log",
+    ),
+    Fault(
+        "header is not synchronised",
+        "src/log.rs",
+        "&mark.header())?;\n        self.disk.sync()",
+        "&mark.header())",
+        "log",
+    ),
+    Fault(
+        "newest header is not written again",
+        "src/log.rs",
+        "        if !self.settled {",
+        "        if false {",
+        "log",
+    ),
+    Fault(
+        "header is written before its frame",
+        "src/log.rs",
+        "        let (bytes, last) = self.newest.frame(frame);\n",
+        "        let (bytes, last) = self.newest.frame(frame);\n"
+        "        self.write_header(Mark {\n"
+        "            revision: self.newest.revision + 1,\n"
+        "            end: self.newest.end + bytes.len() as u64,\n"
+        "            last,\n        })?;\n",
+        "log",
+    ),
+    Fault(
+        "newest header is overwritten",
+        "src/log.rs",
+        "        self.revision % 2",
+        "        self.revision % 1",
+        "log",
+    ),
+    Fault(
+        "log goes on after a failure",
+        "src/log.rs",
+        "        self.uncertain = true;",
+        "        self.uncertain = false;",
+        "log",
+    ),
+    Fault(
+        "rest of an unconfirmed commit counts",
+        "src/log.rs",
+        "        if older.is_none() {\n            at = match",
+        "        if older.is_none() || disk.length()? > at.end {\n            at = match",
+        "log",
+    ),
+    Fault(
+        "content of a frame is not checked",
+        "src/log.rs",
+        "    if expected != bytes {",
+        "    if expected.len() != bytes.len() {",
+        "log",
+    ),
+    Fault(
+        "file is not locked",
+        "src/log.rs",
+        "        Err(TryLockError::WouldBlock) => Err(StoreError::Locked),",
+        "        Err(TryLockError::WouldBlock) => Ok(file),",
+        "store",
+    ),
+    Fault(
+        "form of a record is not checked",
+        "src/codec.rs",
+        "        if again.bytes != bytes || again.names != from.names {",
+        "        if false {",
+        "store",
+    ),
+    Fault(
+        "brackets are left out",
+        "src/text.rs",
+        "    if own < needed {",
+        "    if own < needed && false {",
+        "store",
+    ),
+]
+
+
+def run_test(folder: Path, test: str) -> subprocess.CompletedProcess:
+    # Each copy builds in its own folder, so that they do not wait for each other.
+    environment = {**os.environ, "CARGO_TARGET_DIR": str(folder / "target")}
+    command = ["cargo", "test", "--offline", "--test", test]
+    return subprocess.run(
+        command,
+        cwd=folder,
+        env=environment,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=TIME_LIMIT,
+        check=False,
+    )
+
+
+def try_fault(folder: Path, fault: Fault) -> str | None:
+    """Return why the fault does not count as noticed, or None if a test failed."""
+    path = folder / fault.file
+    original = path.read_text(encoding="utf-8")
+    if original.count(fault.code) != 1:
+        return "the code to replace does not occur exactly once"
+    path.write_text(original.replace(fault.code, fault.fault), encoding="utf-8")
+    try:
+        result = run_test(folder, fault.test)
+    except subprocess.TimeoutExpired:
+        # An endless evaluation is noticed too, but a named failure is clearer.
+        return f"the test did not end within {TIME_LIMIT} seconds"
+    finally:
+        path.write_text(original, encoding="utf-8")
+    if "error: could not compile" in result.stderr:
+        return "it does not compile:\n" + result.stderr[-1500:]
+    if result.returncode == 0:
+        return f"no test in {fault.test} notices it"
+    if "test result: FAILED" not in result.stdout:
+        return "the tests did not run:\n" + result.stderr[-1500:]
+    return None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("names", nargs="*", help="try only these faults")
+    parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
+    arguments = parser.parse_args()
+    unknown = set(arguments.names) - {fault.name for fault in FAULTS}
+    if unknown:
+        parser.error(f"there is no fault named {', '.join(sorted(unknown))}")
+    chosen = [
+        one for one in FAULTS if not arguments.names or one.name in arguments.names
+    ]
+
+    failed = 0
+    with tempfile.TemporaryDirectory() as temporary:
+        folders: Queue[Path] = Queue()
+        for number in range(min(arguments.jobs, len(chosen))):
+            folder = Path(temporary) / str(number)
+            for name in COPIED:
+                shutil.copytree(ROOT / name, folder / name)
+            for name in FILES:
+                shutil.copy2(ROOT / name, folder / name)
+            folders.put(folder)
+
+        def attempt(fault: Fault) -> str | None:
+            folder = folders.get()
+            try:
+                return try_fault(folder, fault)
+            finally:
+                folders.put(folder)
+
+        with ThreadPoolExecutor(arguments.jobs) as pool:
+            for fault, problem in zip(chosen, pool.map(attempt, chosen), strict=True):
+                print(f"{'FAIL' if problem else 'ok  '} {fault.name}", flush=True)
+                if problem:
+                    failed += 1
+                    print(f"     {problem}")
+    print(f"{len(chosen) - failed} of {len(chosen)} faults were noticed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

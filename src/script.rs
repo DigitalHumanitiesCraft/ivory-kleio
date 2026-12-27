@@ -8,9 +8,11 @@ use std::fmt;
 
 use crate::answer::{Answer, Outcome, Pick, Question, ask};
 use crate::record::*;
-use crate::store::{Store, StoreError};
+use crate::state::Invalid;
+use crate::store::{Commit, Store, StoreError};
 use crate::text::{
-    Reader, number, show_answer, show_findings, show_found, show_number, show_outcome, show_pick,
+    Reader, number, quoted, show_answer, show_claim, show_findings, show_found, show_number,
+    show_outcome, show_pick, show_statement,
 };
 use crate::view::{Perspective, View};
 
@@ -97,9 +99,10 @@ fn lines(text: &str) -> Vec<Line<'_>> {
 
 /// What stands before a `#` outside quotation marks.
 fn without_comment(line: &str) -> &str {
-    let mut quoted = false;
+    let (mut quoted, mut escaped) = (false, false);
     let end = line.find(|c| {
-        quoted ^= c == '"';
+        quoted ^= c == '"' && !escaped;
+        escaped = quoted && c == '\\' && !escaped;
         c == '#' && !quoted
     });
     &line[..end.unwrap_or(line.len())]
@@ -191,21 +194,7 @@ impl Entry {
                 let source = source.id.clone();
                 let mut reader = Reader::new(text)?;
                 let id = reader.name()?;
-                let locator = reader.text()?;
-                let kind = if reader.keyword("feature") {
-                    TraceKind::Feature
-                } else {
-                    reader.need_keyword("wording")?;
-                    TraceKind::Wording
-                };
-                let content = reader.text()?;
-                records.push(Record::Trace(Trace {
-                    id,
-                    source,
-                    locator,
-                    kind,
-                    content,
-                }));
+                records.push(trace(&mut reader, id, source)?);
                 reader.end()
             }
             Self::Claims(_, interpretation) => {
@@ -276,6 +265,23 @@ impl Entry {
     }
 }
 
+fn trace(reader: &mut Reader, id: Id, source: Id) -> Result<Record, String> {
+    let locator = reader.text()?;
+    let kind = if reader.keyword("feature") {
+        TraceKind::Feature
+    } else {
+        reader.need_keyword("wording")?;
+        TraceKind::Wording
+    };
+    Ok(Record::Trace(Trace {
+        id,
+        source,
+        locator,
+        kind,
+        content: reader.text()?,
+    }))
+}
+
 fn header(reader: &mut Reader, line: usize, today: Option<&str>) -> Result<Entry, String> {
     let date = || {
         today
@@ -297,6 +303,13 @@ fn header(reader: &mut Reader, line: usize, today: Option<&str>) -> Result<Entry
                 title: reader.text()?,
                 origin,
             }))
+        }
+        // Another place in a source that was recorded before.
+        "trace" => {
+            let id = reader.name()?;
+            reader.need_keyword("of")?;
+            let source = reader.name()?;
+            one(trace(reader, id, source)?)
         }
         "agent" => {
             let id = reader.name()?;
@@ -443,6 +456,154 @@ fn header(reader: &mut Reader, line: usize, today: Option<&str>) -> Result<Entry
         }
         other => Err(format!("an entry cannot begin with {other:?}")),
     }
+}
+
+/// Writes commits in the notation, so that [`parse`] reads the same again.
+pub fn write(commits: &[Commit]) -> String {
+    let mut text = String::new();
+    let mut today = None;
+    for commit in commits {
+        // A trace is indented below its source, if nothing stands between them.
+        let mut source = None;
+        for record in &commit.records {
+            let date = match record {
+                Record::Interpretation(new) => Some(&new.made_on),
+                Record::Decision(new) => Some(&new.decided_on),
+                _ => None,
+            };
+            if date.is_some() && date != today {
+                text += &format!("on {}\n", date.map_or("", String::as_str));
+                today = date;
+            }
+            text += &write_record(record, source);
+            source = match record {
+                Record::Source(new) => Some(&new.id),
+                Record::Trace(new) if source == Some(&new.source) => source,
+                _ => None,
+            };
+        }
+        text += &format!("commit {}\n\n", quoted(&commit.note));
+    }
+    text
+}
+
+fn write_record(record: &Record, source: Option<&Id>) -> String {
+    let names = |word: &str, ids: &BTreeSet<Id>| {
+        let ids: Vec<&str> = ids.iter().map(Id::as_str).collect();
+        if ids.is_empty() {
+            String::new()
+        } else {
+            format!(" {word} {}", ids.join(", "))
+        }
+    };
+    let optional = |word: &str, id: &Option<Id>| {
+        let id = id.as_ref();
+        id.map_or(String::new(), |id| format!(" {word} {id}"))
+    };
+    match record {
+        Record::Source(new) => {
+            let origin = match new.origin {
+                Origin::Historical => "historical",
+                Origin::Synthetic => "synthetic",
+            };
+            format!("source {} {origin} {}\n", new.id, quoted(&new.title))
+        }
+        Record::Trace(new) => {
+            let kind = match new.kind {
+                TraceKind::Wording => "wording",
+                TraceKind::Feature => "feature",
+            };
+            let start = if source == Some(&new.source) {
+                format!("  {}", new.id)
+            } else {
+                format!("trace {} of {}", new.id, new.source)
+            };
+            let (locator, content) = (quoted(&new.locator), quoted(&new.content));
+            format!("{start} {locator} {kind} {content}\n")
+        }
+        Record::Agent(new) => {
+            let kind = match new.kind {
+                AgentKind::Person => "person",
+                AgentKind::Machine => "machine",
+            };
+            format!("agent {} {kind} {}\n", new.id, quoted(&new.name))
+        }
+        Record::Context(new) => format!(
+            "context {} {}{}\n",
+            new.id,
+            quoted(&new.label),
+            optional("in", &new.part_of)
+        ),
+        Record::Reported { id, statement } => {
+            format!("reported {id} {}\n", show_statement(statement))
+        }
+        Record::Interpretation(new) => {
+            let claims = new
+                .claims
+                .iter()
+                .map(|one| format!("  {}\n", show_claim(one)));
+            format!(
+                "claim {} by {}{}{}{}{} because {}\n{}",
+                new.id,
+                new.agent,
+                names("from", &new.traces),
+                names("given", &new.premises),
+                if new.assumed { " assumed" } else { "" },
+                optional("replaces", &new.supersedes),
+                quoted(&new.grounds),
+                claims.collect::<String>()
+            )
+        }
+        Record::Alternatives(new) => format!(
+            "choice {} by {} {}{} because {}\n",
+            new.id,
+            new.agent,
+            if new.exhaustive { "one" } else { "at most one" },
+            names("of", &new.members),
+            quoted(&new.grounds)
+        ),
+        Record::Release(new) => format!(
+            "release {} by {} because {}\n",
+            new.alternatives,
+            new.agent,
+            quoted(&new.grounds)
+        ),
+        Record::Decision(new) => {
+            let verb = match new.verdict {
+                Verdict::Adopt => "adopt",
+                Verdict::Reject => "reject",
+                Verdict::Withdraw => "withdraw",
+            };
+            let grounds = quoted(&new.grounds);
+            format!("{verb} {} by {} because {grounds}\n", new.about, new.agent)
+        }
+    }
+}
+
+/// Refuses what could not be written in the notation and read again, such as a name
+/// with a space. Everything stored can then be taken out of the database.
+pub(crate) fn check_notation(note: &str, records: &[Record]) -> Result<(), StoreError> {
+    let same = |records: &[Record]| {
+        let commit = Commit {
+            revision: 1,
+            note: note.into(),
+            records: records.to_vec(),
+        };
+        parse(&write(&[commit])).is_ok_and(|read| {
+            read.questions.is_empty()
+                && matches!(read.commits.as_slice(), [(text, found)] if text == note && found == records)
+        })
+    };
+    if same(records) {
+        return Ok(());
+    }
+    let alone = records
+        .iter()
+        .position(|record| !same(std::slice::from_ref(record)));
+    Err(StoreError::Rejected {
+        position: alone.unwrap_or_default(),
+        reason: Invalid::Unwritable,
+    })
 }
 
 impl Script {

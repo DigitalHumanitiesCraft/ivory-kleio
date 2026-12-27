@@ -17,6 +17,8 @@ const USAGE: &str = "Usage:
   ivory load SCRIPT DATABASE                 create a database from the records of a script
   ivory log DATABASE                         list the revisions
   ivory ask DATABASE QUESTION [--at N] [--as AGENT] [--without INTERPRETATION] [--effort]
+  ivory verify DATABASE                      check every byte and every record of a database
+  ivory export DATABASE                      write all records in the notation
   ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
 
 A question reads: find ?who where sale buyer ?who
@@ -56,7 +58,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             println!("{} revisions", store.revision());
         }
         ["log", database] => {
-            for commit in Store::open(Path::new(database))?.commits() {
+            for commit in open(database)?.commits() {
                 println!(
                     "{}  {}  ({} records)",
                     commit.revision,
@@ -65,8 +67,15 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                 );
             }
         }
+        // Opening reads and checks everything, so there is nothing left to do here.
+        ["verify", database] => {
+            let store = open(database)?;
+            let records: usize = store.commits().iter().map(|one| one.records.len()).sum();
+            println!("intact: {} revisions, {records} records", store.revision());
+        }
+        ["export", database] => print!("{}", script::write(open(database)?.commits())),
         ["ask", database, question, options @ ..] => {
-            let store = Store::open(Path::new(database))?;
+            let store = open(database)?;
             let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
             let (mut without, mut effort) = (BTreeSet::new(), false);
             let mut options = options.iter();
@@ -95,12 +104,23 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             }
         }
         ["why", database, id] => {
-            let store = Store::open(Path::new(database))?;
+            let store = open(database)?;
             print!("{}", why(store.state(), &Id::from(*id))?);
         }
         _ => return Err(USAGE.into()),
     }
     Ok(true)
+}
+
+fn open(database: &str) -> Result<Store, Failure> {
+    let store = Store::open(Path::new(database))?;
+    if store.recovered() {
+        eprintln!(
+            "note: a header could not be read, as after a crash. Revision {} was found without it.",
+            store.revision()
+        );
+    }
+    Ok(store)
 }
 
 fn check(file: &str) -> Result<bool, Failure> {

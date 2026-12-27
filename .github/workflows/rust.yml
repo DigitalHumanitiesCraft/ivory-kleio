@@ -1,4 +1,4 @@
-name: Check temporal prototype
+name: Check the database
 
 on:
   push:
@@ -9,6 +9,8 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'cases/**'
+      - 'examples/**'
+      - 'scripts/**'
       - 'knowledge/specification.md'
       - 'knowledge/temporal-specification.md'
       - 'knowledge/testing.md'
@@ -22,6 +24,8 @@ on:
       - 'src/**'
       - 'tests/**'
       - 'cases/**'
+      - 'examples/**'
+      - 'scripts/**'
       - 'knowledge/specification.md'
       - 'knowledge/temporal-specification.md'
       - 'knowledge/testing.md'
@@ -33,7 +37,7 @@ permissions:
   contents: read
 
 jobs:
-  temporal:
+  tests:
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
@@ -47,3 +51,12 @@ jobs:
       - run: cargo clippy --locked --offline --all-targets -- -D warnings
       - run: cargo test --locked --offline --all-targets
       - run: cargo test --locked --offline --doc
+  faults:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the declared toolchain
+        run: rustup show
+      - run: cargo fetch --locked
+      - name: Check that the tests notice planted faults
+        run: python3 scripts/planted_faults.py

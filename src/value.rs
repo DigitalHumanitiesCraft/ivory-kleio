@@ -1,13 +1,10 @@
 //! What a statement can say about its subject.
 
-use serde::{Deserialize, Serialize};
-
 use crate::calendar::{Calendar, Date, NewYear};
 use crate::extent::{Comparison, Extent, Holds, Interval, Number};
 use crate::record::Id;
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Value {
     Text(String),
     /// Anything with an id: a person, a place, a source, a context, a statement.
@@ -30,29 +27,25 @@ pub enum Value {
     /// There is no value to give, for a stated reason.
     Absent(Absence),
     /// Stands for a result that is not known yet while relevance is explored.
-    #[serde(skip)]
     Unknown,
 }
 
 /// All days from the first through the last. A missing end is unbounded.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Span {
     pub first: Option<Label>,
     pub last: Option<Label>,
 }
 
 /// A date as written, as exact as the source gives it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Label {
     pub year: i32,
     pub month: Option<u8>,
     pub day: Option<u8>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Absence {
     /// A record existed and is lost.
     Destroyed,

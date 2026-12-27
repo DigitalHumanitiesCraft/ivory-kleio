@@ -56,6 +56,34 @@ fn a_loaded_database_answers_and_explains() {
 }
 
 #[test]
+fn an_exported_database_can_be_loaded_again() {
+    let folder = tempdir().unwrap();
+    let path = |name: &str| folder.path().join(name).to_str().unwrap().to_string();
+    let (first, script, second) = (path("first"), path("script"), path("second"));
+    text(&["load", &case(), &first]);
+    assert!(text(&["verify", &first]).starts_with("intact: 2 revisions"));
+    let exported = text(&["export", &first]);
+    std::fs::write(&script, &exported).unwrap();
+    text(&["load", &script, &second]);
+    assert_eq!(text(&["export", &second]), exported);
+    let question = "find ?when where johann_meier died ?when";
+    assert_eq!(
+        text(&["ask", &first, question]),
+        text(&["ask", &second, question])
+    );
+    let effort = text(&["ask", &first, question, "--effort", "--at", "1"]);
+    assert!(effort.contains("interpretations matter"), "{effort}");
+
+    let mut bytes = std::fs::read(&first).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] = 1;
+    std::fs::write(&first, bytes).unwrap();
+    let output = run(&["verify", &first]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("revision 2"));
+}
+
+#[test]
 fn a_wrong_answer_fails_the_check() {
     let folder = tempdir().unwrap();
     let script = folder.path().join("wrong.ivory");

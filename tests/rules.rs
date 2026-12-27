@@ -1459,6 +1459,38 @@ ask "joined line" at "all"
 }
 
 #[test]
+fn everything_that_can_be_stored_can_be_written() {
+    holds(
+        r#"
+trace later of S "line \"2\"" feature "a hole # and a \\ backslash"
+claim R1 by A from later because "g \u{E9}\n"
+  a p "say \"no\" # to it"
+  a born ..
+  b born .. @modern
+claim R2 by A assumed because "g"
+  ?x tall yes if ?x born ?n, (?n + 1) * 2 > 3
+commit "all \"in\" one"
+ask "text" at "all \"in\" one"
+  find ?x where a p ?x
+  -> always: ?x = "say \"no\" # to it"
+ask "any number" at "all \"in\" one"
+  whether a tall yes
+  -> always: possibly
+"#,
+    );
+    refuses(
+        "claim R by A assumed because \"a \\q\"\n  a p b",
+        "has no meaning",
+    );
+    refuses("claim R by A assumed because \"a \\", "not closed");
+    refuses(
+        "claim R by A assumed because \"\\u{D800}\"\n  a p b",
+        "with its number",
+    );
+    refuses("trace x of nowhere \"1\" wording \"w\"", "source nowhere");
+}
+
+#[test]
 fn what_could_be_misread_is_refused() {
     let sum = |terms: usize| vec!["1"; terms].join(" + ");
     for (claims, reason) in [

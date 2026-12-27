@@ -7,13 +7,11 @@
 
 use num_rational::Ratio;
 use num_traits::{CheckedAdd, CheckedDiv, CheckedMul, CheckedSub, Zero};
-use serde::{Deserialize, Serialize};
 
 pub type Number = Ratio<i64>;
 
 /// A closed interval. A missing end means that it is unbounded there.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Interval {
     pub low: Option<Number>,
     pub high: Option<Number>,
@@ -27,8 +25,7 @@ pub enum Holds {
     Yes,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Comparison {
     Less,
     AtMost,
@@ -52,8 +49,7 @@ impl Comparison {
 }
 
 /// Sorted, without overlaps, and with at least one interval.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Extent(Vec<Interval>);
 
 /// The result does not fit the number range, or a divisor can be zero.

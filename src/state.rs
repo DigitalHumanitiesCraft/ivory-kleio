@@ -27,8 +27,10 @@ pub enum Invalid {
     Unbound(String),
     /// A result is given to a variable that already has a value.
     Rebound(String),
-    /// Brackets, sums or counts are nested more deeply than a file can hold.
+    /// Brackets, sums or counts are nested more deeply than can be read safely.
     TooDeep,
+    /// The notation has no way to write it, for instance a name with a space.
+    Unwritable,
     /// Two names belong to one thing everywhere or nowhere.
     LimitedIdentity,
     /// Something other than a thing stands where only a thing can.
@@ -59,6 +61,7 @@ impl fmt::Display for Invalid {
             Self::Unbound(name) => write!(f, "?{name} is used before it has a value"),
             Self::Rebound(name) => write!(f, "?{name} already has a value"),
             Self::TooDeep => write!(f, "this is nested too deeply"),
+            Self::Unwritable => write!(f, "this cannot be written in the notation"),
             Self::LimitedIdentity => write!(f, "identity cannot be limited to a context"),
             Self::NotAThing(what) => write!(f, "{what} must be a thing or a variable"),
             Self::MachineVerdict(id) => write!(f, "machine {id} can neither adopt nor reject"),

@@ -29,6 +29,15 @@ const SIGNS: [&str; 19] = [
     "-",
 ];
 
+const COMPARISONS: [(&str, Comparison); 6] = [
+    ("<", Comparison::Less),
+    ("<=", Comparison::AtMost),
+    ("=", Comparison::Equal),
+    ("!=", Comparison::Different),
+    (">=", Comparison::AtLeast),
+    (">", Comparison::Greater),
+];
+
 pub struct Reader {
     tokens: Vec<Token>,
     at: usize,
@@ -63,9 +72,9 @@ fn tokens(text: &str) -> Read<Vec<Token>> {
             break;
         }
         if let Some(quoted) = rest.strip_prefix('"') {
-            let end = quoted.find('"').ok_or("a quotation mark is not closed")?;
-            found.push(Token::Text(quoted[..end].into()));
-            rest = &quoted[end + 1..];
+            let (text, after) = quotation(quoted)?;
+            found.push(Token::Text(text));
+            rest = after;
         } else if let Some(name) = rest.strip_prefix('?') {
             // Signs of calculation end the name, so that `?x/2` divides.
             let end = word_end(name);
@@ -91,6 +100,49 @@ fn tokens(text: &str) -> Read<Vec<Token>> {
         rest = rest.trim_start();
     }
     Ok(found)
+}
+
+/// Reads up to the closing quotation mark. A backslash gives the next character
+/// another meaning.
+fn quotation(text: &str) -> Read<(String, &str)> {
+    let open = || String::from("a quotation mark is not closed");
+    let mut found = String::new();
+    let mut rest = text.chars();
+    loop {
+        match rest.next().ok_or_else(open)? {
+            '"' => return Ok((found, rest.as_str())),
+            '\\' => found.push(match rest.next().ok_or_else(open)? {
+                same @ ('"' | '\\') => same,
+                'n' => '\n',
+                't' => '\t',
+                'r' => '\r',
+                'u' => {
+                    let code = rest.as_str().strip_prefix('{').and_then(|code| {
+                        let (code, after) = code.split_once('}')?;
+                        rest = after.chars();
+                        char::from_u32(u32::from_str_radix(code, 16).ok()?)
+                    });
+                    code.ok_or("a character is written as \\u{E9}, with its number")?
+                }
+                other => {
+                    return Err(format!(
+                        "\\{other} has no meaning, a backslash itself is written as \\\\"
+                    ));
+                }
+            }),
+            other => found.push(other),
+        }
+    }
+}
+
+/// Writes text in quotation marks, so that it can be read again.
+pub fn quoted(text: &str) -> String {
+    let shown = |c: char| match c {
+        '"' | '\\' => format!("\\{c}"),
+        c if c.is_control() => c.escape_default().to_string(),
+        c => c.to_string(),
+    };
+    format!("\"{}\"", text.chars().map(shown).collect::<String>())
 }
 
 fn negative(text: &str) -> bool {
@@ -352,7 +404,13 @@ impl Reader {
             return Ok(Condition::Named(result, self.expression()?));
         }
         let denied = self.keyword("not");
-        let stated = denied || matches!(self.tokens.get(self.at + 1), Some(Token::Word(_)));
+        let begins = match self.peek() {
+            Some(Token::Word(word)) => word != "absent",
+            Some(Token::Variable(_)) => true,
+            _ => false,
+        };
+        let stated =
+            denied || begins && matches!(self.tokens.get(self.at + 1), Some(Token::Word(_)));
         if stated {
             let subject = self.subject()?;
             let property = self.word()?;
@@ -367,15 +425,7 @@ impl Reader {
             });
         }
         let left = self.expression()?;
-        let comparisons = [
-            ("<", Comparison::Less),
-            ("<=", Comparison::AtMost),
-            ("=", Comparison::Equal),
-            ("!=", Comparison::Different),
-            (">=", Comparison::AtLeast),
-            (">", Comparison::Greater),
-        ];
-        let comparison = comparisons
+        let comparison = COMPARISONS
             .into_iter()
             .find(|(sign, _)| self.sign(sign))
             .ok_or_else(|| self.unexpected("a comparison"))?
@@ -505,14 +555,14 @@ impl Reader {
         let mut parts: Vec<(Option<String>, Option<String>)> = Vec::new();
         loop {
             let from = self.digits()?;
+            // Two dots alone stand for any number or date.
             let to = if self.sign("..") {
                 self.digits()?
+            } else if from.is_none() {
+                return Err(self.unexpected("a number or date"));
             } else {
                 from.clone()
             };
-            if from.is_none() && to.is_none() {
-                return Err(self.unexpected("a number or date"));
-            }
             parts.push((from, to));
             if !self.sign("|") {
                 break;
@@ -615,13 +665,7 @@ fn absence(word: &str) -> Read<Absence> {
 /// 1 January, in the calendar in which the first of them was written.
 pub fn show(value: &Value) -> String {
     match value {
-        Value::Text(text) => {
-            let shown = |c: char| match c {
-                c if c.is_control() => c.escape_default().to_string(),
-                c => c.to_string(),
-            };
-            format!("\"{}\"", text.chars().map(shown).collect::<String>())
-        }
+        Value::Text(text) => quoted(text),
         Value::Thing(id) => id.to_string(),
         Value::Quantity { number, unit } => {
             let shown = extent(number, show_number);
@@ -655,7 +699,7 @@ pub fn show(value: &Value) -> String {
             let spans: Vec<String> = possible
                 .iter()
                 .map(|span| {
-                    if span.first == span.last {
+                    if span.first == span.last && span.first.is_some() {
                         end(span.first)
                     } else {
                         format!("{}..{}", end(span.first), end(span.last))
@@ -669,6 +713,181 @@ pub fn show(value: &Value) -> String {
             format!("absent {}", name.map_or("", |(name, _)| name))
         }
         Value::Unknown => "unknown".into(),
+    }
+}
+
+fn show_term(term: &Term) -> String {
+    match term {
+        Term::Fixed(value) => show(value),
+        Term::Variable(name) => format!("?{name}"),
+    }
+}
+
+/// How tightly the parts of a calculation belong together. A weaker part inside a
+/// stronger one needs brackets.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Strength {
+    Sum,
+    Product,
+    Single,
+}
+
+fn show_expression(expression: &Expression, needed: Strength) -> String {
+    let (own, text) = match expression {
+        Expression::Term(term) => {
+            let counted = matches!(term, Term::Fixed(Value::Quantity { unit: Some(_), .. }));
+            let own = if counted {
+                Strength::Product
+            } else {
+                Strength::Single
+            };
+            (own, show_term(term))
+        }
+        Expression::InUnit(number, unit) => {
+            // After a product, a unit counts the whole of it.
+            let inner = match **number {
+                Expression::Apply(Function::Multiply | Function::Divide, _) => Strength::Product,
+                _ => Strength::Single,
+            };
+            let number = show_expression(number, inner);
+            (Strength::Product, format!("{number} [{}]", show_term(unit)))
+        }
+        Expression::Apply(function, arguments) => {
+            let between = |own, right, sign| match arguments.as_slice() {
+                [a, b] => {
+                    let (a, b) = (show_expression(a, own), show_expression(b, right));
+                    (own, format!("{a} {sign} {b}"))
+                }
+                // The kernel refuses this, so it is never stored.
+                _ => (own, String::new()),
+            };
+            let call = |name| {
+                let all = arguments
+                    .iter()
+                    .map(|one| show_expression(one, Strength::Sum));
+                let all: Vec<String> = all.collect();
+                (Strength::Single, format!("{name}({})", all.join(", ")))
+            };
+            match function {
+                Function::Add => between(Strength::Sum, Strength::Product, "+"),
+                Function::Subtract => between(Strength::Sum, Strength::Product, "-"),
+                Function::Multiply => between(Strength::Product, Strength::Single, "*"),
+                Function::Divide => between(Strength::Product, Strength::Single, "/"),
+                Function::Span => call("span"),
+                Function::From => call("from"),
+                Function::Until => call("until"),
+                Function::Or => call("or"),
+            }
+        }
+    };
+    if own < needed {
+        format!("({text})")
+    } else {
+        text
+    }
+}
+
+fn show_conditions(conditions: &[Condition]) -> String {
+    let shown: Vec<String> = conditions.iter().map(show_condition).collect();
+    shown.join(", ")
+}
+
+fn show_condition(condition: &Condition) -> String {
+    let value = |value| show_expression(value, Strength::Sum);
+    let within = |context: &Option<Id>| match context {
+        Some(context) => format!(" within {context}"),
+        None => String::new(),
+    };
+    match condition {
+        Condition::Stated {
+            subject,
+            property,
+            value: stated,
+            denied,
+            within: context,
+        } => format!(
+            "{}{} {property} {}{}",
+            if *denied { "not " } else { "" },
+            show_term(subject),
+            value(stated),
+            within(context)
+        ),
+        Condition::Compared(left, comparison, right) => {
+            let sign = COMPARISONS.iter().find(|(_, one)| one == comparison);
+            let sign = sign.map_or("", |(sign, _)| sign);
+            format!("{} {sign} {}", value(left), value(right))
+        }
+        Condition::Named(name, named) => format!("?{name} := {}", value(named)),
+        Condition::Count {
+            result,
+            counted,
+            of,
+        } => format!(
+            "?{result} := count {} of ({})",
+            show_term(counted),
+            show_conditions(of)
+        ),
+        Condition::Sum {
+            result,
+            item,
+            property,
+            within: context,
+            of,
+        } => format!(
+            "?{result} := sum {} {property}{} of ({})",
+            show_term(item),
+            within(context),
+            show_conditions(of)
+        ),
+    }
+}
+
+/// Writes a claim so that [`parse_claim`] reads the same again. The commit checks
+/// that this is so, because everything stored must be possible to take out.
+pub fn show_claim(claim: &Claim) -> String {
+    let comma = |ids: &BTreeSet<Id>| ids.iter().map(Id::as_str).collect::<Vec<_>>().join(", ");
+    match claim {
+        Claim::Statement(statement) => show_statement(statement),
+        Claim::Rule(rule) => format!(
+            "{}{} {} {}{} if {}",
+            if rule.denied { "not " } else { "" },
+            show_term(&rule.subject),
+            rule.property,
+            show_expression(&rule.value, Strength::Sum),
+            show_contexts(&rule.within),
+            show_conditions(&rule.conditions)
+        ),
+        Claim::Single(property) => format!("single {property}"),
+        Claim::Distinct(things) => format!("distinct {}", comma(things)),
+        Claim::Disjoint(contexts) => format!("disjoint {}", comma(contexts)),
+        Claim::Complete {
+            subject,
+            property,
+            value,
+        } => format!(
+            "complete {} {property} {}",
+            show_term(subject),
+            show_term(value)
+        ),
+    }
+}
+
+pub fn show_statement(statement: &Statement) -> String {
+    format!(
+        "{}{} {} {}{}",
+        if statement.denied { "not " } else { "" },
+        statement.subject,
+        statement.property,
+        show(&statement.value),
+        show_contexts(&statement.within)
+    )
+}
+
+fn show_contexts(within: &BTreeSet<Id>) -> String {
+    if within.is_empty() {
+        String::new()
+    } else {
+        format!(" within {}", list(within))
     }
 }
 

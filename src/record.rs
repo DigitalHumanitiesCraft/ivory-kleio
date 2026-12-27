@@ -1,10 +1,9 @@
 //! Records of the database. They are only ever added, never changed.
 
+use std::borrow::Borrow;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
-
-use serde::{Deserialize, Serialize};
 
 use crate::extent::Comparison;
 use crate::value::Value;
@@ -14,12 +13,18 @@ use crate::value::Value;
 /// can itself be the subject of a statement.
 ///
 /// Ids are copied for every row of an evaluation, so copies share their text.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(from = "String", into = "String")]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Id(Arc<str>);
 
 impl Id {
     pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Lets a name be looked up without making an id of it first.
+impl Borrow<str> for Id {
+    fn borrow(&self) -> &str {
         &self.0
     }
 }
@@ -48,24 +53,21 @@ impl fmt::Display for Id {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Origin {
     Historical,
     /// Invented for teaching or testing.
     Synthetic,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Source {
     pub id: Id,
     pub title: String,
     pub origin: Origin,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TraceKind {
     /// Wording as transmitted, kept without trimming or normalisation.
     Wording,
@@ -74,8 +76,7 @@ pub enum TraceKind {
 }
 
 /// Something transmitted, at an addressable place in a source.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Trace {
     pub id: Id,
     pub source: Id,
@@ -84,15 +85,13 @@ pub struct Trace {
     pub content: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgentKind {
     Person,
     Machine,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Agent {
     pub id: Id,
     pub kind: AgentKind,
@@ -101,8 +100,7 @@ pub struct Agent {
 
 /// A condition under which statements hold or values are meant: a period, a
 /// standpoint in law, a unit, a style of dating, a vocabulary.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Context {
     pub id: Id,
     pub label: String,
@@ -113,8 +111,7 @@ pub struct Context {
 
 /// Something that can be claimed. Without an interpretation nobody vouches for
 /// it, which is how a source's report of someone else's words is stored.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Statement {
     pub subject: Id,
     pub property: String,
@@ -126,15 +123,13 @@ pub struct Statement {
 }
 
 /// A place in a rule or question: a fixed value or something to be found.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Term {
     Fixed(Value),
     Variable(String),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Function {
     Add,
     Subtract,
@@ -150,8 +145,7 @@ pub enum Function {
     Or,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Expression {
     Term(Term),
     Apply(Function, Vec<Expression>),
@@ -160,8 +154,7 @@ pub enum Expression {
 }
 
 /// What a rule requires or a question asks for.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Condition {
     /// Someone states this, or it follows. A denial has to be stated as well.
     /// That nothing is stated is never evidence for the opposite.
@@ -195,8 +188,7 @@ pub enum Condition {
 }
 
 /// If all conditions hold, so does the conclusion.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rule {
     pub subject: Term,
     pub property: String,
@@ -206,8 +198,7 @@ pub struct Rule {
     pub conditions: Vec<Condition>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Claim {
     Statement(Statement),
     /// Knowledge about how things are connected, open to dispute like any other.
@@ -233,8 +224,7 @@ pub enum Claim {
 
 /// The act by which an agent makes claims on the basis of traces, of other
 /// interpretations, or as an open assumption. Its claims stand and fall together.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Interpretation {
     pub id: Id,
     pub claims: Vec<Claim>,
@@ -254,8 +244,7 @@ pub struct Interpretation {
 /// States that no two of the members hold together. What replaces a member takes
 /// its place. If a machine is the author, a person's own view is bound only after
 /// that person has adopted them.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Alternatives {
     pub id: Id,
     pub members: BTreeSet<Id>,
@@ -269,16 +258,14 @@ pub struct Alternatives {
 /// Ends a choice between alternatives. It ends for everyone if its author
 /// releases it, or a person where a machine is the author. Otherwise it ends in
 /// that person's own view.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub alternatives: Id,
     pub agent: Id,
     pub grounds: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
     /// The agent makes it their own. Reserved for persons, and the only verdict on
     /// alternatives, which then bind the agent until they release them.
@@ -290,8 +277,7 @@ pub enum Verdict {
     Withdraw,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decision {
     /// An interpretation or alternatives.
     pub about: Id,
@@ -301,8 +287,7 @@ pub struct Decision {
     pub grounds: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Record {
     Source(Source),
     Trace(Trace),
