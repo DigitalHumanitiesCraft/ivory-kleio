@@ -38,6 +38,19 @@ pub enum Comparison {
     Greater,
 }
 
+impl Comparison {
+    /// The same comparison seen from the other side.
+    pub fn turned(self) -> Self {
+        match self {
+            Self::Less => Self::Greater,
+            Self::AtMost => Self::AtLeast,
+            Self::AtLeast => Self::AtMost,
+            Self::Greater => Self::Less,
+            Self::Equal | Self::Different => self,
+        }
+    }
+}
+
 /// Sorted, without overlaps, and with at least one interval.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -52,7 +65,7 @@ impl Interval {
         Self { low, high }
     }
 
-    fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         matches!((self.low, self.high), (Some(low), Some(high)) if low > high)
     }
 
@@ -215,6 +228,7 @@ impl Extent {
     /// Unbounded extents can only be multiplied by a single number.
     pub fn multiply(&self, other: &Self) -> Result<Self, Incalculable> {
         self.scale(other, Number::checked_mul)
+            .or_else(|_| other.scale(self, Number::checked_mul))
     }
 
     pub fn divide(&self, other: &Self) -> Result<Self, Incalculable> {

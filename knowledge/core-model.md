@@ -38,7 +38,7 @@ The first version had no rules, so every conclusion had to be entered as a claim
 | Decision | Adoption, rejection or withdrawal of an interpretation, with grounds | See rule 4 and 5 |
 | Release | Sets alternatives aside | See rule 7 |
 
-All claims of one interpretation stand and fall together. What someone may want to dispute separately has to be recorded separately. Claims have six forms.
+All claims of one interpretation stand and fall together. What someone may want to dispute separately has to be recorded separately. Claims have seven forms.
 
 | Claim | Meaning |
 |---|---|
@@ -47,6 +47,7 @@ All claims of one interpretation stand and fall together. What someone may want 
 | Identity | Two names belong to one thing, or to two |
 | Single value | A property has one value for each thing |
 | Distinct things | No two of these names belong to one thing |
+| Disjoint contexts | No two of these contexts overlap |
 | Complete record | Everything of a kind is recorded, so that what is missing is denied |
 
 Things of the past are not registered. An event, a person, a sheet of paper or a word exists in the database only as the subject or value of claims. A sale with seven participants is a thing with seven statements. A rate, a calendar, a line of descent between manuscripts and the rule that a widow needs her heir's consent are claims with an author.
@@ -61,8 +62,8 @@ Things of the past are not registered. An event, a person, a sheet of paper or a
 6. Of a chain of replacements only the last one that stands holds. A replacement takes the place of its predecessor in alternatives.
 7. Alternatives bind every view until their author releases them. Any other person can release them for their own view.
 8. Two names may belong to one thing unless someone says otherwise. Counting, adding and comparing take this into account.
-9. Silence is no denial and no zero, unless someone claims that a record is complete. The denial then rests on that claim.
-10. A statement for a wider context also applies in the narrower ones. A contrary statement for the narrower context therefore contradicts it. An exception has to be recorded by limiting the general statement.
+9. Silence is no denial and no zero, unless someone claims that a record is complete. The denial then rests on that claim. A complete record is read by name.
+10. A statement for a wider context also applies in the narrower ones. A contrary statement for the narrower context therefore contradicts it. An exception has to be recorded by limiting the general statement. Contexts are taken to overlap unless someone claims that they are disjoint.
 11. Units and styles of dating are never converted or guessed. Conversion needs a recorded rule or rate, and a date needs a recorded calendar and beginning of the year.
 
 ## Evaluation
@@ -104,7 +105,9 @@ Possible means that the answer depends on a number or date that is known only as
 
 The case files showed the following limits. Each is a property of the present prototype.
 
-- Two conditions on the same unknown number are evaluated independently. If an age is known only as a range, the kernel can report both "old" and "new" as possible without noticing that they exclude each other.
+- Two conditions on the same unknown number are evaluated independently. If an age is known only as a range, one rule can conclude "old" and another "new", and both are reported as possible although they exclude each other. Within one question or rule, a comparison does narrow the number for the conditions after it. A number compared with itself through two variables is likewise treated as two numbers.
+- A contradiction excludes a combination of alternatives as a whole. If it concerns one context, the answer for other contexts under this combination is withheld as well.
+- The lowest number of things is the size of the largest group in which every two are known to differ. Where the known differences form a ring, the true lower bound can be higher.
 - An interpretation has no grade. "Probably" can be written in the grounds and does not affect an answer.
 - Who made a claim, how many independent supports a finding has, and whether a claim has been adopted cannot be asked in the notation. The answer lists the interpretations, and `why` shows their authors and traces.
 - A question that rests on a false presupposition, such as the owner of a volume that did not yet exist, is answered with no or nothing. The kernel does not name the presupposition.

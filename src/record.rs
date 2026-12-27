@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -11,9 +12,11 @@ use crate::value::Value;
 /// Names anything one can make a statement about. Records and the things of the
 /// past share one space of names, so that a source, a rule or an interpretation
 /// can itself be the subject of a statement.
+///
+/// Ids are copied for every row of an evaluation, so copies share their text.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Id(String);
+#[serde(from = "String", into = "String")]
+pub struct Id(Arc<str>);
 
 impl Id {
     pub fn as_str(&self) -> &str {
@@ -23,13 +26,19 @@ impl Id {
 
 impl From<&str> for Id {
     fn from(id: &str) -> Self {
-        Self(id.to_owned())
+        Self(id.into())
     }
 }
 
 impl From<String> for Id {
     fn from(id: String) -> Self {
-        Self(id)
+        Self(id.into())
+    }
+}
+
+impl From<Id> for String {
+    fn from(id: Id) -> Self {
+        id.as_str().to_owned()
     }
 }
 
@@ -209,6 +218,9 @@ pub enum Claim {
     /// No two of these are the same thing. Without such a claim, two names may
     /// belong to one thing, and the kernel neither counts nor adds them as two.
     Distinct(BTreeSet<Id>),
+    /// No two of these contexts overlap, such as two years. Otherwise a context
+    /// can always overlap another, as a place and a period do.
+    Disjoint(BTreeSet<Id>),
     /// Everything of this kind is recorded, for instance every member of a guild.
     /// What is not recorded is then denied. Only such a claim turns silence into
     /// evidence, and the denial rests on it.
@@ -302,4 +314,18 @@ pub enum Record {
     Alternatives(Alternatives),
     Release(Release),
     Decision(Decision),
+}
+
+impl Claim {
+    /// Whether leaving out other claims can add to what follows from this one.
+    pub(crate) fn depends_on_what_is_missing(&self) -> bool {
+        match self {
+            Self::Complete { .. } => true,
+            Self::Rule(rule) => rule
+                .conditions
+                .iter()
+                .any(|one| matches!(one, Condition::Count { .. } | Condition::Sum { .. })),
+            _ => false,
+        }
+    }
 }

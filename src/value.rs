@@ -98,6 +98,13 @@ impl Value {
                         return Err(format!("{label:?} is no date between the years 1 and 9998"));
                     }
                 }
+                // Within one year the order of the months depends on when it begins.
+                let backwards = possible.iter().any(
+                    |span| matches!((span.first, span.last), (Some(a), Some(b)) if a.year > b.year),
+                );
+                if backwards {
+                    return Err("a range of dates ends before it begins".into());
+                }
                 Ok(())
             }
             Self::Days { .. } | Self::Unknown => Err("only answers contain such a value".into()),
@@ -145,6 +152,33 @@ impl Value {
         }
     }
 
+    /// The values that can still meet a comparison with the other.
+    pub fn limited(&self, comparison: Comparison, other: &Self) -> Option<Self> {
+        let limits = |other: &Extent| match comparison {
+            Comparison::Less | Comparison::AtMost => Extent::between(None, other.high()),
+            Comparison::Greater | Comparison::AtLeast => Extent::between(other.low(), None),
+            Comparison::Equal => Some(other.clone()),
+            Comparison::Different => None,
+        };
+        let other = match other {
+            Self::Quantity { number, unit } => Self::Quantity {
+                number: limits(number)?,
+                unit: unit.clone(),
+            },
+            Self::Days { number, shown } => Self::Days {
+                number: limits(number)?,
+                shown: *shown,
+            },
+            _ => return None,
+        };
+        self.intersect(&other)
+    }
+
+    /// Whether every value this allows is allowed by the other.
+    pub fn lies_in(&self, other: &Self) -> bool {
+        self.is_range() && self.intersect(other).as_ref() == Some(self)
+    }
+
     /// The values both allow, if these are ranges of the same kind.
     pub fn intersect(&self, other: &Self) -> Option<Self> {
         match (self, other) {
@@ -183,8 +217,33 @@ fn comparable(a: &Value, b: &Value) -> bool {
 
 impl Span {
     /// The days this span covers in a style of dating, or `None` if it names a
-    /// day that does not exist there.
-    pub fn interval(&self, calendar: Calendar, new_year: NewYear) -> Option<Interval> {
+    /// day that does not exist there. A month in which the year begins lies in two
+    /// parts, at the start and at the end of the year.
+    pub fn intervals(&self, calendar: Calendar, new_year: NewYear) -> Option<Vec<Interval>> {
+        let split = self.first.filter(|label| {
+            self.last == Some(*label)
+                && label.day.is_none()
+                && label.month == Some(new_year.month)
+                && new_year.day > 1
+        });
+        let Some(Label { year, .. }) = split else {
+            return Some(vec![self.interval(calendar, new_year)?]);
+        };
+        let month = new_year.month;
+        let begins = calendar.day_number(Date::new(year, month, new_year.day), new_year)?;
+        let last = calendar.days_in_month(calendar.date(begins).year, month);
+        let ends = calendar.day_number(Date::new(year, month, new_year.day - 1), new_year)?;
+        let days = |from: i64, to: i64| {
+            let [from, to] = [from, to].map(Number::from_integer);
+            Interval::new(Some(from), Some(to))
+        };
+        Some(vec![
+            days(begins, begins + i64::from(last - new_year.day)),
+            days(ends - i64::from(new_year.day) + 2, ends),
+        ])
+    }
+
+    fn interval(&self, calendar: Calendar, new_year: NewYear) -> Option<Interval> {
         let end = |label: Option<Label>, last: bool| match label {
             None => Some(None),
             Some(label) => {

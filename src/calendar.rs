@@ -115,11 +115,16 @@ impl Calendar {
     /// the other year has none.
     pub fn shift_years(self, day_number: i64, years: i64) -> Option<i64> {
         let mut date = self.date(day_number);
-        date.year = i32::try_from(i64::from(date.year) + years).ok()?;
+        date.year = i32::try_from(i64::from(date.year).checked_add(years)?).ok()?;
         date.day = date.day.min(self.days_in_month(date.year, date.month));
         self.day_number(date, NewYear::JANUARY)
     }
 }
+
+/// The first and the last day that have a date in both calendars between the years
+/// 1 and 9999.
+pub const FIRST_DAY: i64 = 1_721_426;
+pub const LAST_DAY: i64 = 5_373_484;
 
 impl NewYear {
     /// Reads a month and day such as `03-25`.

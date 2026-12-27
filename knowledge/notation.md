@@ -64,11 +64,12 @@ Every id is used once in a script, across all kinds of record. Ids and names beg
 | `not subject property value` | It does not have this value. |
 | `... within law` | Limited to a context. It also applies in contexts that belong to it. |
 | `statement if condition, condition` | A rule. If all conditions hold, so does the statement. |
-| `single date` | The property has one value for each subject. Ranges stated for it narrow each other, and values that cannot be reconciled contradict each other. Two names do so only if someone says that they belong to two things. |
+| `single date` | The property has one value for each subject. Ranges stated for it narrow each other, and values that cannot be reconciled contradict each other. Two names do so only if someone says that they belong to two things. Any other value than the recorded one is denied. |
 | `distinct a, b, c` | No two of these names belong to one thing. |
-| `a is b` | Both names belong to one thing. What is stated of one is found for the other. |
+| `a is b` | Both names belong to one thing. What is stated of one is found for the other. This cannot be limited to a context. |
 | `not a is b` | They belong to two things. |
-| `complete ?x member dyers` | Everything that fits this pattern is recorded. What is not recorded is denied, and the denial rests on this claim. Without such a claim silence says nothing. |
+| `complete ?x member dyers` | Everything that fits this pattern is recorded. What is not recorded is denied, and the denial rests on this claim. Without such a claim silence says nothing. The record is read by name, so whoever thinks that a listed name means the one asked for has to record that as a possibility. Nothing is denied while something recorded cannot be compared with it, such as a date of unknown style. |
+| `disjoint y1431, y1440` | No two of these contexts overlap. Otherwise two contexts can always overlap, as a place and a period do, and statements limited to one of each are used together. |
 
 ## Values
 
@@ -81,8 +82,8 @@ Every id is used once in a script, across all kinds of record. Ids and names beg
 | `13..15`, `3150..`, `..60` | One number somewhere in the range |
 | `3 \| 5..7` | One number among these |
 | `1412-10-16 @modern`, `1412-10 @modern`, `1412 @modern` | A date, as exact as the source gives it. The style is a context. |
-| `1346..1346-02-20 @court` | One day somewhere between the beginning of the first and the end of the second date |
-| `absent destroyed` | There is no value. Reasons are `destroyed`, `not_recorded`, `illegible`, `not_applicable` and `not_found`. |
+| `1346..1346-02-20 @court` | One day somewhere between the beginning of the first and the end of the second date. A month in which the year begins lies in two parts. |
+| `absent destroyed` | There is no value. Reasons are `destroyed`, `not_recorded`, `illegible`, `not_applicable` and `not_found`. Two missing values are not one value, and a missing value is not counted. Only a variable that a question asks for shows the reason. `not_applicable` contradicts any value. |
 
 A style of dating is resolved through two claims about it, `modern calendar "julian"` (or `"gregorian"`) and `modern year_begins "01-01"`. A year is named after the 1 January that falls into it, or that precedes it if the year begins between January and August. Without both claims a date cannot be compared.
 
@@ -93,15 +94,16 @@ Conditions are evaluated from left to right, so a variable needs a value before 
 | Form | Meaning |
 |---|---|
 | `?x father ?y` | Finds everything stated or derived. Variables take any value. |
+| `?x date 1412-10 @modern` | A range asks for any value in it. The answer is certain if everything the record allows lies in the range. |
 | `not ?x father ?y` | Finds stated or derived denials. If the names are known, it also finds what is missing in a record claimed to be `complete`. |
 | `?x price ?n [lb]` | Finds amounts in this unit and takes the bare number |
 | `?x owner ?y within law` | Finds what applies in this context. Without `within`, everything is found, and the answer names the contexts to which it is limited. |
-| `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible. |
+| `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible, and the variable keeps only the numbers that remain. |
 | `?n := ?a * ?b` | Names a calculated value |
-| `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. |
+| `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. The answer names one way to everything that was found. |
 | `?n := sum ?x price of (...)` | Sum of a property over the different things found, with its unit. It is refused if a value is missing, if two names may belong to one thing, or if nothing is found. `sum ?x price within law of (...)` takes the values that apply in a context. |
 
-Calculations use `+`, `-`, `*`, `/`, brackets and the following functions. The units `day` and `year` can be added to dates, for instance `?d + 2 [day]`. The difference of two dates is counted in `[day]`. A unit after a product counts the whole product. After a sum or difference it belongs to the last number, so `(?a - ?b) [lb]` needs its brackets. To convert units, multiply the bare numbers and give the new unit: `?x worth ?n * ?r [d] if ?x price ?n [lb], lb pence ?r`.
+A variable can be given a value only once. Calculations use `+`, `-`, `*`, `/`, brackets and the following functions. The units `day` and `year` can be added to dates, for instance `?d + 2 [day]`. The difference of two dates is counted in `[day]`. A unit after a product counts the whole product. After a sum or difference it belongs to the last number, so `(?a - ?b) [lb]` needs its brackets. To convert units, multiply the bare numbers and give the new unit: `?x worth ?n * ?r [d] if ?x price ?n [lb], lb pence ?r`.
 
 | Function | Meaning |
 |---|---|

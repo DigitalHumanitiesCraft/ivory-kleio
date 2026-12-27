@@ -181,6 +181,8 @@ impl Store {
         };
         if let Some(file) = &mut self.file {
             let text = line(&commit)?;
+            // What cannot be read back must not count as stored.
+            serde_json::from_str::<Commit>(&text).map_err(io::Error::from)?;
             let start = file.stream_position()?;
             if let Err(error) = file
                 .write_all(text.as_bytes())

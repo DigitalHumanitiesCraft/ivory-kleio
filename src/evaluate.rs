@@ -6,15 +6,18 @@
 //! that could contribute to a fact. It decides which interpretations matter for a
 //! question, and errs only by including too many.
 
+use std::cell::Cell;
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use num_traits::Zero;
 
-use crate::calendar::{Calendar, NewYear};
+use crate::calendar::{Calendar, FIRST_DAY, LAST_DAY, NewYear};
 use crate::extent::{Comparison, Extent, Holds, Interval, Number};
 use crate::record::*;
 use crate::state::State;
-use crate::value::Value;
+use crate::value::{Absence, Value};
 
 /// Identity: two names belong to one thing. A denial says that they do not.
 pub const IS: &str = "is";
@@ -28,6 +31,9 @@ pub const YEAR: &str = "year";
 
 const MAX_ROUNDS: usize = 500;
 const MAX_FACTS: usize = 200_000;
+/// How many recorded or derived facts one evaluation may look at. It ends rules
+/// that stay within the other limits and would still run for minutes.
+const MAX_STEPS: usize = 1_000_000;
 /// Further ways to the same fact are left out of the explanation. The answer
 /// itself does not depend on them.
 const MAX_REASONS: usize = 32;
@@ -38,10 +44,10 @@ pub type Support = BTreeSet<Id>;
 /// Separate ways to one fact. None contains another.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Reasons {
-    ways: Vec<Support>,
+    ways: Arc<Vec<Support>>,
     /// All interpretations of all ways, and in a reach evaluation also those that
     /// could change the fact.
-    all: Support,
+    all: Arc<Support>,
     /// Whether further ways were left out.
     cut: bool,
 }
@@ -49,8 +55,8 @@ pub struct Reasons {
 impl Reasons {
     fn one(support: Support) -> Self {
         Self {
-            ways: vec![support.clone()],
-            all: support,
+            ways: Arc::new(vec![support.clone()]),
+            all: Arc::new(support),
             cut: false,
         }
     }
@@ -68,18 +74,27 @@ impl Reasons {
     }
 
     pub(crate) fn or(&self, other: &Self) -> Self {
-        let ways = self.ways.iter().chain(&other.ways).cloned().collect();
+        if self == other {
+            return self.clone();
+        }
+        let ways = self.ways.iter().chain(other.ways.iter()).cloned().collect();
         self.joined(other, ways)
     }
 
     fn and(&self, other: &Self) -> Self {
+        // Both sides often rest on the same single way.
+        if self == other && self.ways.len() == 1 {
+            return self.clone();
+        }
         let pairs = |a| other.ways.iter().map(move |b| a | b);
         self.joined(other, self.ways.iter().flat_map(pairs).collect())
     }
 
     /// Adds what could change the fact without being needed for it.
     fn beside(mut self, other: &Self) -> Self {
-        self.all.extend(other.all.iter().cloned());
+        if !other.all.is_subset(&self.all) {
+            Arc::make_mut(&mut self.all).extend(other.all.iter().cloned());
+        }
         self
     }
 
@@ -104,8 +119,8 @@ impl Reasons {
             kept.push(way);
         }
         Self {
-            ways: kept,
-            all: &self.all | &other.all,
+            ways: Arc::new(kept),
+            all: Arc::new(&*self.all | &*other.all),
             cut,
         }
     }
@@ -124,21 +139,14 @@ pub struct Fact {
 }
 
 impl Fact {
-    fn says_same(&self, other: &Self) -> bool {
+    /// What the fact says. Joined facts are in this order.
+    fn key(&self) -> (&str, &Id, &Value, bool, &BTreeSet<Id>) {
         (
-            &self.subject,
             &self.property,
+            &self.subject,
             &self.value,
             self.denied,
             &self.within,
-            self.holds,
-        ) == (
-            &other.subject,
-            &other.property,
-            &other.value,
-            other.denied,
-            &other.within,
-            other.holds,
         )
     }
 }
@@ -151,6 +159,9 @@ pub struct Row {
     pub within: BTreeSet<Id>,
     pub holds: Holds,
     pub reasons: Reasons,
+    /// Variables a question asks for. They also show why a value is absent. All
+    /// others stand for values, and an absence is none.
+    shown: Arc<BTreeSet<String>>,
 }
 
 /// Why something recorded could not be used.
@@ -190,6 +201,7 @@ pub struct Evaluator<'a> {
     levels: usize,
     singles: BTreeMap<&'a str, Reasons>,
     distinct: Vec<(&'a BTreeSet<Id>, Reasons)>,
+    disjoint: Vec<(&'a BTreeSet<Id>, Reasons)>,
     complete: Vec<Complete<'a>>,
     base: Vec<Fact>,
 }
@@ -209,10 +221,14 @@ type Styles = BTreeMap<(Id, String), Vec<(String, Reasons)>>;
 pub struct Model<'a> {
     state: &'a State,
     complete: Vec<Complete<'a>>,
+    disjoint: Vec<(&'a BTreeSet<Id>, Reasons)>,
+    singles: BTreeMap<&'a str, Reasons>,
     styles: Styles,
     exact: bool,
     pub facts: Vec<Fact>,
-    index: BTreeMap<(String, bool), Vec<usize>>,
+    /// Positions of the facts by property, by whether they are denied, and by subject.
+    index: BTreeMap<String, [BTreeMap<Id, Vec<usize>>; 2]>,
+    steps: Cell<usize>,
     same: BTreeMap<Id, BTreeMap<Id, Reasons>>,
     different: BTreeMap<(Id, Id), Reasons>,
     /// Interpretations that contradict each other, in an exact evaluation.
@@ -231,6 +247,7 @@ impl<'a> Evaluator<'a> {
             levels: 0,
             singles: BTreeMap::new(),
             distinct: Vec::new(),
+            disjoint: Vec::new(),
             complete: Vec::new(),
             base: Vec::new(),
         };
@@ -275,6 +292,7 @@ impl<'a> Evaluator<'a> {
                         found.singles.insert(property, joined);
                     }
                     Claim::Distinct(things) => found.distinct.push((things, reasons.clone())),
+                    Claim::Disjoint(contexts) => found.disjoint.push((contexts, reasons.clone())),
                     Claim::Complete {
                         subject,
                         property,
@@ -343,6 +361,7 @@ impl<'a> Evaluator<'a> {
         // last round count.
         let mut unread = BTreeSet::new();
         let mut settled = self.base.clone();
+        let mut steps = 0;
         let mut model = self.build(settled.clone(), &mut unread);
         for level in 0..=self.levels {
             let mut derived: Vec<Fact> = Vec::new();
@@ -355,9 +374,15 @@ impl<'a> Evaluator<'a> {
                 // Ways found before remain valid. Dropping them could make rules
                 // that refer to each other alternate between two explanations.
                 for fact in &mut next {
-                    if let Some(before) = derived.iter().find(|before| before.says_same(fact)) {
-                        fact.reasons = fact.reasons.or(&before.reasons);
+                    if let Ok(at) = derived.binary_search_by(|before| before.key().cmp(&fact.key()))
+                        && derived[at].holds == fact.holds
+                    {
+                        fact.reasons = fact.reasons.or(&derived[at].reasons);
                     }
+                }
+                steps += model.steps.get();
+                if steps > MAX_STEPS {
+                    return Err(Endless::Rules);
                 }
                 if next == derived {
                     gaps.extend(open);
@@ -388,6 +413,7 @@ impl<'a> Evaluator<'a> {
                 within: rule.within.clone(),
                 holds: Holds::Yes,
                 reasons: reasons.clone(),
+                shown: Arc::default(),
             };
             for mut row in model.solve(&rule.conditions, start, gaps) {
                 let conclusion = model.settle(&rule.value, &mut row);
@@ -416,10 +442,13 @@ impl<'a> Evaluator<'a> {
         let mut model = Model {
             state: self.state,
             complete: self.complete.clone(),
+            disjoint: self.disjoint.clone(),
+            singles: self.singles.clone(),
             styles: Styles::new(),
             exact: self.exact,
             facts: Vec::new(),
             index: BTreeMap::new(),
+            steps: Cell::new(0),
             same: BTreeMap::new(),
             different: BTreeMap::new(),
             conflicts: Vec::new(),
@@ -434,8 +463,11 @@ impl<'a> Evaluator<'a> {
         self.find_denials(&facts, &mut model);
         let facts = self.weigh(facts, &model);
         for (at, fact) in facts.iter().enumerate() {
-            let key = (fact.property.clone(), fact.denied);
-            model.index.entry(key).or_default().push(at);
+            let of_property = model.index.entry(fact.property.clone()).or_default();
+            of_property[usize::from(fact.denied)]
+                .entry(fact.subject.clone())
+                .or_default()
+                .push(at);
         }
         model.facts = facts;
         model
@@ -629,6 +661,24 @@ impl<'a> Evaluator<'a> {
     /// Finds facts that are both stated and denied where both apply.
     fn find_denials(&self, facts: &[Fact], model: &mut Model) {
         let certain = |fact: &&Fact| fact.holds == Holds::Yes && fact.property != IS;
+        let inapplicable = Value::Absent(Absence::NotApplicable);
+        for none in facts.iter().filter(certain) {
+            if none.denied || none.value != inapplicable {
+                continue;
+            }
+            for stated in facts.iter().filter(certain) {
+                if !stated.denied
+                    && stated.property == none.property
+                    && !matches!(stated.value, Value::Absent(_))
+                    && (self.state.applies(&none.within, &stated.within)
+                        || self.state.applies(&stated.within, &none.within))
+                    && let Some(same) = model.sameness(&none.subject, &stated.subject)
+                {
+                    let sides = [Some(&none.reasons), Some(&stated.reasons), same.as_ref()];
+                    model.clash(&sides.into_iter().flatten().collect::<Vec<_>>(), None);
+                }
+            }
+        }
         for denial in facts.iter().filter(certain).filter(|fact| fact.denied) {
             for stated in facts.iter().filter(certain) {
                 if stated.denied
@@ -641,7 +691,14 @@ impl<'a> Evaluator<'a> {
                 let Some(subject) = model.sameness(&denial.subject, &stated.subject) else {
                     continue;
                 };
-                let Some((holds, value)) = model.equal(&denial.value, &stated.value) else {
+                // Whoever denies a range denies every value in it.
+                let within = stated.value.lies_in(&denial.value);
+                let equal = model.equal(&denial.value, &stated.value);
+                let Some((holds, value)) = (if within {
+                    Some((Holds::Yes, None))
+                } else {
+                    equal
+                }) else {
                     continue;
                 };
                 if holds != Holds::Yes && self.exact {
@@ -668,7 +725,11 @@ impl Model<'_> {
             let all = sides.chain(background.cloned()).reduce(|a, b| a.and(&b));
             self.conflicts.extend(all.map(|all| all.first().clone()));
         } else {
-            let any = sides.reduce(|a, b| a.or(&b));
+            // What a source is said to have said rests on nobody's claim. As a side
+            // of its own it would make the dispute affect every answer.
+            let any = sides
+                .filter(|side| !side.first().is_empty())
+                .reduce(|a, b| a.or(&b));
             self.disputes.extend(any.map(|any| match background {
                 Some(background) => any.beside(background),
                 None => any,
@@ -797,6 +858,9 @@ impl Model<'_> {
         let mut rows = vec![start];
         for condition in conditions {
             let mut next = Vec::new();
+            if !self.exact {
+                rows = self.bind_units(condition, rows);
+            }
             for row in &rows {
                 let mut row = row.clone();
                 let condition = &self.settle_condition(condition, &mut row);
@@ -807,7 +871,12 @@ impl Model<'_> {
                         self.find(condition, row, gaps, &mut next);
                         if keep_failed {
                             let mut failed = Vec::new();
-                            self.find(&opposite(condition), row, gaps, &mut failed);
+                            // One certain failure is enough, whatever else is open.
+                            let start = Row {
+                                holds: Holds::Yes,
+                                ..row.clone()
+                            };
+                            self.find(&opposite(condition), &start, gaps, &mut failed);
                             failed.retain(|row| row.holds == Holds::Yes || !self.exact);
                             next.extend(failed.into_iter().map(|row| Row {
                                 holds: if self.exact { Holds::No } else { row.holds },
@@ -858,8 +927,65 @@ impl Model<'_> {
         rows
     }
 
+    /// In a reach evaluation the unit of an unknown number is open, so a variable
+    /// for it stands for every context in turn.
+    fn bind_units(&self, condition: &Condition, rows: Vec<Row>) -> Vec<Row> {
+        let Condition::Stated {
+            value: Expression::InUnit(_, Term::Variable(name)),
+            ..
+        } = condition
+        else {
+            return rows;
+        };
+        let bind = |row: Row| -> Vec<Row> {
+            if row.values.contains_key(name) {
+                return vec![row];
+            }
+            let units = self.state.contexts();
+            units
+                .map(|unit| row.with(name, Value::Thing(unit.clone())))
+                .collect()
+        };
+        rows.into_iter().flat_map(bind).collect()
+    }
+
+    /// The recorded and derived facts about a property. If the subject is known,
+    /// only those about it under any of its names.
+    fn about(&self, property: &str, denied: bool, subject: Option<&Value>) -> Vec<&Fact> {
+        let Some(of_property) = self.index.get(property) else {
+            return Vec::new();
+        };
+        let of_property = &of_property[usize::from(denied)];
+        let found: Vec<&Fact> = match subject {
+            Some(Value::Thing(id)) => {
+                let others = self.same.get(id).into_iter().flat_map(BTreeMap::keys);
+                std::iter::once(id)
+                    .chain(others.filter(|other| *other != id))
+                    .filter_map(|name| of_property.get(name))
+                    .flatten()
+                    .map(|at| &self.facts[*at])
+                    .collect()
+            }
+            _ => of_property
+                .values()
+                .flatten()
+                .map(|at| &self.facts[*at])
+                .collect(),
+        };
+        self.steps.set(self.steps.get() + found.len() + 1);
+        found
+    }
+
+    /// Whether the evaluation took too long and left something out.
+    pub fn exhausted(&self) -> bool {
+        self.steps.get() > MAX_STEPS
+    }
+
     fn merge_rows(&self, rows: Vec<Row>) -> Vec<Row> {
         type Key = (BTreeMap<String, Value>, BTreeSet<Id>);
+        let Some(shown) = rows.first().map(|row| row.shown.clone()) else {
+            return rows;
+        };
         let mut found: BTreeMap<Key, (Holds, Reasons)> = BTreeMap::new();
         for row in rows {
             found
@@ -883,6 +1009,7 @@ impl Model<'_> {
                 within,
                 holds,
                 reasons,
+                shown: shown.clone(),
             })
             .collect()
     }
@@ -906,6 +1033,7 @@ impl Model<'_> {
         };
         if *denied {
             self.find_missing(condition, row, gaps, found);
+            self.find_other_values(condition, row, found);
         }
         if *denied && property == IS {
             for ((a, b), reasons) in &self.different {
@@ -920,13 +1048,25 @@ impl Model<'_> {
                 }
             }
         }
-        let key = (property.clone(), *denied);
-        for at in self.index.get(&key).into_iter().flatten() {
-            let fact = &self.facts[*at];
-            if is_identity(fact, true) {
+        if !*denied && property == IS {
+            self.find_names(subject, value, row, found);
+        }
+        if self.exhausted() {
+            return;
+        }
+        for fact in self.about(property, *denied, self.term(subject, row).as_ref()) {
+            if is_identity(fact, *denied) {
                 continue;
             }
             let mut row = row.clone();
+            if within.is_none()
+                && let Some(reasons) = self.never_together(&row.within, &fact.within)
+            {
+                if self.exact {
+                    continue;
+                }
+                row.reasons = row.reasons.beside(&reasons);
+            }
             match within {
                 // Whoever names the context takes responsibility for using the
                 // statement elsewhere.
@@ -942,16 +1082,57 @@ impl Model<'_> {
             }
             row.holds = row.holds.min(fact.holds);
             let subject_value = Value::Thing(fact.subject.clone());
+            let held = row.holds;
             if let Some(row) = self.unify(subject, &subject_value, row, gaps)
                 && let Some(mut row) = self.unify_expression(value, &fact.value, row, gaps)
             {
+                // Asking for a range is answered by any value in it. A denied range
+                // answers for every value in it.
+                if self.exact
+                    && !matches!(value, Expression::Term(Term::Variable(_)))
+                    && let Some(asked) = self.compute(value, &row, &mut BTreeSet::new())
+                    && (if *denied {
+                        asked.lies_in(&fact.value)
+                    } else {
+                        fact.value.lies_in(&asked)
+                    })
+                {
+                    row.holds = held;
+                }
                 row.reasons = row.reasons.and(&fact.reasons);
                 found.push(row);
             }
         }
     }
 
-    /// Denies what a complete record does not contain.
+    /// Finds the other names of a thing. Here a name stands for itself, because
+    /// every name would otherwise be answered with itself.
+    fn find_names(&self, subject: &Term, value: &Expression, row: &Row, found: &mut Vec<Row>) {
+        let Expression::Term(value) = value else {
+            return;
+        };
+        let (first, second) = (self.term(subject, row), self.term(value, row));
+        let fits = |wanted: &Option<Value>, name: &Id| {
+            wanted
+                .as_ref()
+                .is_none_or(|wanted| *wanted == Value::Thing(name.clone()))
+        };
+        for (name, others) in self.same.iter().filter(|(name, _)| fits(&first, name)) {
+            for (other, reasons) in others.iter().filter(|(other, _)| fits(&second, other)) {
+                let mut row = row.clone();
+                for (term, id) in [(subject, name), (value, other)] {
+                    if let Term::Variable(variable) = term {
+                        row = row.with(variable, Value::Thing(id.clone()));
+                    }
+                }
+                row.reasons = row.reasons.and(reasons);
+                found.push(row);
+            }
+        }
+    }
+
+    /// Denies what a complete record does not contain. It is read by name: whoever
+    /// thinks that a listed name means the one asked for has to say so.
     fn find_missing(
         &self,
         condition: &Condition,
@@ -974,6 +1155,9 @@ impl Model<'_> {
         let Some(reasons) = self.recorded_completely(condition, row) else {
             return;
         };
+        if self.unlike_any(condition, row, gaps) {
+            return;
+        }
         let mut stated = Vec::new();
         self.find(&opposite(condition), row, gaps, &mut stated);
         let mut missing = row.clone();
@@ -990,6 +1174,136 @@ impl Model<'_> {
             }
         }
         found.push(missing);
+    }
+
+    /// If a property has one value, any other value is denied.
+    fn find_other_values(&self, condition: &Condition, row: &Row, found: &mut Vec<Row>) {
+        let Condition::Stated {
+            subject,
+            property,
+            value,
+            within,
+            ..
+        } = condition
+        else {
+            return;
+        };
+        let Some(single) = self.singles.get(property.as_str()) else {
+            return;
+        };
+        let subject = self.term(subject, row);
+        let (Some(Value::Thing(id)), Some(wanted)) =
+            (&subject, self.compute(value, row, &mut BTreeSet::new()))
+        else {
+            return;
+        };
+        for fact in self.about(property, false, subject.as_ref()) {
+            let place = BTreeSet::from_iter(within.clone());
+            if within.is_some() && !self.state.applies(&fact.within, &place) {
+                continue;
+            }
+            let (one, different) = match self.exact {
+                true => self.relation(&fact.value, &wanted),
+                false => (Holds::No, None),
+            };
+            let absent = |value: &Value| matches!(value, Value::Absent(_));
+            if one != Holds::No
+                || fact.holds != Holds::Yes
+                || absent(&fact.value)
+                || absent(&wanted)
+            {
+                continue;
+            }
+            let mut row = row.clone();
+            if within.is_none() {
+                row.within.extend(fact.within.iter().cloned());
+            }
+            let same = self.sameness(id, &fact.subject).flatten();
+            row.reasons = row.reasons.and(&fact.reasons).and(single);
+            for reasons in [same, different].into_iter().flatten() {
+                row.reasons = row.reasons.and(&reasons);
+            }
+            if !self.exact
+                && let (Value::Thing(a), Value::Thing(b)) = (&fact.value, &wanted)
+                && let Some(different) = self.difference(a, b)
+            {
+                row.reasons = row.reasons.beside(&different);
+            }
+            found.push(row);
+        }
+    }
+
+    /// Why nothing can be in all of these contexts at once.
+    fn never_together(&self, some: &BTreeSet<Id>, others: &BTreeSet<Id>) -> Option<Reasons> {
+        let apart = self.disjoint.iter().filter(|(contexts, _)| {
+            let parts = |places: &BTreeSet<Id>| -> BTreeSet<&Id> {
+                let belongs = |context: &&Id| {
+                    places
+                        .iter()
+                        .any(|place| self.state.belongs(place, context))
+                };
+                contexts.iter().filter(belongs).collect()
+            };
+            let (some, others) = (parts(some), parts(others));
+            some.iter()
+                .any(|one| others.iter().any(|other| one != other))
+        });
+        apart
+            .map(|(_, reasons)| reasons.clone())
+            .reduce(|a, b| a.or(&b))
+    }
+
+    /// Whether something is recorded that cannot be compared with what is looked
+    /// for, such as a date of unknown style or an amount in another unit. It might
+    /// be the same, so completeness does not deny it.
+    fn unlike_any(&self, condition: &Condition, row: &Row, gaps: &mut BTreeSet<Gap>) -> bool {
+        let Condition::Stated {
+            subject,
+            property,
+            value,
+            within,
+            ..
+        } = condition
+        else {
+            return false;
+        };
+        if !self.exact {
+            return false;
+        }
+        let wanted = self.compute(value, row, &mut BTreeSet::new());
+        let unit = match value {
+            Expression::InUnit(_, unit) => self.term(unit, row),
+            _ => None,
+        };
+        let mut found = false;
+        for fact in self.about(property, false, self.term(subject, row).as_ref()) {
+            let place = BTreeSet::from_iter(within.clone());
+            if within.is_some() && !self.state.applies(&fact.within, &place) {
+                continue;
+            }
+            let other_unit = match (&unit, &fact.value) {
+                (Some(Value::Thing(unit)), Value::Quantity { unit: counted, .. }) => {
+                    counted.as_ref() != Some(unit)
+                }
+                _ => false,
+            };
+            let unlike = match &wanted {
+                Some(wanted) => fact.value.compare(Comparison::Equal, wanted).is_none(),
+                None => other_unit,
+            };
+            if !unlike {
+                continue;
+            }
+            found = true;
+            let wanted = wanted.clone().or(unit.clone());
+            if !self.note_undated(&fact.value, gaps)
+                && let Some(wanted) = wanted
+                && !self.note_undated(&wanted, gaps)
+            {
+                gaps.insert(Gap::Incomparable(fact.value.clone(), wanted));
+            }
+        }
+        found
     }
 
     /// Whether someone claims that everything the condition could find is recorded.
@@ -1016,9 +1330,17 @@ impl Model<'_> {
             if complete.property != property {
                 return None;
             }
-            let subject = covered(complete.subject, self.term(subject, row))?;
+            let subject = self.term(subject, row);
+            // A variable used twice covers only what is the same in both places.
+            let both = match (complete.subject, complete.value) {
+                (Term::Variable(a), Term::Variable(b)) if a == b => {
+                    self.equal(subject.as_ref()?, wanted.as_ref()?)?.1
+                }
+                _ => None,
+            };
+            let subject = covered(complete.subject, subject)?;
             let value = covered(complete.value, wanted.clone())?;
-            let same = subject.into_iter().chain(value);
+            let same = subject.into_iter().chain(value).chain(both);
             Some(same.fold(complete.reasons.clone(), |all, one| all.and(&one)))
         });
         claims.reduce(|a, b| a.or(&b))
@@ -1069,8 +1391,12 @@ impl Model<'_> {
         let (calendar, new_year, reasons) = self.style(style)?;
         let intervals: Option<Vec<Interval>> = possible
             .iter()
-            .map(|span| span.interval(calendar, new_year))
-            .collect();
+            .map(|span| {
+                let days = span.intervals(calendar, new_year)?;
+                (!days.iter().any(Interval::is_empty)).then_some(days)
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(|parts| parts.concat());
         let days = Value::days(Extent::of(intervals?)?, calendar);
         Some((days, reasons))
     }
@@ -1126,7 +1452,12 @@ impl Model<'_> {
         let known = match term {
             Term::Fixed(fixed) => fixed.clone(),
             Term::Variable(name) => match row.values.get(name) {
+                // Two missing values are not one value.
+                Some(Value::Absent(_)) => return None,
                 Some(known) => known.clone(),
+                None if matches!(value, Value::Absent(_)) && !row.shown.contains(name) => {
+                    return None;
+                }
                 None => return Some(row.with(name, value.clone())),
             },
         };
@@ -1135,6 +1466,13 @@ impl Model<'_> {
         }
         let (holds, reasons) = self.equal(&known, value)?;
         row.holds = row.holds.min(holds);
+        // From here on only the values both allow come into question.
+        if let Term::Variable(name) = term
+            && holds == Holds::Possibly
+            && let Some(both) = known.intersect(value)
+        {
+            row.values.insert(name.clone(), both);
+        }
         if let Some(reasons) = reasons {
             row.reasons = row.reasons.and(&reasons);
         }
@@ -1241,6 +1579,15 @@ impl Model<'_> {
     ) -> Option<Row> {
         let a = self.compute(left, row, gaps)?;
         let b = self.compute(right, row, gaps)?;
+        // Two missing values are not one value. A reason has to be asked for by name.
+        let named =
+            |side: &Expression| matches!(side, Expression::Term(Term::Fixed(Value::Absent(_))));
+        if matches!((&a, &b), (Value::Absent(_), Value::Absent(_))) && !named(left) && !named(right)
+        {
+            gaps.insert(Gap::Incomparable(a, b));
+            return None;
+        }
+        let known = (a.clone(), b.clone());
         let mut row = row.clone();
         let holds = if let (Value::Thing(a), Value::Thing(b)) = (&a, &b)
             && matches!(comparison, Comparison::Equal | Comparison::Different)
@@ -1287,6 +1634,18 @@ impl Model<'_> {
             }
         };
         row.holds = row.holds.min(holds);
+        if holds == Holds::Possibly {
+            for (term, own, comparison, other) in [
+                (left, &known.0, comparison, &known.1),
+                (right, &known.1, comparison.turned(), &known.0),
+            ] {
+                if let Expression::Term(Term::Variable(name)) = term
+                    && let Some(narrowed) = own.limited(comparison, other)
+                {
+                    row.values.insert(name.clone(), narrowed);
+                }
+            }
+        }
         (keep_failed || holds != Holds::No).then_some(row)
     }
 
@@ -1312,13 +1671,36 @@ impl Model<'_> {
         row: &Row,
         gaps: &mut BTreeSet<Gap>,
     ) -> Option<Row> {
-        let (found, undecided) = self.decide(of, row.clone(), gaps);
-        let (failed, found): (Vec<Row>, Vec<Row>) =
+        let inner = Row {
+            shown: Arc::default(),
+            ..row.clone()
+        };
+        let (found, undecided) = self.decide(of, inner, gaps);
+        let (failed, mut found): (Vec<Row>, Vec<Row>) =
             found.into_iter().partition(|item| item.holds == Holds::No);
+        // What is certain, applies most widely and rests on least comes first, so
+        // that the answer is not limited more than it needs to be.
+        found.sort_by_key(|item| {
+            let least = item.reasons.first().len();
+            (Reverse(item.holds), item.within.len(), least)
+        });
         let mut out = row.clone();
         // One name stands for each thing found, with whether it certainly belongs.
         let mut things: Vec<(Value, Holds)> = Vec::new();
         for item in &found {
+            if self.exact
+                && let Some(value) = self.term(counted, item)
+                && things
+                    .iter()
+                    .any(|(thing, holds)| *thing == value && *holds >= item.holds)
+            {
+                // The thing is counted already. That it was found again explains the
+                // number, but must not limit it to a context.
+                if item.within.is_subset(&out.within) {
+                    out.reasons = self.also(&out.reasons, &item.reasons);
+                }
+                continue;
+            }
             out.within.extend(item.within.iter().cloned());
             out.reasons = self.also(&out.reasons, &item.reasons);
             // In a reach evaluation, conditions without a match leave this open.
@@ -1341,14 +1723,12 @@ impl Model<'_> {
             }
         }
         let complete = match of {
-            [only] => self.recorded_completely(only, row),
+            [only] if !self.unlike_any(only, row, gaps) => self.recorded_completely(only, row),
             _ => None,
         };
         if !self.exact {
-            if let Some(reasons) = complete {
-                out.reasons = out.reasons.beside(&reasons);
-            } else if things.is_empty() {
-                return None;
+            for reasons in failed.iter().map(|item| &item.reasons).chain(&complete) {
+                out.reasons = out.reasons.beside(reasons);
             }
             return Some(out.with(result, Value::Unknown));
         }
@@ -1478,7 +1858,12 @@ impl Model<'_> {
     /// because listing every combination of ways would explain nothing.
     fn also(&self, reasons: &Reasons, more: &Reasons) -> Reasons {
         if self.exact {
-            reasons.and(&Reasons::one(more.first().clone()))
+            let known = reasons.first();
+            let least = more
+                .ways
+                .iter()
+                .min_by_key(|way| way.difference(known).count());
+            reasons.and(&Reasons::one(least.unwrap_or(more.first()).clone()))
         } else {
             reasons.clone().beside(more)
         }
@@ -1486,12 +1871,13 @@ impl Model<'_> {
 }
 
 impl Row {
-    pub fn start() -> Self {
+    pub fn showing(variables: &[String]) -> Self {
         Self {
             values: BTreeMap::new(),
             within: BTreeSet::new(),
             holds: Holds::Yes,
             reasons: Reasons::one(Support::new()),
+            shown: Arc::new(variables.iter().cloned().collect()),
         }
     }
 
@@ -1685,7 +2071,15 @@ fn calculate(function: Function, a: &Value, b: &Value) -> Option<Value> {
                 YEAR => shift_years(number, &by, *shown)?,
                 _ => return None,
             };
-            Some(Value::days(moved, *shown))
+            // Only days with a date in one of the supported years can be shown.
+            let supported = Extent::between(
+                Some(Number::from_integer(FIRST_DAY)),
+                Some(Number::from_integer(LAST_DAY)),
+            )?;
+            let ends = [moved.low(), moved.high()].into_iter().flatten();
+            ends.map(Extent::point)
+                .all(|end| end.intersect(&supported).is_some())
+                .then(|| Value::days(moved, *shown))
         }
         _ => None,
     }

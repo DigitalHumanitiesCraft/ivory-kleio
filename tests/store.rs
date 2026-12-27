@@ -141,3 +141,35 @@ fn a_database_is_open_only_once() {
     drop(first);
     assert!(Store::open(&path).is_ok());
 }
+
+/// The reader of the file accepts only so many levels. Whatever a record may
+/// contain has to stay within them, or a stored database could not be opened.
+#[test]
+fn the_most_deeply_nested_record_can_be_read_again() {
+    let folder = tempdir().unwrap();
+    let sum = |levels: usize| vec!["1"; levels + 1].join(" + ");
+    let nested = |levels: usize| {
+        let mut inner = format!("?x p 1, ?n := {}", sum(levels - levels / 2));
+        for level in 0..levels / 2 {
+            inner = format!("?x p 1, ?c{level} := count ?x of ({inner})");
+        }
+        format!(
+            "on 2026-12-27\nagent A person \"A\"\nclaim R by A assumed because \"g\"\n  \
+             ?x q {} if {inner}\ncommit \"x\"\n",
+            sum(levels)
+        )
+    };
+    let store = |name: &str, levels: usize| {
+        let path = folder.path().join(name);
+        let mut store = Store::create(&path).unwrap();
+        let stored = script::parse(&nested(levels)).unwrap().store(&mut store);
+        drop(store);
+        (stored, Store::open(&path).unwrap().revision())
+    };
+    let (stored, revision) = store("deepest", 32);
+    stored.unwrap();
+    assert_eq!(revision, 1);
+    let (refused, revision) = store("too-deep", 33);
+    assert!(refused.unwrap_err().to_string().contains("too deeply"));
+    assert_eq!(revision, 0);
+}

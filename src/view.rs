@@ -36,6 +36,7 @@ pub struct View<'a> {
     state: &'a State,
     unusable: BTreeMap<Id, Unusable>,
     choices: Vec<Choice>,
+    unknown: Option<Id>,
 }
 
 impl<'a> View<'a> {
@@ -119,17 +120,37 @@ impl<'a> View<'a> {
                     .collect(),
                 exhaustive: choice.exhaustive,
             })
-            .filter(|choice| choice.members.len() > 1)
+            // The last one left of an open list may still not hold, except for
+            // someone who has adopted it.
+            .filter(|choice| {
+                let open = !choice.exhaustive && viewer.is_none();
+                choice.members.len() > usize::from(!open)
+            })
             .collect();
+        let unknown = viewer
+            .filter(|agent| state.agent(agent).is_none())
+            .or_else(|| {
+                set_aside
+                    .iter()
+                    .find(|id| state.interpretation(id).is_none())
+            })
+            .cloned();
         Self {
             state,
             unusable,
             choices,
+            unknown,
         }
     }
 
     pub fn state(&self) -> &'a State {
         self.state
+    }
+
+    /// A name in the perspective that no record introduces. Its view would be empty
+    /// and look like silence of the sources.
+    pub fn unknown(&self) -> Option<&Id> {
+        self.unknown.as_ref()
     }
 
     /// The reason an interpretation is left out, or `None` if it is in use.
@@ -146,7 +167,7 @@ impl<'a> View<'a> {
             .collect()
     }
 
-    /// Open choices between at least two usable interpretations.
+    /// Choices that are still open among the usable interpretations.
     pub fn choices(&self) -> &[Choice] {
         &self.choices
     }

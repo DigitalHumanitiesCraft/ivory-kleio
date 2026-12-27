@@ -32,7 +32,12 @@ const SIGNS: [&str; 19] = [
 pub struct Reader {
     tokens: Vec<Token>,
     at: usize,
+    /// How many brackets are open.
+    nested: usize,
 }
+
+/// More than any stored record may contain, and little enough to be read safely.
+const MAX_NESTED: usize = 64;
 
 type Read<T> = Result<T, String>;
 
@@ -62,7 +67,9 @@ fn tokens(text: &str) -> Read<Vec<Token>> {
             found.push(Token::Text(quoted[..end].into()));
             rest = &quoted[end + 1..];
         } else if let Some(name) = rest.strip_prefix('?') {
+            // Signs of calculation end the name, so that `?x/2` divides.
             let end = word_end(name);
+            let end = name[..end].find(['/', '-']).unwrap_or(end);
             if end == 0 {
                 return Err("a variable needs a name".into());
             }
@@ -106,6 +113,7 @@ impl Reader {
         Ok(Self {
             tokens: tokens(text)?,
             at: 0,
+            nested: 0,
         })
     }
 
@@ -207,6 +215,9 @@ impl Reader {
         self.at = start;
         if self.keyword("distinct") {
             return Ok(Claim::Distinct(self.names()?));
+        }
+        if self.keyword("disjoint") {
+            return Ok(Claim::Disjoint(self.names()?));
         }
         if self.keyword("complete")
             && let Ok(subject) = self.subject()
@@ -375,14 +386,24 @@ impl Reader {
     fn inner(&mut self) -> Read<Vec<Condition>> {
         self.need_keyword("of")?;
         self.need("(")?;
+        self.nest()?;
         let conditions = self.conditions()?;
+        self.nested -= 1;
         self.need(")")?;
         Ok(conditions)
     }
 
+    fn nest(&mut self) -> Read<()> {
+        self.nested += 1;
+        if self.nested > MAX_NESTED {
+            return Err("this is nested too deeply".into());
+        }
+        Ok(())
+    }
+
     fn expression(&mut self) -> Read<Expression> {
         let mut left = self.product()?;
-        loop {
+        for _ in 0..MAX_NESTED {
             let function = if self.sign("+") {
                 Function::Add
             } else if self.sign("-") {
@@ -392,11 +413,12 @@ impl Reader {
             };
             left = Expression::Apply(function, vec![left, self.product()?]);
         }
+        Err("this calculation has too many steps".into())
     }
 
     fn product(&mut self) -> Read<Expression> {
         let mut left = self.measured()?;
-        loop {
+        for _ in 0..MAX_NESTED {
             let function = if self.sign("*") {
                 Function::Multiply
             } else if self.sign("/") {
@@ -408,6 +430,7 @@ impl Reader {
             let product = Expression::Apply(function, vec![left, self.single_value()?]);
             left = self.in_unit(product)?;
         }
+        Err("this calculation has too many steps".into())
     }
 
     fn measured(&mut self) -> Read<Expression> {
@@ -435,7 +458,9 @@ impl Reader {
 
     fn single_value(&mut self) -> Read<Expression> {
         if self.sign("(") {
+            self.nest()?;
             let inner = self.expression()?;
+            self.nested -= 1;
             self.need(")")?;
             return Ok(inner);
         }
@@ -465,10 +490,12 @@ impl Reader {
             other => return Err(format!("there is no function {other:?}")),
         };
         self.need("(")?;
+        self.nest()?;
         let mut arguments = vec![self.expression()?];
         while self.sign(",") {
             arguments.push(self.expression()?);
         }
+        self.nested -= 1;
         self.need(")")?;
         Ok(Expression::Apply(function, arguments))
     }
@@ -588,7 +615,13 @@ fn absence(word: &str) -> Read<Absence> {
 /// 1 January, in the calendar in which the first of them was written.
 pub fn show(value: &Value) -> String {
     match value {
-        Value::Text(text) => format!("{text:?}"),
+        Value::Text(text) => {
+            let shown = |c: char| match c {
+                c if c.is_control() => c.escape_default().to_string(),
+                c => c.to_string(),
+            };
+            format!("\"{}\"", text.chars().map(shown).collect::<String>())
+        }
         Value::Thing(id) => id.to_string(),
         Value::Quantity { number, unit } => {
             let shown = extent(number, show_number);

@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::answer::{Answer, Outcome, Pick, Question, Refusal, ask};
+use crate::answer::{Answer, Outcome, Pick, Question, ask};
 use crate::record::*;
 use crate::store::{Store, StoreError};
 use crate::text::{
@@ -72,8 +72,8 @@ fn lines(text: &str) -> Vec<Line<'_>> {
     let mut found: Vec<Line> = Vec::new();
     let mut open = false;
     for (at, line) in text.lines().enumerate() {
-        let content = line.trim();
-        if content.is_empty() || content.starts_with('#') {
+        let content = without_comment(line).trim();
+        if content.is_empty() {
             continue;
         }
         match found.last_mut() {
@@ -93,6 +93,16 @@ fn lines(text: &str) -> Vec<Line<'_>> {
             .any(|end| content.ends_with(end));
     }
     found
+}
+
+/// What stands before a `#` outside quotation marks.
+fn without_comment(line: &str) -> &str {
+    let mut quoted = false;
+    let end = line.find(|c| {
+        quoted ^= c == '"';
+        c == '#' && !quoted
+    });
+    &line[..end.unwrap_or(line.len())]
 }
 
 pub fn parse(text: &str) -> Result<Script, ScriptError> {
@@ -460,17 +470,8 @@ impl Script {
                 .iter()
                 .rposition(|commit| commit.note == asked.at);
             let state = revision.and_then(|at| store.at(at + 1)).unwrap_or_default();
-            let unknown = asked
-                .without
-                .iter()
-                .find(|id| state.interpretation(id).is_none());
-            let answer = match unknown {
-                Some(id) => Err(Refusal::UnknownName(id.to_string())),
-                None => {
-                    let view = View::without(&state, &asked.perspective, &asked.without);
-                    ask(&view, &asked.question)
-                }
-            };
+            let view = View::without(&state, &asked.perspective, &asked.without);
+            let answer = ask(&view, &asked.question);
             let (answer, differences) = match answer {
                 Ok(answer) => (
                     show_answer(&answer, true),

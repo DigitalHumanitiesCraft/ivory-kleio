@@ -732,7 +732,7 @@ claim R1 by A from t because "g"
 commit "all"
 ask "endless" at "all"
   find ?x where a n ?x
-  -> refused: the rules lead to ever new values
+  -> refused: the rules lead to ever new values or to too many
 "#,
     );
 }
@@ -816,7 +816,7 @@ ask "a whole year" at "all"
   -> always: ?d = 1346-03-25..1347-03-24
 ask "a month cut by the beginning of the year" at "all"
   find ?d where march date ?d
-  -> always: ?d = 1346-03-25..1347-03-24
+  -> always: ?d = 1346-03-25..1346-03-31 | 1347-03-01..1347-03-24
 ask "a year that begins at Christmas" at "all"
   find ?d, ?y where feast date ?d, xmas_year date ?y
   -> always: ?d = 1345-12-27, ?y = 1345-12-25..1346-12-24
@@ -1228,6 +1228,442 @@ ask "every term" at "all"
 ask "an owner before the book existed" at "all"
   whether book since ?a, ?a <= 1590, ?who holder book
   -> always: no because R1
+"#,
+    );
+}
+
+/// Found by an independent review of the code. Each example gave a wrong answer.
+#[test]
+fn what_is_found_does_not_depend_on_how_a_unit_is_asked_for() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a price 2 [lb]
+claim R2 by A from t because "g"
+  not ?x cheap yes if ?x price ?n [?u], ?u = lb
+claim R3 by A from t because "g"
+  b price 2 [lb]
+commit "one"
+claim R4 by A from t because "g"
+  a cheap yes
+commit "two"
+ask "unit compared later" at "one"
+  find ?x where ?x price ?n [?u], ?u = lb
+  -> always: ?x = a; ?x = b
+ask "contradiction through a unit" at "two"
+  whether a cheap yes
+  -> contradiction: R1 R2 R4
+"#,
+    );
+}
+
+#[test]
+fn completeness_denies_only_what_can_be_compared() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  complete a born ?d
+  a born 1400-05-01 @xmas
+  complete a price ?n
+  a price 2 [lb]
+  complete ?x likes ?x
+  b likes b
+commit "all"
+ask "a date of unknown style" at "all"
+  whether a born 1400-05-01 @xmas
+  -> always: nothing
+  -> gap: the calendar or beginning of the year of xmas is not established
+ask "another unit" at "all"
+  whether a price 480 [d]
+  -> always: nothing
+ask "another amount" at "all"
+  whether a price 3 [lb]
+  -> always: denied because R1
+ask "not covered" at "all"
+  whether a likes b
+  -> always: nothing
+ask "covered" at "all"
+  whether a likes a
+  -> always: denied because R1
+"#,
+    );
+}
+
+#[test]
+fn one_certain_failure_is_enough_for_a_no() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a n 1..5
+  not a q b
+  a colour "blue"
+  a p b
+commit "all"
+ask "after something possible" at "all"
+  whether a n ?x, ?x > 3, a q b
+  -> always: no because R1
+ask "in the other order" at "all"
+  whether a q b, a n ?x, ?x > 3
+  -> always: no because R1
+ask "none is red" at "all"
+  find ?n where ?n := count ?x of (?x colour ?c, ?c = "red")
+  -> always: ?n = 0 because R1
+ask "the opposite is recorded" at "all"
+  whether not a p b
+  -> always: no because R1
+"#,
+    );
+}
+
+#[test]
+fn other_names_are_found_under_each_name() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a is b
+commit "all"
+ask "of the first" at "all"
+  find ?x where a is ?x
+  -> always: ?x = b because R1
+ask "of the second" at "all"
+  find ?x where b is ?x
+  -> always: ?x = a because R1
+"#,
+    );
+}
+
+/// Nobody claims that a report was made, so it cannot draw a dispute into every
+/// answer.
+#[test]
+fn a_dispute_about_a_report_affects_only_those_who_dispute_it() {
+    holds(
+        r#"
+reported Q haan burned barn
+claim R1 by A from t because "g"
+  a p b
+claim R2 by A from t because "g"
+  not Q reports_value barn
+commit "all"
+ask "unrelated" at "all"
+  find ?x where a p ?x
+  -> always: ?x = b because R1
+"#,
+    );
+}
+
+#[test]
+fn the_last_open_reading_need_not_hold() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p one
+claim R2 by A from t because "g"
+  a p two
+choice K by A at most one of R1, R2 because "g"
+adopt R1 by A because "g"
+withdraw R2 by A because "g"
+commit "all"
+ask "for everyone" at "all"
+  find ?x where a p ?x
+  -> R1: ?x = one
+  -> neither R1: nothing
+ask "for whoever adopted it" at "all" as A
+  find ?x where a p ?x
+  -> always: ?x = one
+"#,
+    );
+}
+
+/// A comment must never take the next line with it.
+#[test]
+fn a_comment_ends_with_its_line() {
+    holds(
+        r#"
+claim R1 by A from t because "g # no comment"
+  a p b # as noted,
+  c p d
+  distinct a, # the first
+    c
+commit "all"
+ask "second line" at "all"
+  find ?x where c p ?x
+  -> always: ?x = d
+ask "joined line" at "all"
+  whether a = c
+  -> always: no because R1
+"#,
+    );
+}
+
+#[test]
+fn what_could_be_misread_is_refused() {
+    let sum = |terms: usize| vec!["1"; terms].join(" + ");
+    for (claims, reason) in [
+        (
+            "?x p ?n if ?x q ?n, ?n := count ?y of (?y q 1)",
+            "?n already has a value",
+        ),
+        ("?x p ?m if ?x q ?n, ?m := ?n-1", "expected"),
+        ("a is b within law", "identity cannot be limited"),
+        ("a dated 1415..1412 | 1420 @modern", "ends before it begins"),
+        (&format!("?x p {} if ?x q ?n", sum(40)), "nested too deeply"),
+        (&format!("?x p {} if ?x q ?n", sum(4000)), "too many steps"),
+        (
+            &format!("a p {}1{}", "(".repeat(20_000), ")".repeat(20_000)),
+            "nested too deeply",
+        ),
+    ] {
+        refuses(
+            &format!("claim R by A assumed because \"g\"\n  {claims}"),
+            reason,
+        );
+    }
+    let on = START.replace("2026-12-27", "2026-02-31");
+    let claim = "claim R by A assumed because \"g\"\n  a p b\ncommit \"all\"\n";
+    let error = script::parse(&format!("{on}{claim}"))
+        .and_then(|script| script.check())
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("is not a date"), "{error}");
+}
+
+#[test]
+fn a_calculation_out_of_reach_gives_a_gap() {
+    holds(
+        r#"
+claim Styles by A assumed because "g"
+  modern calendar "julian"
+  modern year_begins "01-01"
+claim R1 by A from t because "g"
+  a date 1400-05-01 @modern
+  a n 6
+  a m 5..
+commit "all"
+ask "beyond every calendar" at "all"
+  find ?x where a date ?d, ?x := ?d + 9000000000000000000 [day]
+  -> always: nothing
+ask "a variable is divided" at "all"
+  whether a n ?x, 3 = ?x/2
+  -> always: yes because R1
+ask "both orders of a product" at "all"
+  find ?x, ?y where a m ?m, ?x := 2 * ?m, ?y := ?m * 2
+  -> always: ?x = 10.., ?y = 10.. because R1
+ask "as nobody" at "all" as Nobody
+  whether a n 6
+  -> refused: no record mentions Nobody
+"#,
+    );
+}
+
+/// Rules that combine everything with everything end in a refusal, and a chain of
+/// realistic length in an answer.
+#[test]
+fn long_evaluations_end() {
+    let chain: String = (0..60)
+        .map(|at| format!("  p{at} next p{}\n", at + 1))
+        .collect();
+    holds(&format!(
+        r#"
+claim R1 by A from t because "g"
+{chain}  ?x before ?y if ?x next ?y
+  ?x before ?z if ?x next ?y, ?y before ?z
+commit "all"
+ask "over the whole chain" at "all"
+  whether p0 before p60
+  -> always: yes because R1
+"#
+    ));
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a n 1
+  a n ?m + ?k if a n ?m, a n ?k
+commit "all"
+ask "endless" at "all"
+  whether a n 3
+  -> refused: the rules lead to ever new values or to too many
+"#,
+    );
+}
+
+/// The following examples come from a search for wrong answers by someone who did
+/// not know the code.
+#[test]
+fn a_missing_value_is_no_value() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  hans father absent not_recorded
+  peter father absent not_recorded
+  farm owner absent not_applicable
+  ?x sibling ?y if ?x father ?f, ?y father ?f
+  ?x orphan_of_record yes if ?x father absent not_recorded
+commit "all"
+ask "two missing fathers" at "all"
+  whether hans sibling peter
+  -> always: nothing
+ask "compared" at "all"
+  whether hans father ?f, peter father ?g, ?f = ?g
+  -> always: nothing
+ask "counted" at "all"
+  find ?n where ?n := count ?x of (farm owner ?x)
+  -> always: nothing
+ask "whether there is one" at "all"
+  whether farm owner ?x
+  -> always: nothing
+ask "asked for" at "all"
+  find ?x where farm owner ?x
+  -> always: ?x = absent not_applicable
+ask "the reason named" at "all"
+  find ?x where ?x orphan_of_record yes
+  -> always: ?x = hans; ?x = peter
+"#,
+    );
+}
+
+#[test]
+fn a_value_contradicts_that_there_can_be_none() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  guild born absent not_applicable
+claim R2 by A from t because "g"
+  guild born 1500
+claim R3 by A from t because "g"
+  charter place absent illegible
+  charter place graz
+commit "all"
+ask "no value possible" at "all"
+  find ?x where guild born ?x
+  -> contradiction: R1 R2
+ask "illegible in one place" at "all"
+  whether charter place graz
+  -> always: yes because R3
+"#,
+    );
+}
+
+#[test]
+fn contexts_overlap_unless_someone_says_otherwise() {
+    let records = r#"
+context y1431 "1431"
+context y1440 "1440"
+context may1440 "May 1440" in y1440
+claim R1 by A from t because "g"
+  hans holds mayor within y1431
+claim R2 by A from t because "g"
+  hans holds abbot within y1440
+claim R3 by A from t because "g"
+  mayor excludes abbot within may1440
+claim R4 by A assumed because "g"
+  not ?p holds ?o if ?p holds ?q, ?q excludes ?o
+"#;
+    holds(&format!(
+        r#"{records}
+commit "all"
+ask "both at once" at "all"
+  find ?o where hans holds ?o within y1440
+  -> contradiction: R1 R2 R3 R4
+"#
+    ));
+    holds(&format!(
+        r#"{records}
+claim R5 by A assumed because "g"
+  disjoint y1431, y1440
+commit "all"
+ask "one after the other" at "all"
+  find ?o where hans holds ?o within y1440
+  -> always: ?o = abbot because R2
+"#
+    ));
+}
+
+#[test]
+fn a_count_is_limited_only_where_it_has_to_be() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  anna lives lane within law
+claim R2 by A from t because "g"
+  anna lives town
+commit "all"
+ask "how many" at "all"
+  find ?n where ?n := count ?x of (?x lives ?y)
+  -> always: ?n = 1 because R2
+"#,
+    );
+}
+
+#[test]
+fn a_range_asks_for_any_value_in_it() {
+    holds(
+        r#"
+claim Styles by A assumed because "g"
+  modern calendar "julian"
+  modern year_begins "01-01"
+  court calendar "julian"
+  court year_begins "03-25"
+claim R1 by A from t because "g"
+  sale date 1412-10-16 @modern
+  gift date 1346-03 @court
+  x age 5
+  y age 1..9
+  not z age 1..9
+  not y age 3
+commit "all"
+ask "in October" at "all"
+  whether sale date 1412-10 @modern
+  -> always: yes because R1 Styles
+ask "possibly in the range" at "all"
+  whether y age 5..20
+  -> always: possibly
+ask "in a denied range" at "all"
+  whether z age 4
+  -> always: denied because R1
+ask "excluded from a range" at "all"
+  whether y age 3
+  -> always: denied because R1
+ask "one value for both" at "all"
+  find ?n where y age ?n, x age ?n
+  -> always: possibly ?n = 5
+ask "narrowed by comparison" at "all"
+  whether y age ?n, ?n < 3, ?n > 3
+  -> always: no because R1
+ask "a month in two parts" at "all"
+  find ?d where gift date ?d
+  -> always: ?d = 1346-03-25..1346-03-31 | 1347-03-01..1347-03-24
+"#,
+    );
+}
+
+#[test]
+fn a_single_value_excludes_every_other() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  x age 5
+  y age 1..9
+  x owner anna
+claim R2 by A assumed because "g"
+  single age
+  single owner
+  not anna is bert
+commit "all"
+ask "another number" at "all"
+  whether x age 6
+  -> always: denied because R1 R2
+ask "outside the range" at "all"
+  whether y age 12
+  -> always: denied because R1 R2
+ask "another owner" at "all"
+  whether x owner bert
+  -> always: denied because R1 R2
+ask "perhaps another name" at "all"
+  whether x owner lane
+  -> refused: no record mentions lane
+ask "sameness can always be asked" at "all"
+  whether bert is anna
+  -> always: denied because R2
 "#,
     );
 }

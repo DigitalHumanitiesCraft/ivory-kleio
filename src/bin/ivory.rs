@@ -80,14 +80,6 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                 }
             }
             let state = store.at(revision).ok_or("there is no such revision")?;
-            if let Perspective::AdoptedBy(agent) = &perspective
-                && state.agent(agent).is_none()
-            {
-                return Err(format!("there is no agent {agent}").into());
-            }
-            if let Some(id) = without.iter().find(|id| state.interpretation(id).is_none()) {
-                return Err(format!("there is no interpretation {id}").into());
-            }
             let view = View::without(&state, &perspective, &without);
             let answer = ask(&view, &parse_question(question)?)?;
             print!("{}", show_answer(&answer, true));

@@ -3,6 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use crate::calendar::Calendar;
+use crate::evaluate::IS;
 use crate::record::*;
 use crate::value::Value;
 
@@ -23,6 +25,12 @@ pub enum Invalid {
     TooFewMembers(Id),
     /// A variable is used before a condition gives it a value.
     Unbound(String),
+    /// A result is given to a variable that already has a value.
+    Rebound(String),
+    /// Brackets, sums or counts are nested more deeply than a file can hold.
+    TooDeep,
+    /// Two names belong to one thing everywhere or nowhere.
+    LimitedIdentity,
     /// Something other than a thing stands where only a thing can.
     NotAThing(String),
     /// Adopting and rejecting are reserved for persons.
@@ -47,6 +55,9 @@ impl fmt::Display for Invalid {
             Self::ReplacesItsPremise(id) => write!(f, "{id} replaces what it presupposes"),
             Self::TooFewMembers(id) => write!(f, "{id} needs at least two members"),
             Self::Unbound(name) => write!(f, "?{name} is used before it has a value"),
+            Self::Rebound(name) => write!(f, "?{name} already has a value"),
+            Self::TooDeep => write!(f, "this is nested too deeply"),
+            Self::LimitedIdentity => write!(f, "identity cannot be limited to a context"),
             Self::NotAThing(what) => write!(f, "{what} must be a thing or a variable"),
             Self::MachineVerdict(id) => write!(f, "machine {id} can neither adopt nor reject"),
             Self::NotTheirs(id) => write!(
@@ -92,8 +103,10 @@ fn date(value: &str) -> Result<(), Invalid> {
             _ => byte.is_ascii_digit(),
         });
     if shape
-        && number(5..7).is_some_and(|month| (1..=12).contains(&month))
-        && number(8..10).is_some_and(|day| (1..=31).contains(&day))
+        && let (Ok(year), Some(month), Some(day)) =
+            (value[..4].parse(), number(5..7), number(8..10))
+        && (1..=12).contains(&month)
+        && (1..=Calendar::Gregorian.days_in_month(year, month)).contains(&day)
     {
         Ok(())
     } else {
@@ -206,6 +219,7 @@ impl State {
     fn check_statement(&self, statement: &Statement) -> Result<(), Invalid> {
         text(&statement.property, "property")?;
         text(statement.subject.as_str(), "subject")?;
+        identity(&statement.property, &statement.within)?;
         self.check_value(&statement.value)?;
         for context in &statement.within {
             known(&self.contexts, context, "context")?;
@@ -238,6 +252,14 @@ impl State {
                     return Err(Invalid::TooFewMembers(new.id.clone()));
                 }
                 Claim::Distinct(_) => {}
+                Claim::Disjoint(contexts) => {
+                    if contexts.len() < 2 {
+                        return Err(Invalid::TooFewMembers(new.id.clone()));
+                    }
+                    for context in contexts {
+                        known(&self.contexts, context, "context")?;
+                    }
+                }
                 Claim::Complete {
                     subject,
                     property,
@@ -272,6 +294,10 @@ impl State {
         thing(&rule.subject, "the subject")?;
         self.check_term(&rule.subject, &bound)?;
         self.check_expression(&rule.value, &bound)?;
+        identity(&rule.property, &rule.within)?;
+        if depth(&rule.value) > MAX_DEPTH {
+            return Err(Invalid::TooDeep);
+        }
         for context in &rule.within {
             known(&self.contexts, context, "context")?;
         }
@@ -285,6 +311,16 @@ impl State {
         conditions: &[Condition],
         bound: &mut BTreeSet<String>,
     ) -> Result<(), Invalid> {
+        if depth_of(conditions) > MAX_DEPTH {
+            return Err(Invalid::TooDeep);
+        }
+        let give = |name: &String, bound: &mut BTreeSet<String>| {
+            if bound.insert(name.clone()) {
+                Ok(())
+            } else {
+                Err(Invalid::Rebound(name.clone()))
+            }
+        };
         for condition in conditions {
             match condition {
                 Condition::Stated {
@@ -308,7 +344,7 @@ impl State {
                 }
                 Condition::Named(name, value) => {
                     self.check_expression(value, bound)?;
-                    bound.insert(name.clone());
+                    give(name, bound)?;
                 }
                 Condition::Count {
                     result,
@@ -318,7 +354,7 @@ impl State {
                     let mut inner = bound.clone();
                     self.check_conditions(of, &mut inner)?;
                     self.check_term(counted, &inner)?;
-                    bound.insert(result.clone());
+                    give(result, bound)?;
                 }
                 Condition::Sum {
                     result,
@@ -335,7 +371,7 @@ impl State {
                     let mut inner = bound.clone();
                     self.check_conditions(of, &mut inner)?;
                     self.check_term(item, &inner)?;
-                    bound.insert(result.clone());
+                    give(result, bound)?;
                 }
             }
         }
@@ -449,6 +485,10 @@ impl State {
         self.ids.contains(id)
     }
 
+    pub(crate) fn contexts(&self) -> impl Iterator<Item = &Id> {
+        self.contexts.keys()
+    }
+
     pub fn source(&self, id: &Id) -> Option<&Source> {
         self.sources.get(id)
     }
@@ -507,16 +547,47 @@ impl State {
     /// Whether something limited to `scope` applies to something in `place`.
     /// Every context of the scope must be one of the places or contain one.
     pub fn applies(&self, scope: &BTreeSet<Id>, place: &BTreeSet<Id>) -> bool {
-        scope.iter().all(|wanted| {
-            place.iter().any(|start| {
-                std::iter::successors(Some(start), |id| {
-                    self.contexts
-                        .get(*id)
-                        .and_then(|context| context.part_of.as_ref())
-                })
-                .any(|id| id == wanted)
-            })
+        scope
+            .iter()
+            .all(|wanted| place.iter().any(|start| self.belongs(start, wanted)))
+    }
+
+    /// Whether a context is another one or belongs to it.
+    pub fn belongs(&self, context: &Id, wider: &Id) -> bool {
+        std::iter::successors(Some(context), |id| {
+            self.contexts
+                .get(*id)
+                .and_then(|context| context.part_of.as_ref())
         })
+        .any(|id| id == wider)
+    }
+}
+
+/// Keeps a commit within what the reader of the file accepts.
+const MAX_DEPTH: usize = 32;
+
+fn depth(expression: &Expression) -> usize {
+    match expression {
+        Expression::Term(_) => 0,
+        Expression::InUnit(number, _) => 1 + depth(number),
+        Expression::Apply(_, arguments) => 1 + arguments.iter().map(depth).max().unwrap_or(0),
+    }
+}
+
+fn depth_of(conditions: &[Condition]) -> usize {
+    let deepest = conditions.iter().map(|condition| match condition {
+        Condition::Stated { value, .. } | Condition::Named(_, value) => depth(value),
+        Condition::Compared(left, _, right) => depth(left).max(depth(right)),
+        Condition::Count { of, .. } | Condition::Sum { of, .. } => 1 + depth_of(of),
+    });
+    deepest.max().unwrap_or(0)
+}
+
+fn identity(property: &str, within: &BTreeSet<Id>) -> Result<(), Invalid> {
+    if property == IS && !within.is_empty() {
+        Err(Invalid::LimitedIdentity)
+    } else {
+        Ok(())
     }
 }
 

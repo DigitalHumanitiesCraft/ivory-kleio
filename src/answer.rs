@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, Support};
+use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, IS, Reasons, Row, Support};
 use crate::extent::Holds;
 use crate::record::*;
 use crate::state::{Invalid, State};
@@ -80,7 +80,7 @@ impl fmt::Display for Refusal {
             Self::Invalid(reason) => write!(f, "{reason}"),
             Self::UnknownName(name) => write!(f, "no record mentions {name}"),
             Self::TooManyCombinations => write!(f, "too many open choices bear on this question"),
-            Self::EndlessRules => write!(f, "the rules lead to ever new values"),
+            Self::EndlessRules => write!(f, "the rules lead to ever new values or to too many"),
             Self::CircularCount => write!(f, "a rule counts what depends on its own result"),
         }
     }
@@ -100,6 +100,9 @@ impl From<Endless> for Refusal {
 pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
     let state = view.state();
     let mut bound = BTreeSet::new();
+    if let Some(id) = view.unknown() {
+        return Err(Refusal::UnknownName(id.to_string()));
+    }
     state
         .check_conditions(&question.conditions, &mut bound)
         .map_err(Refusal::Invalid)?;
@@ -171,18 +174,25 @@ fn evaluate(
     if let Some(conflict) = model.conflicts.first() {
         return Ok(Err(conflict.clone()));
     }
+    let start = Row::showing(&question.select);
     let mut rows: Vec<(bool, Row)> = Vec::new();
     // Denials of a single statement are found as such.
-    let keep_failed = !matches!(question.conditions.as_slice(), [Condition::Stated { .. }]);
+    let keep_failed = !matches!(
+        question.conditions.as_slice(),
+        [Condition::Stated { denied: false, .. }]
+    );
     for (denied, conditions) in both_sides(question) {
         let found = if keep_failed {
-            let (mut rows, undecided) = model.decide(&conditions, Row::start(), &mut gaps);
+            let (mut rows, undecided) = model.decide(&conditions, start.clone(), &mut gaps);
             rows.retain(|row| row.holds != Holds::No || !undecided);
             rows
         } else {
-            model.solve(&conditions, Row::start(), &mut gaps)
+            model.solve(&conditions, start.clone(), &mut gaps)
         };
         rows.extend(found.into_iter().map(|row| (denied, row)));
+    }
+    if model.exhausted() {
+        return Err(Refusal::EndlessRules);
     }
     if rows.iter().any(|(_, row)| row.holds != Holds::No) {
         rows.retain(|(_, row)| row.holds != Holds::No);
@@ -204,18 +214,21 @@ fn evaluate(
             .and_modify(|known| *known = known.or(&row.reasons))
             .or_insert(row.reasons);
     }
-    // What certainly holds need not be listed as possible as well.
+    // What certainly holds or is certainly denied need not be listed as possible.
     let certain: Vec<Found> = found
         .keys()
         .filter(|found| found.holds == Holds::Yes)
         .cloned()
         .collect();
     found.retain(|key, _| {
-        key.holds == Holds::Yes
-            || !certain.contains(&Found {
+        let settled = |denied| {
+            certain.contains(&Found {
                 holds: Holds::Yes,
+                denied,
                 ..key.clone()
             })
+        };
+        key.holds == Holds::Yes || !(settled(true) || settled(false))
     });
     Ok(Ok((found.into_iter().collect(), gaps)))
 }
@@ -256,10 +269,14 @@ fn relevant(
     let mut ignored = BTreeSet::new();
     let model = Evaluator::new(state, usable, false)?.derive(&mut ignored)?;
     let mut found = BTreeSet::new();
+    let start = Row::showing(&question.select);
     for (_, conditions) in both_sides(question) {
-        for row in model.decide(&conditions, Row::start(), &mut ignored).0 {
+        for row in model.decide(&conditions, start.clone(), &mut ignored).0 {
             found.extend(row.reasons.everything().iter().cloned());
         }
+    }
+    if model.exhausted() {
+        return Err(Refusal::EndlessRules);
     }
     let mut choices: Vec<Choice> = Vec::new();
     loop {
@@ -364,6 +381,15 @@ fn activate(
 
 /// Leaves out what is not needed for the contradiction.
 fn smallest(state: &State, conflict: Support) -> Result<Support, Refusal> {
+    // A count or a complete record concludes something else if part of what it saw
+    // is missing. Then a smaller set could contradict itself for another reason.
+    let interpretations = conflict.iter().filter_map(|id| state.interpretation(id));
+    if interpretations
+        .flat_map(|one| &one.claims)
+        .any(Claim::depends_on_what_is_missing)
+    {
+        return Ok(conflict);
+    }
     let mut needed = conflict.clone();
     for id in &conflict {
         let without: Support = needed
@@ -436,6 +462,8 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
 /// A misspelt name would otherwise look like silence of the sources.
 fn check_names(state: &State, conditions: &[Condition]) -> Result<(), Refusal> {
     let mut known = Names::default();
+    // Every record can be asked whether two names belong to one thing.
+    known.0.insert(IS.into());
     for interpretation in state.interpretations() {
         known.0.insert(interpretation.id.to_string());
         for claim in &interpretation.claims {
@@ -450,6 +478,7 @@ fn check_names(state: &State, conditions: &[Condition]) -> Result<(), Refusal> {
                 Claim::Single(property) => {
                     known.0.insert(property.clone());
                 }
+                Claim::Disjoint(_) => {}
                 Claim::Distinct(things) => known.0.extend(things.iter().map(Id::to_string)),
                 Claim::Complete {
                     subject,
