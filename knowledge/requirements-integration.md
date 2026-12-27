@@ -9,7 +9,7 @@ method:
 status: draft
 language: en
 created: 2026-10-15
-updated: 2026-10-15
+updated: 2026-12-27
 related: [project, specification, temporal-specification, research-methodology, plan]
 ---
 
@@ -79,21 +79,21 @@ Every R identifier remains addressable. “No direct H” preserves a requiremen
 
 ## Operational requirements
 
-The H identifiers and their normative candidate wording remain in [Specification](specification.md). This reverse view makes additions and partial correspondences explicit.
+The H identifiers, their candidate wording and their state in the prototype are in [Specification](specification.md). This reverse view makes additions and partial correspondences explicit.
 
-| H | Existing foundation and R links | Current support and remaining work |
-|---|---|---|
-| H01 | D04/D05/D07; R-E2.1, R-E4.1, R-S2.1, R-A1, R-A4; partial R-E2.2 and R-M4.1; optional event organization R-A2 | T01 retains source and interpretation references. General entities, carriers and derivation chains remain to specify. |
-| H02 | §3.2.4; R-E1.1, R-E1.3 | T01 distinguishes alternatives and intervals. Unknown, not-applicable, negation, vagueness and polyvalence require separate meanings. |
-| H03 | D01/D02/D04/D07; R-E4.1, R-E5.1, R-E5.2, R-M2.1, R-S1.1, R-S1.2; optional event organization R-A2 | Unit definitions and context precede the kernel. No historical calendar or unit evaluator is implemented in T01. |
-| H04 | D02/D05/D06; R-E1.2, R-E3.1, R-S2.1, R-A4 | T01 contains one interpretation per record. Comparing several attributed readings remains a broader operation. |
-| H05 | Uncertainty discussion pp. 38–43 and conversion examples; R-E1.1, R-S1.2 | T01 has one possibility predicate. Arithmetic, aggregation and uncertain conditional execution remain open. |
-| H06 | D06; R-E1.2, R-E3.2, R-S3.1 | Shared premises and mutual exclusion have no implemented cross-record semantics. |
-| H07 | D06/D09; R-E3.1, R-E3.2, R-S1.1, R-A3 | Historical research already requires remodelling. Revision identities, changed assumptions and affected-result discovery remain unimplemented. |
-| H08 | DEPCHA preservation workflow pp. 155–157; R-A3 gives a partial motivation | T01 tests JSON persistence under a fixed contract. Transactions, recovery and retained historical queries require separate behavior. |
-| H09 | D05/D10; R-E2.1, R-E4.1, R-A1, R-A4; partial R-E2.2 and R-E5.2 | A01 proposes attributed machine output and later decisions. Formal validity and scholarly adoption remain separate. |
-| H10 | Uncertainty §3.2.4 and LLM validation pp. 206–216; R-A1/R-S2.1 partly overlap | A01 motivates the explicit separation of extraction error and historical underdetermination. Neither is a substitute probability for the other. |
-| H11 | Function/tool use pp. 209–212 and D10; no equivalent general R requirement | T01 exposes a typed Rust operation; A01's harness tool contract and workflow remain proposed. |
+| H | Existing foundation and R links |
+|---|---|
+| H01 | D04/D05/D07; R-E2.1, R-E4.1, R-S2.1, R-A1, R-A4; partial R-E2.2 and R-M4.1; optional event organization R-A2 |
+| H02 | §3.2.4; R-E1.1, R-E1.3 |
+| H03 | D01/D02/D04/D07; R-E4.1, R-E5.1, R-E5.2, R-M2.1, R-S1.1, R-S1.2; optional event organization R-A2 |
+| H04 | D02/D05/D06; R-E1.2, R-E3.1, R-S2.1, R-A4 |
+| H05 | Uncertainty discussion pp. 38–43 and conversion examples; R-E1.1, R-S1.2 |
+| H06 | D06; R-E1.2, R-E3.2, R-S3.1 |
+| H07 | D06/D09; R-E3.1, R-E3.2, R-S1.1, R-A3 |
+| H08 | DEPCHA preservation workflow pp. 155–157; R-A3 gives a partial motivation |
+| H09 | D05/D10; R-E2.1, R-E4.1, R-A1, R-A4; partial R-E2.2 and R-E5.2 |
+| H10 | Uncertainty §3.2.4 and LLM validation pp. 206–216; R-A1/R-S2.1 partly overlap |
+| H11 | Function/tool use pp. 209–212 and D10; no equivalent general R requirement |
 
 ## Consolidation decisions
 
@@ -101,7 +101,7 @@ The dissertation remains the foundation for historical information, the Bookkeep
 
 Requirements receive a concrete operation and expected counterexample before an implementation or comparison is commissioned. Existing dissertation examples are examined before adding a new source. An illustrative transcription becomes a historical fixture only after locating its precise source, checking transcription and reuse, declaring interpretations and fixing expected behavior. No new historical dataset is commissioned by this integration.
 
-The comparative assessment distinguishes semantic expressiveness, convenience of a dedicated construct, workflow integration and execution cost. A missing implementation or a generic mechanism does not prove impossibility. Existing ratings and scenario displays in hist-info-model remain unvalidated exploratory artifacts until equivalent encodings and operations have been checked against cited specifications.
+A missing implementation or a generic mechanism does not prove impossibility. Existing ratings and scenario displays in hist-info-model remain unvalidated exploratory artifacts until equivalent encodings and operations have been checked against cited specifications. [Research methodology](research-methodology.md) names what a comparison distinguishes.
 
 The four characteristics, source veto and the optional primitive reconstruction can be consolidated now. The representations and operations remain linked but separately specified. Source types, intentional omissions, carrier properties and category provenance remain visible even where no direct H candidate exists. Theoretical comparison and executable semantics are connected strands of the same undertaking; repository boundaries alone do not establish independent subprojects.
 

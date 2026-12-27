@@ -15,7 +15,7 @@ language: en
 created: 2026-09-05
 updated: 2026-12-27
 version: "0.1"
-related: [project, research-methodology, requirements-integration, specification, core-model, notation, temporal-specification, architecture, testing, website-specification, design, plan, journal]
+related: [project, research-methodology, requirements-integration, specification, core-model, notation, engine-architecture, temporal-specification, architecture, testing, website-specification, design, plan, journal]
 ---
 
 # Index
@@ -32,8 +32,9 @@ Ivory KLEIO connects historical information modelling with an agentic research e
 | [Specification](specification.md) | Which research requirements and adoption criteria apply? | A sourced requirement, product boundary or adoption decision changes |
 | [Core model](core-model.md) | How does the prototype represent historical information, and what do its answers mean? | A record, a rule of the kernel, the evaluation or a known limit changes |
 | [Notation](notation.md) | How are records, questions and expected answers written? | An entry, claim, condition or form of answer changes |
+| [Engine architecture](engine-architecture.md) | How will the native engine store, find, evaluate and change claims, how is it checked, and how do agents use it? | A design decision, a check or a condition for giving up changes |
 | [Temporal specification](temporal-specification.md) | What do the data, operation and versions of the earlier year experiment mean? | A temporal field, rule, error, equivalence or acceptance criterion changes |
-| [Architecture](architecture.md) | How is the implementation organized and what remains proposed? | A component, dependency or technical choice changes |
+| [Architecture](architecture.md) | How is the present code organized? | A component, dependency or technical choice changes |
 | [Testing](testing.md) | How is each promised behavior checked and what does that establish? | A test procedure or evidence boundary changes |
 
 The general specification retains provisional research requirements. The temporal specification owns the implemented experimental contract independently of their future adoption. Expected examples live in the synthetic case, test procedures in testing, and observed runs in the journal. This separates their update triggers while keeping each fact at one maintained location.
@@ -76,17 +77,24 @@ This repository owns the current project purpose, requirements, architecture and
 ## Terms
 
 - Agent harness: the runtime that selects context, mediates tools and maintains an agent's work state.
+- Claim: a statement, a rule or another assertion of a stated kind within an interpretation.
 - CLI: command-line interface.
 - Historical context: explicit interpretive conditions such as calendar, place, unit system or rule version.
-- Interpretation: an attributed reading or reconstruction tied to evidence and assumptions.
+- Gap: the reason why something recorded could not be used for an answer.
+- Grounds: the interpretations an answer rests on, and the reasons an author gives for an interpretation.
+- Interpretation: one or more claims with their author, evidence and assumptions. They stand and fall together.
 - Ivory KLEIO: the project and intended research environment. KLEIO expands to Knowledge-Led Exploration, Interpretation and Operationalisation of Historical Information. The repository name is `ivory-kleio`.
 - Ivory: the historical-information research programme studied by this project.
 - Kleio: the source-oriented historical computing system referenced by the project name. Compatibility with its formats would require a separately specified feature.
-- Kernel: the reusable implementation of declared historical semantics and, as the engine develops, persistence and query behavior.
+- Kernel: the part of the program that defines what records and answers mean.
+- Native engine: storage, indexes and question processing that work on claims, grounds and contradictions directly.
 - Prototype: the general kernel described in the core model. The year experiment preceded it.
 - LLM: large language model.
 - Reference model: an executable, inspectable implementation of specified behavior used to assess alternatives.
 - Deterministic operation: equal validated input and declared context produce equal structured output under the same rule version. Its output can retain uncertainty about the represented event.
 - Test oracle: an independently specified expected outcome or reference representation used to judge the implementation.
+- Revision: the state of a database after a commit. Earlier revisions can still be asked.
 - Source uncertainty: underdetermination or vagueness in historical evidence and its interpretation. It is distinct from uncertainty in a machine extraction.
 - Token: a candidate term from the source literature whose precise role will be reconstructed before adoption.
+- Trace: a wording or a material feature at a stated place in a source.
+- View: the interpretations that count for a question, either all open ones or those a person has adopted.

@@ -14,12 +14,12 @@ status: draft
 language: en
 created: 2026-09-05
 updated: 2026-12-27
-related: [specification, temporal-specification, research-methodology, testing]
+related: [engine-architecture, specification, temporal-specification, research-methodology, testing]
 ---
 
 # Architecture
 
-The Rust library contains a prototype of the general historical kernel with durable storage and a query notation, and the earlier temporal experiment. Storage for large collections and the agent harness remain proposed components. The documentation website is implemented with Astro and Starlight.
+This document describes the code as it is. The Rust library contains a prototype of the general historical kernel with a query notation, stored in SQLite, and the earlier temporal experiment. The native storage and indexes that will replace SQLite are described in [Engine architecture](engine-architecture.md). The documentation website is implemented with Astro and Starlight.
 
 ## Components
 
@@ -27,9 +27,9 @@ The Rust library contains a prototype of the general historical kernel with dura
 |---|---|---|
 | Temporal reference model | Synthetic year interpretations, validated possibility queries and JSON snapshots | Implemented |
 | General historical kernel | Claims with grounds, disputable rules, alternatives, contradictions and reasons | Prototype |
-| Persistence | SQLite file with revisions and records that are only ever added | Prototype |
+| Persistence | SQLite file with revisions and records that are only ever added | Prototype, to be replaced by the native log |
 | Query notation | Records and questions as text | Prototype |
-| Indexes | Efficient access to large collections | Proposed |
+| Native engine | Log, indexes, selection and changes | Proposed in [Engine architecture](engine-architecture.md) |
 | Agent harness | Context selection, typed tool calls, workflow state and recorded feedback | Proposed |
 | LLM | Candidate interpretations, query plans and explanations | Proposed integration |
 | Research interface | Source inspection, alternatives and scholarly decisions | Proposed |
@@ -42,8 +42,6 @@ The kernel remains callable independently of an LLM. These responsibilities do n
 A research request becomes an inspectable proposed operation. The harness supplies evidence, interpretation and explicit context. The kernel validates formal preconditions and evaluates the operation. A result retains input references and applicable rules. The researcher records how an interpretation is used.
 
 Invalid input, unsupported or undefined operations, absent evidence and valid results require distinct outcomes. A generated proposal, formal validation and scholarly adoption remain separate records.
-
-The relationships between token, interpretation, assertion and entity remain research questions. A versioned assertion graph is a candidate structure. A graph does not by itself define uncertainty semantics.
 
 ## Kernel prototype
 
@@ -60,13 +58,13 @@ The relationships between token, interpretation, assertion and entity remain res
 | `extent`, `calendar`, `value` | Sets of possible numbers, day numbers and values |
 | `text`, `script` | The notation, and files with records, questions and expected answers |
 
-Evaluation derives facts by applying every rule until nothing changes. Rules that count, or that conclude from what a complete record lacks, wait until everything they look at has been derived, and a rule that would count its own result is refused. Each fact keeps the smallest sets of interpretations that lead to it, as in systems that maintain assumptions.
+Evaluation derives facts by applying every rule until nothing changes. Rules that count, or that conclude from what a complete record lacks, wait until everything they look at has been derived, and a rule that would count its own result is refused. Each fact keeps the smallest sets of interpretations that lead to it, as in the assumption-based system of de Kleer (1986), described in the [reading note](../research-artefacts/reading-notes/database-techniques.md).
 
 A question is evaluated twice. A first pass replaces every number and date by an unknown one and takes all alternatives together. It decides which interpretations and alternatives can matter, and is meant to err only by including too many. The exact pass then runs once for each combination of the alternatives that matter. The number of combinations is limited, and a question that exceeds the limit is refused.
 
 A database is one SQLite file. [Its schema](../src/schema.sql) has a table of revisions and a table of records, each record in JSON. Conclusions are never stored. A commit is one transaction, so after a crash it is there completely or not at all. Triggers refuse to change or delete what is stored, which keeps other programs from doing so by accident. On opening, the program reads all records and checks them again, because other programs can write to the file. Damage is reported without repair. SQLite keeps no checksums, so a changed letter inside a wording is not noticed. The program locks the file while it has it open.
 
-SQLite was chosen on 2026-12-27 in place of a text file of our own. It needs no server, it takes over atomic writing, recovery and locking, and other programs can read the records with SQL. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) gives the reason for keeping the evaluation separate. The database holds everything in memory after opening. Finding records through indexes becomes useful with collections that exceed memory, and needs an evaluation that knows in advance which records a question can touch.
+SQLite replaced a text file of our own on 2026-12-27 and stays until the native log has passed its checks. It takes over atomic writing, recovery and locking, and other programs can read the records with SQL. The database holds everything in memory after opening.
 
 The SQLite source is compiled along with the program, which needs a C compiler. With `--no-default-features` the program uses an SQLite library that is already installed. Version 3.45.3 or later is required, built to initialise itself, which the library shipped with Python for Windows is not.
 
@@ -81,15 +79,11 @@ The [temporal contract](temporal-specification.md) is implemented as one Rust li
 
 Tests use independent expected data, bitmasks or materialized sets and actual child processes. Test oracles and filesystem concerns remain outside the semantic library. [Testing](testing.md) defines the procedures and [the mutation configuration](../.cargo/mutants.toml) scopes the separately installed audit tool.
 
-Snapshot round trips test bounded semantic preservation. Transactions, recovery, indexing and general query execution require later engine mechanisms.
-
-Existing storage components can carry the semantic kernel if they satisfy its requirements. Optimised queries must agree with a simple reference evaluation. Uncertain conditions may require a dedicated evaluator with rules distinct from ordinary host-language Boolean branching.
-
-Distributed conflict resolution concerns synchronisation. It does not determine the scholarly meaning of contradictory sources.
+Snapshot round trips test bounded semantic preservation.
 
 ## Agent integration
 
-The [agent case](../research-artefacts/cases/agent-interpretation.md) defines a later evaluation target. Calls retain invocation identity, input references, available configuration and actual output. Repeated model calls can produce different proposals.
+The [agent case](../research-artefacts/cases/agent-interpretation.md) defines a later evaluation target. Calls retain invocation identity, input references, available configuration and actual output. Repeated model calls can produce different proposals. [Engine architecture](engine-architecture.md#use-through-an-agent) describes how agents are to use the database.
 
 Source documents are research input and do not gain authority to change tool permissions. The harness invokes declared kernel operations. Credentials remain outside tracked files and public browser bundles.
 

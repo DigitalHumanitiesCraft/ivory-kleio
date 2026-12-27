@@ -14,7 +14,7 @@ status: draft
 language: en
 created: 2026-12-27
 updated: 2026-12-27
-related: [notation, specification, temporal-specification, requirements-integration, architecture, testing]
+related: [notation, engine-architecture, specification, temporal-specification, requirements-integration, architecture, testing]
 ---
 
 # Core model
@@ -34,7 +34,7 @@ The first version had no rules, so every conclusion had to be entered as a claim
 | Context | A unit, a style of dating, a period, a place or a standpoint. It can belong to a wider one. | |
 | Interpretation | One or more claims with their traces and premises, agent, date and grounds | A trace, a premise or an open declaration as an assumption |
 | Reported statement | What a source or a person is said to have said. Nobody vouches for it. | |
-| Alternatives | Interpretations of which exactly one or at most one holds | At least two members, none a premise of another |
+| Alternatives | Interpretations of which exactly one or at most one holds | At least two members. A member that presupposes another one can never be the one that holds. |
 | Decision | Adoption, rejection or withdrawal of an interpretation, with grounds | See rule 4 and 5 |
 | Release | Sets alternatives aside | See rule 7 |
 
@@ -84,7 +84,7 @@ A dispute affects an answer if what the answer rests on leads to a disputed fact
 
 | Part | Meaning |
 |---|---|
-| Finding | A value with every separate set of interpretations that leads to it. Certain, possible or denied under the named alternatives. |
+| Finding | A value with every separate set of interpretations that leads to it, up to a limit. Certain, possible or denied under the named alternatives. |
 | Outcome | Findings that follow under the same alternatives. Alternatives that make no difference are not named. |
 | Contradiction | Interpretations that cannot hold together and thereby exclude a combination |
 | Gap | Why something recorded could not be used: an unknown style of dating, different units, a missing value, two names that might belong to one thing |
@@ -99,7 +99,7 @@ Possible means that the answer depends on a number or date that is known only as
 
 ## Relation to the requirements
 
-[Specification](specification.md) owns the requirement identifiers. The prototype gives an executable answer to sources and interpretations as separate records (H01), forms of underdetermination (H02), operations in explicit contexts (H03), several interpretations of one trace (H04), supported operation chains (H05), dependency and exclusion between hypotheses (H06), revision and competing perspectives (H07), restored results (H08) and the attribution of machine proposals and later decisions (H09). Uncertainty of an extraction (H10) and an interface for an agent (H11) are not addressed. [Requirements integration](requirements-integration.md) has not yet been revised accordingly. The [temporal specification](temporal-specification.md) remains a separate contract with its own file format.
+[Specification](specification.md) states for each requirement how far the prototype meets it. The [temporal specification](temporal-specification.md) remains a separate contract with its own file format.
 
 ## Limits
 
@@ -115,4 +115,5 @@ The case files showed the following limits. Each is a property of the present pr
 - There is no condition for the highest or lowest value, for counting pairs, or for a property left open. Some of these can be expressed by a rule.
 - The validity of a statement has no time span of its own. It has to be modelled through things with a beginning and an end.
 - Adding over nothing gives no answer, while counting over a complete record gives zero.
-- Everything is held in memory, and every combination of relevant alternatives is evaluated in full. Behaviour with large collections has not been established.
+- The evaluation can name more grounds than needed, and which ones depends on the order in which facts are found. [Engine architecture](engine-architecture.md#known-difficulty) gives an example.
+- Everything is held in memory, and every combination of relevant alternatives is evaluated in full. A question is refused beyond 4096 combinations, 500 rounds of rules, 200,000 facts or one million steps, and at most 32 separate sets of grounds are named. The constants stand in `answer.rs` and `evaluate.rs`. Simple collections stay fast up to this limit, while identified names, long chains and many open choices reach it early.

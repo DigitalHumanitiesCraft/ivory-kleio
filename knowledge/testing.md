@@ -19,7 +19,7 @@ related: [specification, temporal-specification, architecture, research-methodol
 
 # Testing
 
-This document owns verification procedures and their evidence limits. [Temporal specification](temporal-specification.md) defines the implemented behavior; [Specification](specification.md) owns the broader research requirements. [Journal](journal.md) records observed runs and review findings. A passing test establishes conformity within its declared scope. Historical adequacy needs identified source evidence and scholarly review.
+This document owns verification procedures and their evidence limits. [Core model](core-model.md) defines the behavior of the prototype, [Temporal specification](temporal-specification.md) that of the earlier experiment. [Specification](specification.md) owns the research requirements. [Journal](journal.md) records observed runs and review findings. A passing test establishes conformity within its declared scope. Historical adequacy needs identified source evidence and scholarly review.
 
 ## Deterministic strategy
 
@@ -153,4 +153,4 @@ Check knowledge metadata, index coverage and repository-relative links after a r
 
 ## Engine and harness evaluation
 
-Add revision, interrupted-write and recovery cases when those mechanisms exist. Compare indexed queries with the simple reference evaluator. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.
+The [plan](plan.md) names the checks that the native engine has to pass. The [agent case](../research-artefacts/cases/agent-interpretation.md) requires recorded proposals, invocation context, formal validation and scholarly decisions. Repeated model calls are distinct activities. Comparative performance, usability and historical claims require separate source-based evaluation.

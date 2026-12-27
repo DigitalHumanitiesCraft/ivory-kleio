@@ -13,8 +13,8 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-10-15
-related: [project, temporal-specification, research-methodology, architecture, testing]
+updated: 2026-12-27
+related: [project, core-model, notation, temporal-specification, research-methodology, architecture, testing]
 ---
 
 # Specification
@@ -39,9 +39,27 @@ The [requirements integration](requirements-integration.md) connects H01–H11 t
 
 The [corpus inventory](../research-artefacts/corpus.csv) identifies consulted representations and reading states. These candidates are a project synthesis. Full source analysis remains pending.
 
+## State of the prototype
+
+This is the reading of an LLM agent of 2026-12-27, taken from the code and its [rule tests](../tests/rules.rs). No scholar has adopted a requirement or its state.
+
+| ID | State | What the prototype does and lacks |
+|---|---|---|
+| H01 | Met | Source, trace and interpretation are separate records |
+| H02 | Partly | Ranges, alternatives, denial and reasons for absence are distinct. Vagueness and grades of certainty are not covered. |
+| H03 | Met for recorded contexts | Units, styles of dating and standpoints limit statements and conversions. The validity of a statement has no time span of its own. |
+| H04 | Met | Several interpretations cite one trace and are evaluated separately |
+| H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
+| H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
+| H07 | Partly | Earlier revisions, views and "without" can be asked. No operation lists the results that a change affects. |
+| H08 | Partly | A reopened file gives the same answers. The evaluation carries no version. |
+| H09 | Partly | Machines and persons are distinct agents, and only persons adopt. The invocation of a machine is not recorded. |
+| H10 | Open |  |
+| H11 | Open | A command line and a Rust function exist, no typed interface for an agent. The interface is planned in milestone M5. |
+
 ## Operation requirements
 
-Each operation needs preconditions, a result vocabulary and failure behavior. Its explicit inputs, context and rule version determine the specified core result. Unsupported or invalid input must remain distinguishable from a valid negative answer.
+Each operation needs preconditions, a result vocabulary and failure behavior. Its explicit inputs, its context and the version of the evaluation determine the result. Unsupported or invalid input must remain distinguishable from a valid negative answer.
 
 Source references and selected interpretations must remain available through supported processing. Exports must state what they preserve or approximate. Core operations must be callable independently of an LLM.
 
@@ -59,11 +77,11 @@ A researcher asks an agent to propose an interpretation, inspects its evidence a
 
 ## Minimum prototype
 
-The implemented temporal experiment addresses H01, H02, one possibility predicate under H05 and a JSON round trip under H08. Its versioned [temporal specification](temporal-specification.md) owns all input forms, operation semantics, result fields, errors and acceptance criteria. The [synthetic case](../research-artefacts/cases/temporal-alternatives.md) supplies independently stated examples. General historical validity and adoption of a domain baseline remain open.
+The [core model](core-model.md) and its [cases](../cases/) define the general prototype. The first native engine has to give the same answers from its own storage and indexes, and the [plan](plan.md) states how this is checked. The earlier temporal experiment addresses H01, H02, one possibility predicate under H05 and a JSON round trip under H08, and its [temporal specification](temporal-specification.md) owns that contract. General historical validity and adoption of a domain baseline remain open.
 
 ## Website and later integration
 
-[Website specification](website-specification.md) owns public learning paths and publication criteria. A later browser demonstration should call this same operation through WebAssembly. A harness subsequently invokes tested operations through a typed interface.
+[Website specification](website-specification.md) owns public learning paths and publication criteria. A later browser demonstration should call this same operation through WebAssembly. Researchers are to ask in natural language through a harness of their choice, as the owner asked on 2026-12-27. [Engine architecture](engine-architecture.md#use-through-an-agent) describes the interface.
 
 ## Decisions and ownership
 
@@ -72,8 +90,11 @@ Requirement candidates become a domain baseline through the source-analysis and 
 | Subject | Owning document |
 |---|---|
 | Purpose, name, intended environment and licensing | [Project](project.md) |
+| Meaning of records and answers | [Core model](core-model.md) |
+| Written form of records and questions | [Notation](notation.md) |
 | Experimental temporal behavior and version policy | [Temporal specification](temporal-specification.md) |
-| Rust implementation, storage boundaries, website stack and proposed adapters | [Architecture](architecture.md) |
+| Present code and website stack | [Architecture](architecture.md) |
+| Native engine, its checks and the interface for agents | [Engine architecture](engine-architecture.md) |
 | Website purpose and publication criteria | [Website specification](website-specification.md) |
 | Visual and interaction requirements | [Design](design.md) |
 | Test procedures and evidence limits | [Testing](testing.md) |

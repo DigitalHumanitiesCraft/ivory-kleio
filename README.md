@@ -2,13 +2,13 @@
 
 *Knowledge-Led Exploration, Interpretation and Operationalisation of Historical Information*
 
-An agentic research environment with a database kernel for historical information.
+A native database technology for historical information, and an agentic research environment on top of it.
 
 Ivory KLEIO investigates how source evidence, historical context and uncertainty can remain explicit through computation and revision. Its name connects the [Ivory programme](https://ivorytower.hypotheses.org/88) with source-oriented processing in [Kleio](https://www.uni-trier.de/fileadmin/fb3/GES/Grotum/kleio/HGR-A23.pdf).
 
 ## Current status
 
-This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and the rules by which people draw conclusions. It answers a question separately for every combination of open readings that can hold together. [Difficult cases](research-artefacts/cases/catalogue/README.md) on texts, places, events, quantities and theory test it. All but one are invented. A [comparison](research-artefacts/sql-comparison/README.md) with ten of the cases in SQLite shows what an existing database can and cannot take over. Storage for large collections and the agent harness remain unimplemented. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
+This repository contains a Rust prototype of the database kernel, the research foundation and the source of its documentation website. The prototype stores what is transmitted, what is claimed about it, who claims it on which grounds, and the rules by which people draw conclusions. It answers a question separately for every combination of open readings that can hold together. [Difficult cases](research-artefacts/cases/catalogue/README.md) on texts, places, events, quantities and theory test it. They are invented. A further case holds one page of a real store book. A [comparison](research-artefacts/sql-comparison/README.md) with ten of the cases in SQLite shows what an existing database can and cannot take over. The [native engine](knowledge/engine-architecture.md) that will replace SQLite and the agent harness are not implemented yet. Website publication is pending the substantive, visual and keyboard review recorded in the [plan](knowledge/plan.md).
 
 Start with the [scientific one-pager](research-artefacts/ivory-kleio-proposal.md) for the argument, the [knowledge index](knowledge/INDEX.md) for maintained documentation, or the [work plan](knowledge/plan.md) for next work.
 
@@ -32,7 +32,7 @@ The research therefore concerns data structures and the semantics of operations,
 1. Reconstruct historical information requirements through systematic primary reading of the relevant Ivory and Kleio corpus.
 2. Formalise values and contexts, including forms of uncertainty and dependencies between interpretations.
 3. Define operations whose results preserve their assumptions and source connections.
-4. Develop a persistent kernel with queries, revisions and recoverable research states.
+4. Develop a native database engine whose storage, indexes, changes and queries work on claims, readings and contradictions.
 5. Investigate an agentic environment for inspecting proposals and revising scholarly decisions.
 6. Compare the approach with alternative implementations using equivalent information and rules.
 
@@ -46,7 +46,7 @@ The model can propose interpretations, query plans and explanations. The kernel 
 
 Model confidence does not directly quantify historical certainty. Retained model outputs document what occurred, while a new invocation may produce a different proposal. The kernel remains callable independently of an LLM.
 
-The [architecture](knowledge/architecture.md) describes these boundaries. Records are stored in SQLite. The general information model and the harness runtime remain open.
+The [architecture](knowledge/architecture.md) describes these boundaries. Records are stored in SQLite until the native storage described in the [plan](knowledge/plan.md) replaces it. The general information model and the harness runtime remain open.
 
 ## Prototype and website
 

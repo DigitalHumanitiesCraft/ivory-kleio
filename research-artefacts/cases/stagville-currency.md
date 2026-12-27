@@ -92,6 +92,10 @@ The column amount in Q3 changes as well. The column routes of Q1 and Q4 do not. 
 5. Withdrawing or changing a reading identifies the affected answers and leaves the others unchanged.
 6. A refusal, an incomplete answer and an answer of zero can be told apart.
 
+## Executable case
+
+[basic-money.ivory](../../cases/basic-money.ivory) implements a part of this contract. It differs in three points. For Q2 the kernel answers nothing and names one gap, that an amount in a description and one in the columns might be one thing, while this contract asks for a refusal with two reasons. S6 with Q3 and the description amount of S5 are not entered yet. The prototype was written before the comparison described below, which is still open.
+
 ## Comparison before implementation
 
 The same entries, readings and questions are first built in PostgreSQL, once with plain tables and once with ProvSQL. The comparison asks what a user has to write by hand for Q2 and Q5, and whether a query written without attention to the readings can return a wrong sum unnoticed. If the existing systems meet all six points with moderate effort, the case argues for an extension of an existing database. Where they do not, the unmet points define the kernel.

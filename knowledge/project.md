@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-10-15
+updated: 2026-12-27
 knowledge-sources:
   methods:
     historical-computing: https://doi.org/10.12759/hsr.suppl.29.2017.193-202
@@ -25,11 +25,11 @@ knowledge-sources:
 
 # Project
 
-Ivory KLEIO investigates how source evidence, historical context and uncertainty can remain explicit through representation, computation and revision. Its intended product is an agentic research environment with a database kernel for historical information.
+Ivory KLEIO investigates how source evidence, historical context and uncertainty can remain explicit through representation, computation and revision. It develops a native database technology for historical information, and an agentic research environment on top of it.
 
 ## Material basis
 
-The [dissertation on historical financial information](https://unipub.uni-graz.at/obvugrhs/12127700) supplies the conceptual foundation, the Bookkeeping Ontology and documented source-driven workflows. The [requirements integration](requirements-integration.md) connects these with the theoretical work in hist-info-model and the H operation candidates. Existing dissertation examples are examined before extending the source material. Their reuse as historical fixtures requires precise source locations, checked readings and reuse conditions. The current executable [cases](../research-artefacts/cases/) are synthetic.
+The [dissertation on historical financial information](https://unipub.uni-graz.at/obvugrhs/12127700) supplies the conceptual foundation, the Bookkeeping Ontology and documented source-driven workflows. The [requirements integration](requirements-integration.md) connects these with the theoretical work in hist-info-model and the H operation candidates. Existing dissertation examples are examined before extending the source material. Their reuse as historical fixtures requires precise source locations, checked readings and reuse conditions. The executable [cases](../cases/) are invented, except one page of the Stagville store book, whose entries no person has verified.
 
 The Ivory programme and source-oriented processing in Kleio provide the principal research starting points. The [corpus inventory](../research-artefacts/corpus.csv) records the consulted representations and their incomplete reading states. Systematic reconstruction of the relevant primary corpus precedes adoption of a domain baseline.
 
@@ -42,7 +42,7 @@ The existing objectives are developed through consolidation of the dissertation,
 1. Reconstruct the requirements of historical information from primary texts, with passage-level evidence, scope and counterexamples.
 2. Specify data types and relationships that distinguish source representations, interpretations and reconstructed entities.
 3. Define comparison, arithmetic, aggregation and conditional execution with explicit context and uncertainty semantics.
-4. Develop a persistent kernel that supports queries, revisions and recovery of earlier research states.
+4. Develop a native database engine in Rust whose storage, indexes, changes and queries work on claims, grounds, readings and contradictions, and which can restore earlier research states.
 5. Investigate an agentic environment in which researchers inspect proposals, compare assumptions and revise scholarly decisions.
 6. Evaluate semantic preservation, auditability, modelling effort, execution performance and scholarly usability.
 
@@ -52,7 +52,7 @@ These objectives concern both representation and execution. A value that stores 
 
 The specification investigates which requirements generalise across source forms, which distinctions need primitive types, and which belong to contextual rules. It also asks how competing readings, jointly applicable properties and contradictory evidence differ, how their dependencies affect operations, and how revisions identify affected results.
 
-The database contribution concerns the semantics exposed by a reusable kernel and the persistence and query mechanisms needed to preserve them. New physical storage or indexing technology becomes a research contribution when the specified workloads justify it.
+The database contribution is an engine that works on historical information directly. The owner decided on 2026-12-27 that this information shall not be modelled on top of an existing database, whose storage and indexes know nothing of sources, readings and contradictions. This is an aim of the research. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) does not prove its necessity, because the ten cases it tried could be answered in SQL once a general evaluation had been added. Whether native storage and indexes do better is to be measured, as described in the [plan](plan.md). [Engine architecture](engine-architecture.md) describes the design.
 
 The harness contribution concerns whether model-mediated work helps researchers understand and revise interpretations over that same kernel. Formal validation establishes conformity to a declared operation. Scholarly adoption remains an attributable research decision.
 
@@ -60,13 +60,13 @@ The harness contribution concerns whether model-mediated work helps researchers 
 
 A database is a stored collection. A database management system provides the procedures for storing, changing and querying collections. A research tool supports activities such as source inspection or hypothesis comparison. Ivory KLEIO is the project and intended environment encompassing the kernel and its scholarly tools.
 
-The first executable experiment is a small Rust reference model for synthetic temporal interpretations. Its [contract](temporal-specification.md) and [verification procedures](testing.md#reference-model-acceptance) define the bounded evidence. A persistent embedded kernel and agent-mediated research workflow follow from demonstrated behavior. The [public website](website-specification.md) explains and teaches the project. Its planned browser demonstration is a learning interface to a bounded operation.
+The [core model](core-model.md) describes the general prototype, and [Notation](notation.md) its query language. A small [temporal experiment](temporal-specification.md) preceded it. The [plan](plan.md) leads to the first native engine. The [public website](website-specification.md) explains and teaches the project. Its planned browser demonstration is a learning interface to a bounded operation.
 
-A general query language, distributed synchronisation, server deployment and dedicated physical storage each need a separate use case. A full scholarly editing platform is outside the initial scope.
+Distributed synchronisation and server deployment each need a separate use case. A full scholarly editing platform is outside the initial scope.
 
 ## Standards and implementation
 
-Rust is selected for the core. [Architecture](architecture.md) owns the proposed component boundaries and technical options.
+Rust is selected for the core. [Architecture](architecture.md) describes the present code, [Engine architecture](engine-architecture.md) the native engine.
 
 [PROV-O](https://www.w3.org/TR/prov-o/) and the [Web Annotation Data Model](https://www.w3.org/TR/annotation-model/) are candidate interoperability references for derivations and source locations. A mapping must state what it preserves or approximates. Neither reference determines the internal representation.
 

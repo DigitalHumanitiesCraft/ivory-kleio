@@ -23,12 +23,38 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 ## Open
 
-- The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
-- This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-27 conflicts in the index, the journal and the specification, because `main` gained epics and user stories on 2026-12-25. Before the merge the exclusion list needs the Rust sources, tests and Cargo files, because the branch build would otherwise publish them.
-- The [core model](core-model.md) awaits the owner's review. No scholar has reviewed the model or the cases.
-- The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review.
+- The [plan](plan.md) for the native engine and its [design](engine-architecture.md) await the owner's agreement. No milestone has begun.
+- Two sets of documents could be reduced, which deletes files and therefore needs the owner's agreement.
+  - The [design](design.md) and the [website specification](website-specification.md) could become one document `website.md`. From the design it would take fonts, palette, form of the controls and the note that the interface for agents needs its own design. From the website specification it would take the table of sections, the rules for the temporal example and the list for acceptance.
+  - The temporal experiment could be retired with its [specification](temporal-specification.md), code, tests and workflow, once its case passes as a case file of the kernel. Its version policy, its rule against silent repair and its equivalence relations would first move to the engine architecture and to [Testing](testing.md).
+- The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The preparation script renders several files of `knowledge/`. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
+- This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-27 conflicts in the index, the journal and the specification, because `main` gained epics and user stories on 2026-12-25. The stories say that no kernel exists and have to be compared with the prototype. Before the merge the exclusion list needs `src/`, `tests/`, `cases/`, the Cargo files and `rust-toolchain.toml`, because the branch build would otherwise publish them.
+- No scholar has reviewed the [core model](core-model.md) or the cases.
+- The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-27 native engine decided and planned
+
+The owner decided that the aim is a native database technology, and that historical information shall not be modelled on top of an existing database. This supersedes the decision of the same day to hand storage to SQLite. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) gave no reason for storage of our own, and the decision rests on the aim of the research. The owner also asked that tests and deterministic checks are considered from the beginning, and that the database can be used in natural language through any harness, for instance Pi, Codex or Claude Code.
+
+The SQLite version (commit 754b2a3) was measured on invented collections to find out what limits it. Several measurements ran at the same time on one computer, so the times are rough.
+
+| Collection | Question | Result |
+|---|---|---|
+| 20,000 interpretations about independent families | one family | 0.6 seconds, of which 0.2 for opening |
+| 200,000 interpretations of the same kind | one family | refused at the limit for facts |
+| 3,000 groups of three identified names | one group | 17 seconds |
+| 10,000 such groups | one group | stopped after 25 seconds |
+| Chain of 80 links with a rule for chains | first links | 1.7 seconds, after 0.2 for 40 links |
+| 12 independent choices | a count over all | 0.4 seconds |
+| 14 independent choices | the same count | refused at the limit for combinations |
+
+Reading and storing were not the bottleneck. The program derives everything for every question, and it compares facts one by one. The [design](engine-architecture.md) therefore puts the selection of what a question needs before indexes on disk.
+
+Two agents designed the engine independently, one from the file and one from the evaluation. Both kept the present evaluation as the reference. The second one found that the grounds of an answer depend on the order of derivation, which was confirmed by an example. A third agent read [twelve works](../research-artefacts/reading-notes/database-techniques.md) on related techniques.
+
+Two further agents examined the knowledge of the repository and its relation to hist-info-model and the private notes. Corrected were statements from the time before the kernel, the state of the requirements, which now stands in the [specification](specification.md) only, a condition on alternatives that the kernel neither checks nor needs, the limits of the evaluation, and differences between the Stagville contract and its case file. A check for the condition on alternatives was tried and withdrawn, because the random comparison showed that dependent alternatives are already evaluated correctly.
 
 ### 2026-12-27 storage handed to SQLite
 

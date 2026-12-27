@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-10-15
+updated: 2026-12-27
 knowledge-sources:
   methods:
     ivory-blog: https://ivorytower.hypotheses.org/
@@ -39,7 +39,7 @@ Investigate event time, validity time, source recording time, research decision 
 
 For each operation, define what its inputs mean, which context it needs, its result vocabulary and how it composes with later operations. Preserve counterexamples involving dependent hypotheses or mutual exclusion. Independence, distributivity and ordinary equality semantics must be justified for the chosen model. A deterministic evaluator can retain uncertainty in its output; reproducible computation supplies no additional certainty about the historical event.
 
-Before implementation, state expected cases and relevant equivalence relations independently of the evaluator. Finite model comparison can test an experimental formalization against a different representation. Its conclusion remains bounded by the generated models and declared assumptions. [Temporal specification](temporal-specification.md) owns the current experiment, and [Testing](testing.md) owns how its claims are checked. Fixed test expectations change only after the underlying interpretation or contract has been reviewed and the reason recorded.
+Before implementation, state expected cases and relevant equivalence relations independently of the evaluator. Finite model comparison can test an experimental formalization against a different representation. Its conclusion remains bounded by the generated models and declared assumptions. [Core model](core-model.md) owns the current prototype, [Temporal specification](temporal-specification.md) the earlier experiment, and [Testing](testing.md) owns how its claims are checked. A comparison with another system distinguishes what can be expressed at all, how convenient a dedicated construct is, how the work is organised and what execution costs. Fixed test expectations change only after the underlying interpretation or contract has been reviewed and the reason recorded.
 
 ## Evidence and requirement mapping
 

@@ -7,42 +7,158 @@ method:
   name: Promptotyping
   url: https://lisa.gerda-henkel-stiftung.de/digitale_geschichte_pollin
 template:
-  name: Vorlage Plan
+  name: Plan template
   version: "0.3"
-  url: https://dhcraft.org/Promptotyping/promptotyping-document/plan
+  url: https://dhcraft.org/Promptotyping/templates/plan.md
 status: active
 language: en
 created: 2026-09-05
 updated: 2026-12-27
-related: [requirements-integration, specification, temporal-specification, research-methodology, testing, journal]
+related: [engine-architecture, requirements-integration, specification, temporal-specification, research-methodology, testing, journal]
 ---
 
 # Plan
 
-The [requirements integration](requirements-integration.md) connects the dissertation's existing results, the R representation needs and H operation candidates. The conceptual consolidation preserves stable identifiers and identifies specific unresolved meanings. The bounded Rust experiment remains an executable hypothesis within the existing undertaking.
+This plan leads to the first native Rust engine for historical information, whose storage, indexes and question processing are our own. The [engine architecture](engine-architecture.md) describes what is built, and the [journal](journal.md) what has been done. The owner asked for this plan on 2026-12-27. Work on a milestone begins after the owner has agreed to it.
 
-## Work position
+## Target state
 
-The dissertation-backed foundation and example locators are integrated. The theoretical repository maintains representation vocabulary, primitive hypotheses, comparison notes and synthetic teaching cases. Ivory KLEIO maintains operation candidates, executable contracts and the shared mapping. Repository boundaries do not establish independent subprojects.
+The first native prototype is finished when
 
-[Testing](testing.md) supplies repeatable procedures. The [September journal entry](journal.md#2026-09-17-integrated-deterministic-testing-and-knowledge-refactor) records the previously observed Rust and website checks and their limits. The consolidation adds documentation evidence rather than a new historical validation or agent implementation.
+1. SQLite is gone, and every simulated crash and every changed byte leads to a complete collection or to a clear message,
+2. all case files and random collections give the same answers from the native engine as from the evaluation of the whole collection,
+3. a question about one thing reads only a small part of a large collection, and after a change only the affected answers are computed again,
+4. a researcher can use the database in natural language through at least two different harnesses, and can see the question that was actually asked,
+5. one real source has been entered and questioned.
 
-The owner commissioned a tested prototype of a general model on 2026-12-27. It is described in [Core model](core-model.md), and its evaluation was rebuilt after thirty difficult cases had been collected independently of the code. This replaces the earlier order, in which the kernel waited for the historical cases.
+## Phases and milestones
 
-## Open work
+| Phase | Milestone | Done when |
+|---|---|---|
+| Foundation | M0 Test bench | planted faults are noticed |
+| Foundation | M1 Native file | the log passes its checks and SQLite is removed |
+| Native processing | M2 Indexes | every search equals a plain pass over all records |
+| Native processing | M3 Selection | answers are equal and little is read |
+| Native processing | M4 Changes | only affected answers are computed again |
+| Use | M5 Agents | two harnesses can use one database |
+| Use | M6 Stagville | the page is entered, questioned and reviewed |
+| Growth | M7 One pass | open choices that do not affect each other no longer multiply the work |
+| Growth | M8 Size | measured decision about the next step |
 
-- Review the core model and the [case catalogue](../research-artefacts/cases/catalogue/README.md) with the owner, and have a historian check whether the cases ask what matters.
-- Enter one real source with its competing readings, beyond the Stagville page, and record what the notation cannot express.
-- Remove the most important limit of the evaluation, that two rules about one unknown number are treated as independent.
-- Compare with PostgreSQL and ProvSQL before claiming an advantage over database research on uncertainty and lineage, after reading that research.
-- With the expert, develop one existing dissertation example into a declared research operation. The [Stagville case](https://github.com/chpollin/hist-info-model/blob/main/knowledge/03-examples/Stagville-Case.md) is the first one, by the owner's decision of 2026-12-17. Agent environment and funding proposal wait for the cases. Establish its precise source location, transcription and reuse conditions, select the relevant R/H links, and state expected results and counterexamples independently of an implementation.
-- Resolve the existing distinctions between simultaneous perspectives, exclusive alternatives and shared assumptions. Connect source form and normalization, and distinguish historical time roles from revision/decision time as the case requires.
-- Evaluate the primitive reconstruction by its additional explanatory or practical contribution. A complete axiom system is not a prerequisite for the existing operational work.
-- Review the temporal contract for scholarly adequacy within its synthetic scope before proposing a historical extension. The agent case retains its own unimplemented requirements.
-- Complete source-specific Ivory and Kleio reading where an attributed claim depends on it. The dissertation's chapter-level mapping is complete for the present scope; its bibliography has not been independently revalidated.
-- Check a chosen comparison against equivalent information and operations before reporting a limitation or advantage. The theoretical repository's exploratory ratings remain unvalidated.
-- Review website layout, navigation, search and keyboard use on narrow and wide screens after the content integration. Publication follows the website acceptance criteria and the owner's authorization.
+The first native prototype consists of M0 to M6. M5 needs M1 only and can be built beside M2 to M4. The checks named below are defined in [Engine architecture](engine-architecture.md#checks).
 
-## Research boundaries
+### M0 Test bench
 
-The broad object model, uncertainty calculus, persistence architecture and harness runtime remain open. The new mapping organizes existing work and supplies no adopted domain baseline. Browser execution must agree with the Rust operation. A historical fixture, a controlled comparison and a scholar's acceptance require their own evidence.
+Entry condition. None.
+
+- Extend the random collections of [evaluation.rs](../tests/evaluation.rs) by numbers, dates, contexts, single values, counts, complete records, withdrawals and replacements.
+- Write a generator for large collections with the shapes that the measurement of 2026-12-27 found to be slow, namely names identified with each other, long chains and many open choices.
+- Add counters for records read and facts derived, because time alone depends on the computer.
+- Measure the present SQLite version as the basis for comparison.
+
+Exit condition. Faults planted in the evaluation, such as an ignored contradiction, make the comparison fail.
+
+### M1 Native file
+
+Entry condition. M0, for the checks. The layout of the file is described and agreed.
+
+- Write the simulated disk and the tests for crash, damage and hostile files first.
+- Write the record form, then the log with commit, opening and reading of earlier revisions.
+- Add `verify`, which checks a file, and `export`, which writes a collection in the notation, so that no collection depends on one version of the program.
+- Remove SQLite and its packages.
+
+Exit condition. All checks of the log pass, planted faults in the order of writing are noticed, and all case files give the same answers after the file was closed and opened again.
+
+### M2 Indexes
+
+Entry condition. M1.
+
+- Build the indexes in memory while the log is read.
+- Add a search for claims and the question what rests on an interpretation.
+- Replace the copy of the whole state that is made for every commit.
+
+Exit condition. Every search equals a plain pass over all records, at every revision.
+
+### M3 Selection
+
+Entry condition. M2.
+
+- Collect the records that can affect a question, and run the present evaluation on them.
+- Record how much is selected in the case files and in the large collections.
+
+Exit condition. Complete answers are equal for all cases and random collections. A question about one thing in a collection of independent things reads a number of records that does not grow with the collection. If the condition for giving up is met, the journal records it and the owner decides.
+
+### M4 Changes
+
+Entry condition. M3.
+
+- Keep answers with the places that were searched for them.
+- List the answers that a withdrawal or replacement affects.
+
+Exit condition. After every step of random changes, kept answers equal new ones, and counters show that unaffected answers were not computed again.
+
+### M5 Agents
+
+Entry condition. M1.
+
+- Add JSON output, a description of a database, a command that adds records, and the mode for entries of a machine.
+- Write the guide for agents and try it in Pi, Codex and Claude Code.
+- Write a list of requests in German and English with the expected questions, and measure the translation.
+
+Exit condition. Two harnesses answer the same requests through the same commands without changes to the program. An entry in a person's name is refused in the machine mode.
+
+### M6 Stagville
+
+Entry condition. M1. M5 is useful for entering the source and not required.
+
+- Complete the [Stagville contract](../research-artefacts/cases/stagville-currency.md) with the missing entries, and add further pages after comparing them with their images.
+- Record what the model cannot express.
+- Clarify the terms of reuse for images and transcription before more than short quotations are stored in the repository.
+
+Exit condition. The entries are recorded with their state of checking, and the owner or a historian has reviewed the readings.
+
+### M7 One pass
+
+Entry condition. M3.
+
+- Define the grounds of an answer independently of the order of derivation.
+- Evaluate rules without counts and complete records once, with the readings attached to each conclusion.
+- Use the evaluation by combinations for all other questions, and as the reference.
+
+Exit condition. Answers equal the reference on random collections. A question with twenty independent choices, which is refused today, is answered.
+
+### M8 Size
+
+Entry condition. M3 and M4.
+
+- Compare the native engine with the SQLite version from M0 on the same collections.
+- Work on what is still slow within a single question. On present knowledge these are identified names and long chains, because the evaluation compares facts one by one instead of using an index.
+- Decide whether indexes have to be kept on disk.
+
+Exit condition. The measurement and the decision are in the journal.
+
+## Status tracker
+
+| Milestone | Status | Notes |
+|---|---|---|
+| M0 to M8 | pending | Proposed on 2026-12-27 |
+
+## Work beside the engine
+
+- Continue reading the database research according to the [reading note](../research-artefacts/reading-notes/database-techniques.md) before claiming that anything here is new. Compare with PostgreSQL and ProvSQL.
+- Remove the limit of the evaluation that two rules about one unknown number are treated as independent.
+- Have a historian check whether the [case catalogue](../research-artefacts/cases/catalogue/README.md) asks what matters.
+- Evaluate the primitive reconstruction by its additional explanatory or practical contribution. The funding proposal waits for reviewed cases.
+- Review layout, navigation, search and keyboard use of the website on narrow and wide screens, and settle its publication as recorded in the journal.
+
+## Open decisions
+
+| Decision | Needed before | Proposal |
+|---|---|---|
+| May the engine answer a question that the present evaluation refuses because of its limits on work? | M3 | Yes. The reverse is an error. |
+| Does the earlier temporal experiment stay in the repository? | M1 | See the journal |
+| Which grounds are named if several are correct? | M7 | All minimal ones, up to the limit |
+
+## Deviations
+
+The order of M2 to M4 is fixed, because each uses the previous one. M5 and M6 can move. A milestone is never reported as finished while one of its checks fails or was left out.

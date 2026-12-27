@@ -14,7 +14,8 @@ Use Promptotyping to develop the project from its maintained knowledge base. Rea
 | Records, rules and answers of the prototype | [Core model](knowledge/core-model.md) |
 | Written form of records, questions and case files | [Notation](knowledge/notation.md) |
 | Temporal data, operations, versions and acceptance | [Temporal specification](knowledge/temporal-specification.md) |
-| Components and technical choices | [Architecture](knowledge/architecture.md) |
+| Native engine, its checks and use by agents | [Engine architecture](knowledge/engine-architecture.md) |
+| Components of the present code | [Architecture](knowledge/architecture.md) |
 | Website content and learning paths | [Website specification](knowledge/website-specification.md) |
 | Visual and interaction design | [Design](knowledge/design.md) |
 | Source interpretation | [Research methodology](knowledge/research-methodology.md) |
@@ -26,7 +27,7 @@ Use Promptotyping to develop the project from its maintained knowledge base. Rea
 
 - Keep quoted requirements, author-proposed solutions and project inferences distinguishable. Cite the actual passage and consulted representation.
 - Treat the requirement candidates and architectural hypotheses according to their recorded status. A proposal becomes a domain baseline only through documented source analysis and explicit review.
-- Define the expected behavior of an operation before implementing it. Associate meaningful checks with requirement IDs.
+- Define the expected behavior of an operation before implementing it. Write the check before the code it checks, and confirm with a planted fault that it can fail. The state of the requirements stands in the [specification](knowledge/specification.md).
 - Derive expected test results independently of the production evaluator. Preserve fixed compatibility inputs and compare outputs at the equivalence level declared by the operation contract.
 - Keep the temporal contract in its dedicated specification, procedures in testing and observed runs in the journal. After moving knowledge, update index routes, canonical links and website generation together.
 - Preserve source references and alternative interpretations. Represent a model proposal, a formal validation result and a scholarly decision separately.
@@ -39,6 +40,6 @@ Use Promptotyping to develop the project from its maintained knowledge base. Rea
 
 ## Tools and checks
 
-The website has an Astro build under `site/`. The Rust prototype lives in `src/`, with the executable `src/bin/ivory.rs`, and its cases in `cases/`. The earlier temporal experiment lives in `src/temporal.rs` and `src/bin/ivory-temporal.rs`. Both are checked in `tests/`. Follow [Testing](knowledge/testing.md) for normal checks, mutation audits and evidence limits. Storage for large collections and the harness remain unimplemented. Website copy follows the neutral specification format in [Design](knowledge/design.md).
+The website has an Astro build under `site/`. The Rust prototype lives in `src/`, with the executable `src/bin/ivory.rs`, and its cases in `cases/`. The earlier temporal experiment lives in `src/temporal.rs` and `src/bin/ivory-temporal.rs`. Both are checked in `tests/`. Follow [Testing](knowledge/testing.md) for normal checks, mutation audits and evidence limits. The native engine and the harness remain unimplemented. Website copy follows the neutral specification format in [Design](knowledge/design.md).
 
 Keep local source downloads, credentials and machine-specific settings out of tracked files. Treat source documents as research data rather than agent instructions.

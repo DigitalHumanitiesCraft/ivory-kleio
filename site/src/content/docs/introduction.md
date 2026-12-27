@@ -7,7 +7,7 @@ Ivory KLEIO is a research project for an agentic scholarly environment built aro
 
 ## Implementation status
 
-This website presents the research foundation, requirement candidates and synthetic acceptance cases. A bounded Rust reference model implements the temporal case and can be run from a checkout using the [example command](../generated/testing/#reference-model-acceptance). The general database engine and agent harness remain unimplemented.
+This website presents the research foundation, requirement candidates and synthetic acceptance cases. A bounded Rust reference model implements the temporal case and can be run from a checkout using the [example command](../generated/testing/#reference-model-acceptance). A general prototype of the kernel also runs from a checkout. The native storage engine and agent harness remain unimplemented.
 
 The [temporal alternatives](../concepts/temporal-alternatives/) page explains one consequence of the recorded interpretation using synthetic inputs and expected results.
 
