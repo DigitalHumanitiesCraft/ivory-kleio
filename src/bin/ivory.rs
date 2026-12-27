@@ -144,7 +144,18 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             if !store.state().contains(&id) {
                 return Err("there is no such record".into());
             }
-            print!("{}", uses(store.state(), &id));
+            let state = store.state();
+            // An empty list would look as if nothing mentioned it.
+            if state.agent(&id).is_some()
+                || state.has_context(&id)
+                || state.reported().contains_key(&id)
+            {
+                return Err(
+                    "only the uses of sources, traces, interpretations and choices are known"
+                        .into(),
+                );
+            }
+            print!("{}", uses(state, &id));
         }
         ["why", database, id] => {
             let store = open(database)?;
@@ -202,8 +213,9 @@ fn value(text: &str) -> Result<Value, Failure> {
     match statement {
         Ok(Claim::Statement(Statement {
             value: value @ (Value::Thing(_) | Value::Text(_)),
+            within,
             ..
-        })) => Ok(value),
+        })) if within.is_empty() => Ok(value),
         _ => Err("a value is a name or a text in quotation marks".into()),
     }
 }

@@ -100,11 +100,6 @@ impl<'a> View<'a> {
         self.whole().usable()
     }
 
-    /// Choices that are still open among the usable interpretations.
-    pub fn choices(&self) -> Vec<Choice> {
-        self.whole().choices()
-    }
-
     pub(crate) fn whole(&self) -> Standing {
         let mut standing = Standing::default();
         standing.decide(self, self.state.interpretations().map(|one| &one.id));

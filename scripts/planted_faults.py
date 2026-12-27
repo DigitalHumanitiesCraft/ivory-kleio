@@ -124,6 +124,20 @@ FAULTS = [
         "rules",
     ),
     Fault(
+        "a complete record denies something of a number",
+        "src/evaluate.rs",
+        "subject.as_ref().is_some_and(|one| !matches!(one, Value::Thing(_)))",
+        "false",
+        "rules",
+    ),
+    Fault(
+        "a disputed second name of a unit is not followed",
+        "src/select/conflicts.rs",
+        "            if self.state.has_context(id) {",
+        "            if false {",
+        "selection",
+    ),
+    Fault(
         "missing values are taken for unknown numbers",
         "src/value.rs",
         "self.is_name() == other.is_name() && absent(self) == absent(other)",
@@ -216,6 +230,34 @@ FAULTS = [
         "                self.push_want(property, false, None, None, task.accepts);\n"
         "                self.next(",
         "selection",
+    ),
+    Fault(
+        "a unit with two names is overlooked",
+        "src/select/conditions.rs",
+        "                    (named || self.unify(",
+        "                    (named && false || self.unify(",
+        "rules",
+    ),
+    Fault(
+        "a chain of claims is followed on the stack",
+        "src/select/names.rs",
+        "            self.queue.push(Step::Pick(claim, accepts));",
+        "            self.pick(claim, accepts);",
+        "selection",
+    ),
+    Fault(
+        "properties within a count are not indexed",
+        "src/index.rs",
+        "            Condition::Count { of, .. } => found.extend(needed(of)),",
+        "            Condition::Count { .. } => {}",
+        "lib",
+    ),
+    Fault(
+        "the search does not say what it did before it gave up",
+        "src/select.rs",
+        "                steps: search.steps,\n                ..Self::everything(view)",
+        "                ..Self::everything(view)",
+        "lib",
     ),
     # The file
     Fault(
@@ -353,6 +395,9 @@ def try_fault(folder: Path, fault: Fault) -> str | None:
         return "it does not compile:\n" + result.stderr[-1500:]
     if result.returncode == 0:
         return f"no test in {fault.test} notices it"
+    # A test that uses up the stack ends the whole program.
+    if "has overflowed its stack" in result.stderr:
+        return None
     if "test result: FAILED" not in result.stdout:
         return "the tests did not run:\n" + result.stderr[-1500:]
     return None

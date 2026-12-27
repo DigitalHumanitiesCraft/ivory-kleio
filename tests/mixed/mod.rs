@@ -1,6 +1,6 @@
-//! Random collections with everything the notation can say: several commits, persons
-//! and a machine, rules that count, add, calculate and convert, uncertain numbers and
-//! dates, disputed identity, open choices and their release.
+//! Random collections with nearly everything the notation can say: several commits,
+//! persons and a machine, rules that count, add, calculate and convert, uncertain
+//! numbers and dates, disputed identity, open choices and their release.
 //!
 //! No second evaluation knows all of this. The collections serve to compare the kernel
 //! with itself.
@@ -78,10 +78,12 @@ impl Mixed {
     fn amount(&mut self) -> String {
         let low = self.roll(6);
         let high = low + self.roll(3);
-        let number = if low == high {
-            low.to_string()
-        } else {
-            format!("{low}..{high}")
+        let number = match self.roll(8) {
+            0 => format!("{low} | {}", high + 2),
+            1 => format!("{low}/2"),
+            2 => format!("{low}.."),
+            _ if low == high => low.to_string(),
+            _ => format!("{low}..{high}"),
         };
         match self.roll(3) {
             0 => number,
@@ -93,7 +95,11 @@ impl Mixed {
     fn date(&mut self) -> String {
         let year = 1400 + self.roll(5);
         let style = self.one(&["st", "st", "st", "su"]);
-        format!("{year}..{} @{style}", year + self.roll(3))
+        match self.roll(8) {
+            0 => format!("{year}-0{} @{style}", 1 + self.roll(3)),
+            1 => format!("{year}-01-1{} @{style}", self.roll(3)),
+            _ => format!("{year}..{} @{style}", year + self.roll(3)),
+        }
     }
 
     fn within(&mut self) -> String {
@@ -138,7 +144,7 @@ impl Mixed {
         let place = self.within();
         let (a, b) = (self.thing(), self.thing());
         let least = self.roll(7);
-        match self.roll(20) {
+        match self.roll(30) {
             0..=2 => format!("{not}?x {r} ?z{within} if ?x {p} ?y{place}, ?y {q} ?z"),
             3 => format!("{not}?y {r} ?x if ?x {p} ?y, ?y != {a}"),
             4 => format!("?x is ?y if ?x {p} ?z, ?y {p} ?z, ?z {q} {b}"),
@@ -156,16 +162,44 @@ impl Mixed {
             16 => format!("?x trade \"smith\" if ?x {p} {b}"),
             17 => format!("?x {p} absent not_applicable if ?x trade \"miller\""),
             18 => format!("{not}?x {r} ?z if ?x is ?y, ?y {p} ?z"),
+            19 => format!(
+                "?x size ?n if ?x {p} ?u, \
+                 ?n := count ?y of (?y {q} ?z, ?m := count ?w of (?z {r} ?w), ?m >= 1)"
+            ),
+            20 => format!("?x size ?n if ?x {q} ?z, ?n := sum ?y n{place} of (?y {p} ?x)"),
+            21 => format!("?x worth ?w if ?x {p} ?y, ?y n ?v [u1], ?w := ?v / 2 [u2]"),
+            22 => {
+                let limit = self.one(&["from", "until"]);
+                format!("?x date ?e if ?x {p} ?y, ?y date ?d, ?e := {limit}(?d)")
+            }
+            23 => {
+                let both = self.one(&["span", "or"]);
+                format!("?x date ?f if ?x {p} ?y, ?x date ?d, ?y date ?e, ?f := {both}(?d, ?e)")
+            }
+            24 => format!("?x date ?e if ?x {p} ?y, ?y date ?d, ?e := ?d + 1 [year]"),
+            25 => format!("{not}?x {r} {a} if not ?x is {b}, ?x {p} ?y"),
+            26 => format!("{not}{a} {r} {b}{within} if {a} {p} {b}, not {b} {q} {a}"),
+            27 => format!("{not}?x {r} ?x if ?x {p} ?x"),
+            29 => format!("{not}?x {r} {a} if ?x {p} ?y, {b} != {}", self.thing()),
+            28 => format!("?u rate ?k if ?x {p} {a}, ?x n ?k [?u]"),
             _ => format!("?s calendar \"julian\" if ?s used_in {a}, {a} {p} {b}"),
         }
     }
 
     fn claim(&mut self) -> String {
+        if self.roll(25) == 0 {
+            // Units and styles can have two names as well.
+            let not = self.sometimes(4, "not ");
+            return format!("{not}{}", self.one(&["u1 is u2", "u2 is u1", "st is su"]));
+        }
         let general = if self.taste < 2 { 26 } else { 39 };
         match self.roll(general) {
             0..=11 => self.statement(),
             12..=16 => self.rule(),
-            17 => format!("{} is {}", self.thing(), self.thing()),
+            17 => {
+                let not = self.sometimes(4, "not ");
+                format!("{not}{} is {}", self.thing(), self.thing())
+            }
             18 => {
                 let first = self.roll(6);
                 let more = self.sometimes(2, &format!(", {}", THINGS[8]));
@@ -181,15 +215,22 @@ impl Mixed {
             }
             20 | 31..=34 => {
                 let subject = self.one(&["?x", "?x", "a", "b", "c"]);
-                format!("complete {subject} {} ?y", self.one(&LINKS))
+                let value = self.one(&["?y", "?y", "?y", "a", "b"]);
+                format!("complete {subject} {} {value}", self.one(&LINKS))
             }
-            21 => "disjoint c1, c2".into(),
+            21 => self
+                .one(&["disjoint c1, c2", "disjoint c1x, c2", "disjoint c2, u1"])
+                .into(),
             22 | 35..=37 => {
                 let style = self.one(&["st", "st", "su"]);
                 let calendar = self.one(&["julian", "julian", "gregorian"]);
                 format!("{style} calendar \"{calendar}\"")
             }
             23 | 38 => format!("{} year_begins \"01-01\"", self.one(&["st", "su"])),
+            24 if self.reports > 0 && self.roll(2) == 0 => {
+                let thing = self.thing();
+                format!("X{} reports_value {thing}", self.reports)
+            }
             24 => format!("{} rate {}", self.one(&UNITS), 1 + self.roll(3)),
             _ => format!("{} used_in {}", self.one(&["st", "su"]), self.thing()),
         }
@@ -221,7 +262,8 @@ impl Mixed {
             text += "on 2026-12-27\nagent A person \"A\"\nagent B person \"B\"\n\
                 agent M machine \"M\"\nsource S synthetic \"S\"\n  t \"1\" wording \"w\"\n\
                 context c1 \"c\"\ncontext c2 \"c\"\ncontext c1x \"c\" in c1\n\
-                context u1 \"u\"\ncontext u2 \"u\"\ncontext st \"s\"\ncontext su \"s\"\n";
+                context u1 \"u\"\ncontext u2 \"u\"\ncontext st \"s\"\ncontext su \"s\"\n\
+                context year \"year\"\n";
             // Every name is mentioned, so that no question is refused for a name.
             for name in THINGS {
                 text += &format!("reported N{name} {name} named {name}\n");
@@ -262,10 +304,16 @@ impl Mixed {
                 // A choice between an interpretation and itself is no choice.
                 let first = self.roll(self.interpretations - 1);
                 let second = first + 1 + self.roll(self.interpretations - 1 - first);
+                let third = second + 1;
+                let more = if third < self.interpretations && self.roll(3) == 0 {
+                    format!(", I{third}")
+                } else {
+                    String::new()
+                };
                 let agent = self.one(&AGENTS);
                 self.choices += 1;
                 format!(
-                    "choice C{} by {agent} {kind} of I{first}, I{second} because \"g\"\n",
+                    "choice C{} by {agent} {kind} of I{first}, I{second}{more} because \"g\"\n",
                     self.choices
                 )
             }
@@ -289,7 +337,7 @@ impl Mixed {
         let [p, q, r] = [0; 3].map(|_| self.one(&LINKS));
         let (a, b) = (self.thing(), self.thing());
         let within = self.within();
-        match self.roll(22) {
+        match self.roll(30) {
             0 => format!("find ?y where {a} {p} ?y{within}"),
             1 => format!("find ?x where ?x {p} {a}{within}"),
             2 => format!("whether {a} {p} {b}"),
@@ -311,19 +359,31 @@ impl Mixed {
             18 => format!("find ?s, ?y where ?s reports_subject {a}, ?s reports_value ?y"),
             19 => format!("whether {a} date {}", self.date()),
             20 => format!("find ?y, ?z where {a} {p} ?y, not ?y {q} ?z, {b} {r} ?z"),
+            21 => format!(
+                "find ?v where {a} {} ?v [u1]{within}",
+                self.one(&["n", "worth"])
+            ),
+            22 => format!(
+                "find ?n where ?n := count ?y of (?y {p} ?z, ?m := count ?w of (?z {q} ?w), ?m >= 1)"
+            ),
+            23 => format!("find ?n where ?n := sum ?y n{within} of ({a} {p} ?y)"),
+            24 => format!("find ?x where ?x {p} ?x"),
+            25 => format!("find ?u, ?k where ?u rate ?k, {a} n ?v [?u]"),
+            27 => format!("find ?v where {a} n ?v [?u], ?u != u1"),
+            26 => format!("find ?x where ?x date ?d, {a} date ?e, ?d = ?e"),
             _ => format!("whether {a} n {}", self.amount()),
         }
     }
 
     pub fn view(&mut self) -> (Perspective, BTreeSet<Id>) {
         let perspective = match self.roll(6) {
-            0 => Perspective::AdoptedBy(Id::from("A")),
+            0 => Perspective::AdoptedBy(Id::from(self.one(&["A", "A", "B"]))),
             _ => Perspective::Open,
         };
         let mut without = BTreeSet::new();
         if self.roll(6) == 0 {
             // Only what has been recorded can be set aside.
-            without.insert(Id::from("I0"));
+            without.insert(Id::from(self.one(&["I0", "I0", "I1"])));
         }
         (perspective, without)
     }

@@ -2022,3 +2022,40 @@ ask "whether it is missing" at "all"
     let answer = script.check().unwrap()[0].answer.to_string();
     assert!(!answer.contains("gap"), "{answer}");
 }
+
+/// Whoever asks for amounts in one unit finds those in another that is the same.
+#[test]
+fn a_unit_can_have_two_names() {
+    holds(
+        r#"
+claim Price by A from t because "g"
+  a price 3 [lb]
+claim Same by B from t because "g"
+  d is lb
+commit "all"
+ask "under the other name" at "all"
+  find ?n where a price ?n [d]
+  -> always: ?n = 3 because Price Same
+"#,
+    );
+}
+
+/// Of a number nothing is recorded, so a complete record does not deny anything of it.
+#[test]
+fn a_complete_record_says_nothing_of_a_number() {
+    holds(
+        r#"
+claim Record by A assumed because "g"
+  complete ?x r ?y
+claim Value by A from t because "g"
+  a p 4
+commit "all"
+ask "of the number" at "all"
+  find ?n where a p ?z, ?n := count ?w of (?z r ?w)
+  -> always: nothing
+ask "of the thing" at "all"
+  find ?n where ?n := count ?w of (a r ?w)
+  -> always: ?n = 0
+"#,
+    );
+}

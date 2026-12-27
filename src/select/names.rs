@@ -54,7 +54,10 @@ impl<'a> Search<'a> {
         let count = self.apart.entry(claim.clone()).or_default();
         *count += 1;
         if *count == 2 {
-            self.pick(claim, accepts);
+            // As a step of its own, so that a long chain of such claims cannot exhaust
+            // the stack.
+            let accepts = accepts || self.apart_matters.contains(claim);
+            self.queue.push(Step::Pick(claim, accepts));
         }
     }
 

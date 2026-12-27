@@ -28,14 +28,19 @@ impl<'a> Search<'a> {
             });
         }
         let conditions = &self.plans[at].conditions;
-        if !self.asks_what_differs && conditions.iter().any(|(one, _)| asks_what_differs(one)) {
+        if !self.asks_what_differs && asks_what_differs(conditions) {
             self.asks_what_differs = true;
-            // What has been looked for without this question is looked for again.
+            // What has been looked for without this question is looked for again. The
+            // order must not depend on the map, or the effort would vary.
             let again = self
                 .wanted
                 .extract_if(|spot, _| spot.property == IS && spot.denied);
-            self.queue
-                .extend(again.map(|(spot, accepts)| Step::Want(spot, accepts)));
+            let again: BTreeMap<_, _> = again.collect();
+            self.queue.extend(
+                again
+                    .into_iter()
+                    .map(|(spot, accepts)| Step::Want(spot, accepts)),
+            );
         }
         if let End::Conclude(rule) = &self.plans[at].end {
             rule.terms(&mut |term| terms.push(term));
@@ -259,6 +264,10 @@ impl<'a> Search<'a> {
         }
     }
 
+    // The following four have a counterpart in the evaluation with the same or a similar
+    // name (`compute`, `is_like` and `equal`, `unify`, `unify_expression`). Each may
+    // allow more than its counterpart and never less.
+
     /// `None` if a value is missing.
     fn compute(&self, expression: &Expression, row: &Row) -> Option<Key> {
         match expression {
@@ -311,7 +320,11 @@ impl<'a> Search<'a> {
             Expression::InUnit(number, unit) => match key {
                 Key::Unknown => self.unify_expression(number, key, row),
                 Key::Amount(Some(counted)) => {
-                    self.unify(unit, &Key::Thing(counted.clone()), row)
+                    // A unit can have two names. Whoever says so has not been looked
+                    // for yet.
+                    let named = matches!(self.term(unit, row), Some(Key::Thing(_)))
+                        && self.index.has_property(IS);
+                    (named || self.unify(unit, &Key::Thing(counted.clone()), row))
                         && self.unify_expression(number, &Key::Amount(None), row)
                 }
                 _ => false,
@@ -322,6 +335,9 @@ impl<'a> Search<'a> {
 
     pub(super) fn offer(&mut self, task: &Task<'a>, fact: &Fact<'a>) {
         self.steps += 1;
+        if self.steps > self.limit {
+            return;
+        }
         let (condition, _) = self.plans[task.plan].conditions[task.at];
         let Condition::Stated {
             subject,
@@ -344,6 +360,18 @@ impl<'a> Search<'a> {
         {
             if let Key::Amount(Some(unit)) = &fact.value {
                 self.meet(unit);
+                if let Expression::InUnit(_, asked) = value {
+                    let asked = self.term(asked, &task.row);
+                    // An open unit stands for every context, also for one that is the
+                    // same as this one.
+                    let other = asked.filter(|asked| asked.thing() != Some(unit));
+                    if let Some(Key::Thing(asked)) = &other {
+                        self.meet(asked);
+                    }
+                    if task.accepts && other.is_some() {
+                        self.accept_names(unit);
+                    }
+                }
             }
             if task.accepts {
                 // Two names for one thing have been taken as one.
@@ -425,8 +453,14 @@ impl<'a> Search<'a> {
             Condition::Stated { .. } => self.run_stated(task, condition, both),
             Condition::Compared(left, _, right) => {
                 for side in [left, right] {
-                    if let (true, Some(Key::Thing(id))) = (task.accepts, self.compute(side, &row)) {
-                        self.accept_names(&id);
+                    let Some(key) = self.compute(side, &row).filter(|_| task.accepts) else {
+                        continue;
+                    };
+                    for key in self.each(key) {
+                        if let Key::Thing(id) = key {
+                            self.meet(&id);
+                            self.accept_names(&id);
+                        }
                     }
                 }
                 self.next(&task, row, task.failed || both);
@@ -631,24 +665,7 @@ fn local<'a>(conditions: &[(&'a Condition, bool)]) -> BTreeSet<&'a str> {
     local
 }
 
-/// Visits the units in statements of these conditions.
-fn units_of<'a>(conditions: &'a [Condition], visit: &mut impl FnMut(&'a Term)) {
-    for condition in conditions {
-        match condition {
-            Condition::Stated {
-                value: Expression::InUnit(_, unit),
-                ..
-            } => visit(unit),
-            Condition::Count { of, .. } | Condition::Sum { of, .. } => units_of(of, visit),
-            _ => {}
-        }
-    }
-}
-
-fn asks_what_differs(condition: &Condition) -> bool {
-    match condition {
-        Condition::Stated { property, .. } => property == IS,
-        Condition::Count { of, .. } | Condition::Sum { of, .. } => of.iter().any(asks_what_differs),
-        Condition::Compared(..) | Condition::Named(..) => false,
-    }
+fn asks_what_differs(conditions: &[(&Condition, bool)]) -> bool {
+    let mut conditions = conditions.iter();
+    conditions.any(|(one, _)| needed(std::slice::from_ref(*one)).contains(IS))
 }

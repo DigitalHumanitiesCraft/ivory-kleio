@@ -372,6 +372,9 @@ impl State {
                     counted,
                     of,
                 } => {
+                    if of.is_empty() {
+                        return Err(Invalid::Blank("what is counted"));
+                    }
                     let mut inner = bound.clone();
                     self.check_conditions(of, &mut inner)?;
                     self.check_term(counted, &inner)?;
@@ -386,6 +389,9 @@ impl State {
                 } => {
                     text(property, "property")?;
                     thing(item, "what is added")?;
+                    if of.is_empty() {
+                        return Err(Invalid::Blank("what is added"));
+                    }
                     if let Some(context) = within {
                         known(&self.contexts, context, "context")?;
                     }
@@ -509,6 +515,10 @@ impl State {
         self.ids.contains(id)
     }
 
+    pub fn has_context(&self, id: &Id) -> bool {
+        self.contexts.contains_key(id)
+    }
+
     pub(crate) fn contexts(&self) -> impl Iterator<Item = &Id> {
         self.contexts.keys()
     }
@@ -568,11 +578,6 @@ impl State {
     /// Everything that uses a record, in the order it was recorded.
     pub fn uses(&self, id: &Id) -> &[Use] {
         self.index.uses(id)
-    }
-
-    /// Every property of which someone claims something.
-    pub fn properties(&self) -> impl Iterator<Item = &String> {
-        self.index.properties()
     }
 
     pub fn decisions(&self) -> &[Decision] {

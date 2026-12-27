@@ -267,11 +267,16 @@ impl<'a> Evaluator<'a> {
             complete: Vec::new(),
             base: Vec::new(),
         };
-        for (id, statement) in state.reported() {
-            if reported.is_some_and(|only| !only.contains(id)) {
-                continue;
-            }
-            let mut add = |property: &str, value: Value| {
+        let known = state.reported();
+        let reports: Vec<_> = match reported {
+            Some(only) => only
+                .iter()
+                .filter_map(|id| known.get_key_value(id))
+                .collect(),
+            None => known.iter().collect(),
+        };
+        for (id, statement) in reports {
+            for (property, value) in report(statement) {
                 found.base.push(Fact {
                     subject: id.clone(),
                     property: property.into(),
@@ -281,18 +286,7 @@ impl<'a> Evaluator<'a> {
                     holds: Holds::Yes,
                     reasons: Reasons::one(Support::new()),
                 });
-            };
-            let denial = if statement.denied { "yes" } else { "no" };
-            let values = [
-                Value::Thing(statement.subject.clone()),
-                Value::Text(statement.property.clone()),
-                statement.value.clone(),
-                Value::Text(denial.into()),
-            ];
-            REPORTS
-                .iter()
-                .zip(values)
-                .for_each(|(name, value)| add(name, value));
+            }
         }
         for interpretation in state.in_order(active) {
             let reasons = Reasons::one(state.closure(&interpretation.id));
@@ -1077,12 +1071,12 @@ impl Model<'_> {
         found
     }
 
-    /// Whether the evaluation took too long and left something out.
     /// How many recorded or derived facts were looked at so far.
     pub fn effort(&self) -> usize {
         self.earlier + self.steps.get()
     }
 
+    /// Whether the evaluation took too long and left something out.
     pub fn exhausted(&self) -> bool {
         self.steps.get() > MAX_STEPS
     }
@@ -1461,6 +1455,13 @@ impl Model<'_> {
                 return None;
             }
             let subject = self.term(subject, row);
+            // Of a number or a date nothing is recorded, completely or not.
+            if subject
+                .as_ref()
+                .is_some_and(|one| !matches!(one, Value::Thing(_)))
+            {
+                return None;
+            }
             // A variable used twice covers only what is the same in both places.
             let both = match (complete.subject, complete.value) {
                 (Term::Variable(a), Term::Variable(b)) if a == b => {
@@ -2113,7 +2114,19 @@ fn merged(exact: bool, facts: Vec<Fact>) -> Vec<Fact> {
         .collect()
 }
 
-fn opposite(condition: &Condition) -> Condition {
+/// What can be asked about a reported statement, as properties of its id.
+pub(crate) fn report(statement: &Statement) -> [(&'static str, Value); 4] {
+    let denial = if statement.denied { "yes" } else { "no" };
+    let [subject, property, value, denied] = REPORTS;
+    [
+        (subject, Value::Thing(statement.subject.clone())),
+        (property, Value::Text(statement.property.clone())),
+        (value, statement.value.clone()),
+        (denied, Value::Text(denial.into())),
+    ]
+}
+
+pub(crate) fn opposite(condition: &Condition) -> Condition {
     let mut opposite = condition.clone();
     if let Condition::Stated { denied, .. } = &mut opposite {
         *denied = !*denied;

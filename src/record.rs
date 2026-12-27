@@ -370,6 +370,20 @@ pub(crate) fn terms_of<'a>(conditions: &'a [Condition], visit: &mut impl FnMut(&
     }
 }
 
+/// Visits the units in which conditions look for amounts.
+pub(crate) fn units_of<'a>(conditions: &'a [Condition], visit: &mut impl FnMut(&'a Term)) {
+    for condition in conditions {
+        match condition {
+            Condition::Stated {
+                value: Expression::InUnit(_, unit),
+                ..
+            } => visit(unit),
+            Condition::Count { of, .. } | Condition::Sum { of, .. } => units_of(of, visit),
+            _ => {}
+        }
+    }
+}
+
 impl Claim {
     /// Whether leaving out other claims can add to what follows from this one.
     pub(crate) fn depends_on_what_is_missing(&self) -> bool {

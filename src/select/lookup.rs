@@ -175,20 +175,12 @@ impl<'a> Search<'a> {
             if let Value::Dates { style, .. } = &statement.value {
                 self.meet_style(style);
             }
-            let denial = if statement.denied { "yes" } else { "no" };
-            let values = [
-                Key::Thing(statement.subject.clone()),
-                Key::Text(statement.property.clone()),
-                Key::of(&statement.value),
-                Key::Text(denial.into()),
-            ];
-            for (property, value) in REPORTS.into_iter().zip(values) {
-                let subject = id.clone();
+            for (property, value) in report(statement) {
                 let fact = Fact {
                     property,
                     denied: false,
-                    subject,
-                    value,
+                    subject: id.clone(),
+                    value: Key::of(&value),
                 };
                 // Nobody vouches for a report, so it counts for every answer.
                 self.queue.push(Step::Fact(fact, Mark::ACCEPTED));

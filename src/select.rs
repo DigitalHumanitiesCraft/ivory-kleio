@@ -21,8 +21,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::answer::Question;
-use crate::evaluate::{IS, REPORTS};
-use crate::index::{Index, Pattern, Place, STYLE, Use};
+use crate::evaluate::{IS, REPORTS, report};
+use crate::index::{Index, Pattern, Place, STYLE, Use, needed};
 use crate::record::*;
 use crate::state::State;
 use crate::value::{Absence, Value};
@@ -52,10 +52,17 @@ impl Selection {
     }
 
     pub fn of(view: &View, question: &Question) -> Self {
-        let mut search = Search::new(view);
+        Self::within(view, question, MAX_STEPS)
+    }
+
+    fn within(view: &View, question: &Question, limit: usize) -> Self {
+        let mut search = Search::new(view, limit);
         search.ask(&question.conditions);
-        if search.steps > MAX_STEPS {
-            return Self::everything(view);
+        if search.steps > limit {
+            return Self {
+                steps: search.steps,
+                ..Self::everything(view)
+            };
         }
         Self {
             usable: search.standing.usable(),
@@ -99,7 +106,7 @@ impl Key {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Fact<'a> {
     property: &'a str,
     denied: bool,
@@ -135,7 +142,9 @@ enum End<'a> {
     Conclude(&'a Rule),
     /// Looks at a property of what a sum adds.
     Look(&'a Term, &'a str),
-    /// Starts the rule again with what has been found for it.
+    /// Starts the rule again with what has been found for it. A new fact within a count
+    /// does not say for which things the rule counts. The conditions before the count
+    /// find these.
     Restart(Place),
 }
 
@@ -148,6 +157,10 @@ enum Name {
 }
 
 /// Why something matters beyond being looked at.
+///
+/// An interpretation is accepted if the answer can rest on it ([`Search::accepted`]).
+/// A fact is accepted if it follows from such interpretations alone. A task or a
+/// [`Step::Want`] that accepts makes every interpretation it meets an accepted one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 struct Mark {
     /// It follows from accepted interpretations alone.
@@ -213,6 +226,8 @@ enum Step<'a> {
     Fact(Fact<'a>, Mark),
     /// The flag says that whatever is found is accepted.
     Want(Spot<'a>, bool),
+    /// Selects an interpretation. The flag says that it is accepted.
+    Pick(&'a Id, bool),
     Run(Task<'a>),
     /// Looks for contradictions with a fact.
     Check(Fact<'a>),
@@ -225,6 +240,8 @@ struct Search<'a> {
     standing: Standing,
     reported: BTreeSet<Id>,
     steps: usize,
+    /// Beyond this number of steps the search gives up.
+    limit: usize,
     queue: Vec<Step<'a>>,
 
     plans: Vec<Plan<'a>>,
@@ -251,6 +268,8 @@ struct Search<'a> {
     met_contexts: BTreeSet<&'a Id>,
     /// How many of its things or contexts have been met, by interpretation.
     apart: HashMap<Id, usize>,
+    /// Claims that some things differ, if it matters for one of them.
+    apart_matters: HashSet<&'a Id>,
     distinct: Vec<(&'a BTreeSet<Id>, Mark)>,
     asks_what_differs: bool,
 
@@ -270,7 +289,7 @@ struct Search<'a> {
 }
 
 impl<'a> Search<'a> {
-    fn new(view: &'a View<'a>) -> Self {
+    fn new(view: &'a View<'a>, limit: usize) -> Self {
         let state = view.state();
         Self {
             view,
@@ -279,6 +298,7 @@ impl<'a> Search<'a> {
             standing: Standing::default(),
             reported: BTreeSet::new(),
             steps: 0,
+            limit,
             queue: Vec::new(),
             plans: Vec::new(),
             named: BTreeMap::new(),
@@ -296,6 +316,7 @@ impl<'a> Search<'a> {
             met: HashSet::new(),
             met_contexts: BTreeSet::new(),
             apart: HashMap::new(),
+            apart_matters: HashSet::new(),
             distinct: Vec::new(),
             asks_what_differs: false,
             disputable: disputable(state.index()).collect(),
@@ -315,12 +336,13 @@ impl<'a> Search<'a> {
         self.start(plan, Row::new(), Mark::ACCEPTED, true);
         while let Some(step) = self.queue.pop() {
             self.steps += 1;
-            if self.steps > MAX_STEPS {
+            if self.steps > self.limit {
                 return;
             }
             match step {
                 Step::Fact(fact, mark) => self.fact(fact, mark),
                 Step::Want(spot, accepts) => self.want(spot, accepts),
+                Step::Pick(id, accepts) => self.pick(id, accepts),
                 Step::Run(task) => self.run(task),
                 Step::Check(fact) => self.check(&fact),
             }
@@ -489,6 +511,10 @@ impl<'a> Search<'a> {
     fn tell_apart(&mut self, things: &'a BTreeSet<Id>, mark: Mark) {
         for a in things {
             for b in things.range(a.clone()..).skip(1) {
+                self.steps += 1;
+                if self.steps > self.limit {
+                    return;
+                }
                 let fact = Fact {
                     property: IS,
                     denied: true,
@@ -629,5 +655,32 @@ fn disputes<'a>(index: &'a Index, state: &'a State) -> BTreeSet<&'a str> {
         if found.len() == before {
             return found;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::script;
+    use crate::store::Store;
+    use crate::text::parse_question;
+    use crate::view::Perspective;
+
+    /// A search that reaches its limit leaves everything to the evaluation and still
+    /// says what it did.
+    #[test]
+    fn whoever_gives_up_selects_everything() {
+        let text = "on 2026-12-27\nagent A person \"A\"\n\
+            claim I1 by A assumed because \"g\"\n  a p b\n\
+            claim I2 by A assumed because \"g\"\n  c q d\ncommit \"1\"\n";
+        let mut store = Store::in_memory();
+        script::parse(text).unwrap().store(&mut store).unwrap();
+        let view = View::new(store.state(), &Perspective::Open);
+        let question = parse_question("find ?x where a p ?x").unwrap();
+        let some = Selection::of(&view, &question);
+        assert_eq!(some.usable, BTreeSet::from(["I1".into()]));
+        let all = Selection::within(&view, &question, 1);
+        assert_eq!(all.usable, BTreeSet::from(["I1".into(), "I2".into()]));
+        assert!(all.reported.is_none() && all.steps > 1);
     }
 }

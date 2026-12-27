@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, Support};
+use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, Support, opposite};
 use crate::extent::Holds;
 use crate::index::{self, Pattern};
 use crate::record::*;
@@ -176,7 +176,7 @@ fn answer(view: &View, question: &Question, selection: &Selection) -> Result<Ans
                 combinations.push((picks, part));
             }
             Err(conflict) => {
-                conflicts.insert(smallest(state, conflict)?);
+                conflicts.insert(smallest(state, selection, conflict, &mut effort.steps)?);
             }
         }
     }
@@ -280,24 +280,8 @@ fn evaluate(
 /// Whoever asks for a statement also wants to know if someone denies it.
 fn both_sides(question: &Question) -> Vec<(bool, Vec<Condition>)> {
     let mut sides = vec![(false, question.conditions.clone())];
-    if let [
-        Condition::Stated {
-            subject,
-            property,
-            value,
-            denied: false,
-            within,
-        },
-    ] = question.conditions.as_slice()
-    {
-        let opposite = Condition::Stated {
-            subject: subject.clone(),
-            property: property.clone(),
-            value: value.clone(),
-            denied: true,
-            within: within.clone(),
-        };
-        sides.push((true, vec![opposite]));
+    if let [condition @ Condition::Stated { denied: false, .. }] = question.conditions.as_slice() {
+        sides.push((true, vec![opposite(condition)]));
     }
     sides
 }
@@ -433,7 +417,12 @@ fn activate(
 }
 
 /// Leaves out what is not needed for the contradiction.
-fn smallest(state: &State, conflict: Support) -> Result<Support, Refusal> {
+fn smallest(
+    state: &State,
+    selection: &Selection,
+    conflict: Support,
+    steps: &mut usize,
+) -> Result<Support, Refusal> {
     // A count or a complete record concludes something else if part of what it saw
     // is missing. Then a smaller set could contradict itself for another reason.
     let interpretations = conflict.iter().filter_map(|id| state.interpretation(id));
@@ -450,7 +439,13 @@ fn smallest(state: &State, conflict: Support) -> Result<Support, Refusal> {
             .filter(|other| !state.closure(other).contains(id))
             .cloned()
             .collect();
-        if without.len() < needed.len() && consequences(state, &without)?.is_err() {
+        if without.len() == needed.len() {
+            continue;
+        }
+        let reported = selection.reported.as_ref();
+        let model = Evaluator::new(state, &without, reported, true)?.derive(&mut BTreeSet::new())?;
+        *steps += model.effort();
+        if !model.conflicts.is_empty() {
             needed = without;
         }
     }

@@ -69,6 +69,10 @@ pub struct Index {
     /// Statements, reported ones included, and rules with a date in this style.
     dated: BTreeMap<Id, Vec<Place>>,
     uses: BTreeMap<Id, Vec<Use>>,
+    /// Rules that look for amounts in a unit.
+    measuring: Vec<Place>,
+    /// Rules that name a thing themselves.
+    naming: BTreeMap<Id, Vec<Place>>,
 }
 
 impl Index {
@@ -118,6 +122,10 @@ impl Index {
         }
         self.name_statement(statement);
         self.names.extend(REPORTS.map(String::from));
+        if statement.value == NOT_APPLICABLE {
+            // Whoever claims that something else was reported contradicts this.
+            self.property(REPORTS[2]).inapplicable = true;
+        }
     }
 
     fn add_statement(&mut self, statement: &Statement, place: Place) {
@@ -143,10 +151,15 @@ impl Index {
             self.name_term(term);
             if let Term::Fixed(value) = term {
                 inapplicable |= *value == NOT_APPLICABLE;
-                if let Value::Dates { style, .. } = value {
-                    push(&mut self.dated, style, place.clone());
+                match value {
+                    Value::Dates { style, .. } => push(&mut self.dated, style, place.clone()),
+                    Value::Thing(id) => push(&mut self.naming, id, place.clone()),
+                    _ => {}
                 }
             }
+        });
+        units_of(&rule.conditions, &mut |_| {
+            add(&mut self.measuring, place.clone());
         });
         let found = self.property(&rule.property);
         found.concluded[usize::from(rule.denied)].push(place.clone());
@@ -196,6 +209,9 @@ impl Index {
         value_of: impl Fn(&Place) -> Option<Value>,
     ) -> Vec<Place> {
         let mut found = Vec::new();
+        if wanted.value.as_ref().is_some_and(|value| !value.is_name()) {
+            return found;
+        }
         let properties: Vec<&OfProperty> = match &wanted.property {
             Some(property) => self.properties.get(property).into_iter().collect(),
             None => self.properties.values().collect(),
@@ -259,6 +275,16 @@ impl Index {
     /// Statements, reported ones included, and rules with a date in this style.
     pub(crate) fn dated(&self, style: &Id) -> &[Place] {
         self.dated.get(style).map_or(&[], Vec::as_slice)
+    }
+
+    /// Rules that name this thing themselves.
+    pub(crate) fn naming(&self, thing: &Id) -> &[Place] {
+        self.naming.get(thing).map_or(&[], Vec::as_slice)
+    }
+
+    /// Rules that look for amounts in a unit.
+    pub(crate) fn measuring(&self) -> &[Place] {
+        &self.measuring
     }
 
     pub(crate) fn uses(&self, id: &Id) -> &[Use] {

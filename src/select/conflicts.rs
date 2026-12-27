@@ -48,6 +48,17 @@ impl<'a> Search<'a> {
             for fact in self.facts_naming(&leader) {
                 self.queue.push(Step::Fact(fact, Mark::CONTESTED));
             }
+            // A rule can compare a name that no fact brings to it.
+            for name in self.names(&leader) {
+                for place in self.index.naming(&name) {
+                    self.start_whole(place);
+                }
+            }
+            if self.state.has_context(id) {
+                for place in self.index.measuring() {
+                    self.start_whole(place);
+                }
+            }
         }
         self.check_again(&leader);
         self.check_names(&leader);
@@ -78,7 +89,7 @@ impl<'a> Search<'a> {
         let joined = self.joined.get(leader).copied().unwrap_or_default();
         for (claim, count) in met {
             if count > 1 && (joined.any() || self.mark_of(claim).any()) {
-                self.pick(claim, true);
+                self.queue.push(Step::Pick(claim, true));
                 self.accept_names(leader);
             }
         }
@@ -96,9 +107,10 @@ impl<'a> Search<'a> {
         let index = self.index;
         for name in self.names(&self.lead(id)) {
             for claim in index.distinct(&name) {
-                // Otherwise no other of its things has been met.
-                if self.standing.uses(claim) {
-                    self.accept(claim);
+                self.apart_matters.insert(claim);
+                // Otherwise it follows once another of its things has been met.
+                if self.apart.get(claim).is_some_and(|met| *met > 1) {
+                    self.queue.push(Step::Pick(claim, true));
                 }
             }
         }
@@ -110,55 +122,79 @@ impl<'a> Search<'a> {
         if !self.index.disputable(fact.property) {
             return;
         }
+        if self.facts[fact].any() {
+            let subject = self.lead(&fact.subject);
+            self.look(fact.property, false, Some(&subject), None);
+            self.look(fact.property, true, Some(&subject), None);
+        }
+        if !fact.denied {
+            self.check_values(fact);
+        }
+        self.check_denials(fact);
+        let itself = fact.value.thing() == Some(&fact.subject);
+        if fact.property == IS && fact.denied && itself && self.facts[fact].any() {
+            // That a thing is not itself needs nobody else to contradict it, but others
+            // can say the same.
+            self.accept_names(&fact.subject);
+        }
+    }
+
+    /// Whether other values of the same property contradict this one.
+    fn check_values(&mut self, fact: &Fact<'a>) {
         let property = fact.property;
         let subject = self.lead(&fact.subject);
-        let about = |denied: bool, value: Option<Key>| Spot {
+        let all = Spot {
             property,
-            denied,
+            denied: false,
             subject: Some(subject.clone()),
-            value,
+            value: None,
         };
-        let value = self.name_of(&fact.value);
-        let all = about(false, None);
-        let marked = self.facts[fact].any();
-        if marked {
-            self.look(property, false, Some(&subject), None);
-            self.look(property, true, Some(&subject), None);
-        }
         let joined = self.joined.contains_key(&subject);
-        if !fact.denied {
-            let absent = |fact: &Fact| matches!(fact.value, Key::Absent(_));
-            let none = |fact: &Fact| fact.value == Key::Absent(Absence::NotApplicable);
-            let others = self.found.get(&all).cloned().unwrap_or_default();
-            let single = !self.index.single(property).is_empty() && !absent(fact);
-            let excluded = others
-                .iter()
-                .any(|other| none(fact) && !absent(other) || none(other) && !absent(fact));
-            let apart = |fact: &Fact| {
-                let thing = fact.value.thing();
-                thing.is_some_and(|id| self.told_apart.contains(&self.lead(id)))
-            };
-            let told_apart = single && apart(fact);
-            let two_apart = told_apart && others.iter().any(|one| one != fact && apart(one));
-            let several_names = others.iter().any(|other| other.subject != fact.subject);
-            let matters = self.marked.contains(&all) || joined && several_names || two_apart;
-            if told_apart {
-                self.look(property, false, Some(&subject), None);
+        let absent = |fact: &Fact| matches!(fact.value, Key::Absent(_));
+        let none = |fact: &Fact| fact.value == Key::Absent(Absence::NotApplicable);
+        let others = self.found.get(&all).cloned().unwrap_or_default();
+        let single = !self.index.single(property).is_empty() && !absent(fact);
+        let excluded = others
+            .iter()
+            .any(|other| none(fact) && !absent(other) || none(other) && !absent(fact));
+        let apart = |fact: &Fact| {
+            let thing = fact.value.thing();
+            thing.is_some_and(|id| self.told_apart.contains(&self.lead(id)))
+        };
+        let told_apart = single && apart(fact);
+        let two_apart = told_apart && others.iter().any(|one| one != fact && apart(one));
+        let several_names = others.iter().any(|other| other.subject != fact.subject);
+        let matters = self.marked.contains(&all) || joined && several_names || two_apart;
+        if told_apart {
+            self.look(property, false, Some(&subject), None);
+        }
+        if (single || excluded) && matters {
+            self.push_want(property, false, Some(&subject), None, true);
+            if several_names {
+                self.accept_names(&subject);
             }
-            if (single || excluded) && matters {
-                self.push_want(property, false, Some(&subject), None, true);
-                if several_names {
-                    self.accept_names(&subject);
-                }
-                if single && others.len() > 1 {
-                    for id in others.iter().filter_map(|other| other.value.thing()) {
-                        self.accept_names(id);
-                    }
+            if single && others.len() > 1 {
+                for id in others.iter().filter_map(|other| other.value.thing()) {
+                    self.accept_names(id);
                 }
             }
         }
+    }
+
+    /// Whether someone denies what this fact states, or states what it denies.
+    fn check_denials(&mut self, fact: &Fact<'a>) {
+        let property = fact.property;
+        let subject = self.lead(&fact.subject);
+        let marked = self.facts[fact].any();
+        let joined = self.joined.contains_key(&subject);
         // Without a name, every number and date comes into question.
-        let opposite = about(!fact.denied, value.clone());
+        let value = self.name_of(&fact.value);
+        let opposite = Spot {
+            property,
+            denied: !fact.denied,
+            subject: Some(subject.clone()),
+            value: value.clone(),
+        };
         let others = self.found.get(&opposite).cloned().unwrap_or_default();
         for other in others {
             if !self.fits(&fact.value, &other.value) {
@@ -250,12 +286,9 @@ impl<'a> Search<'a> {
 
     /// Looks again at facts that may now be contested.
     pub(super) fn renew(&mut self, which: impl Fn(&Fact) -> bool) {
-        let facts: Vec<_> = self
-            .facts
-            .keys()
-            .filter(|fact| which(fact))
-            .cloned()
-            .collect();
+        // The order must not depend on the map, or the effort would vary.
+        let facts: BTreeSet<_> = self.facts.keys().filter(|fact| which(fact)).collect();
+        let facts: Vec<_> = facts.into_iter().cloned().collect();
         for fact in facts {
             self.queue.push(Step::Fact(fact, Mark::NONE));
         }

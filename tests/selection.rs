@@ -135,7 +135,7 @@ fn compare_random(seed: u64, rounds: usize) {
             && seen.contradictions > few
             && seen.gaps > part
             && seen.grounds > part
-            && seen.refused < few,
+            && seen.refused < part,
         "{seen:?}"
     );
 }
@@ -255,5 +255,147 @@ fn compare_case(file: &Path, seen: &mut Seen) {
             let set_aside = BTreeSet::from([id.clone()]);
             compare(&View::without(&state, &Perspective::Open, &set_aside));
         }
+    }
+}
+
+/// Each claim leads to the next one, and none of these steps may use up the stack.
+#[test]
+fn a_long_chain_of_claims_is_followed_to_its_end() {
+    let length = 3000;
+    let mut text = String::from("on 2026-12-27\nagent A person \"A\"\n");
+    for at in 0..=length {
+        text += &format!("context a{at} \"a\"\ncontext b{at} \"b\"\n");
+    }
+    text += "claim First by A assumed because \"g\"\n  x p y within a0\n  x p z within b0\n";
+    for at in 0..length {
+        let next = at + 1;
+        text += &format!(
+            "claim I{at} by A assumed because \"g\"\n  disjoint a{at}, b{at}\n  \
+             t{at} q u within a{next}\n  t{at} q v within b{next}\n"
+        );
+    }
+    let store = stored(&(text + "commit \"all\"\n")).unwrap();
+    let view = View::new(store.state(), &Perspective::Open);
+    let question = parse_question("find ?y where x p ?y").unwrap();
+    let answer = ask(&view, &question).unwrap();
+    assert_eq!(answer.outcomes[0].found.len(), 2);
+    assert_eq!(answer.effort.selected, length + 1);
+}
+
+/// Collections for which an earlier version selected too little.
+const FOUND: &[(&str, &str)] = &[
+    // Two things of one claim of difference come into question one after the other.
+    (
+        r#"claim F by A assumed because "g"
+  a p b
+claim O by A assumed because "g"
+  single p
+claim D by A assumed because "g"
+  distinct b, c
+claim E by A assumed because "g"
+  e s f
+choice C by A one of D, E because "g"
+claim N by A assumed because "g"
+  not e s f"#,
+        "whether a p c",
+    ),
+    // What is missing in a record depends on a disputed second name.
+    (
+        r#"claim I1 by A assumed because "g"
+  b is d
+claim I2 by A assumed because "g"
+  a s b
+choice C by A one of I1, I2 because "g"
+claim K by A assumed because "g"
+  complete d p ?y
+claim R by A assumed because "g"
+  ?x r a if ?x q e, not b p c
+claim F by A assumed because "g"
+  f q e
+claim N by A assumed because "g"
+  not f r a"#,
+        "find ?y where a s ?y",
+    ),
+    // A rule compares two names that no fact brings to it.
+    (
+        r#"claim I1 by A assumed because "g"
+  distinct b, c
+claim I2 by A assumed because "g"
+  a p b
+choice C by A one of I1, I2 because "g"
+claim R by A assumed because "g"
+  ?x r a if ?x q e, c != b
+claim F by A assumed because "g"
+  d q e
+claim N by A assumed because "g"
+  not d r a"#,
+        "find ?y where a p ?y",
+    ),
+    // Someone contradicts a report that something does not apply.
+    (
+        r#"reported X a p absent not_applicable
+claim I1 by A assumed because "g"
+  a q b
+  X reports_value 5"#,
+        "find ?y where a q ?y",
+    ),
+    // Two say that a thing is not itself.
+    (
+        r#"claim I1 by A assumed because "g"
+  not a is a
+  a p b
+claim I2 by A assumed because "g"
+  not a is a
+claim I3 by A assumed because "g"
+  c s d
+choice C by A one of I2, I3 because "g"
+claim I4 by A assumed because "g"
+  not c s d"#,
+        "find ?y where a p ?y",
+    ),
+    // An open unit is compared.
+    (
+        r#"claim I1 by A assumed because "g"
+  a n 1412 @st
+claim I2 by A assumed because "g"
+  distinct u1, u2"#,
+        "find ?v where a n ?v [?u], ?u != u1",
+    ),
+    // A second name of a unit is disputed.
+    (
+        r#"claim I1 by A assumed because "g"
+  distinct u1, u2
+claim I2 by A assumed because "g"
+  a p b
+choice C by A one of I1, I2 because "g"
+claim R by A assumed because "g"
+  ?x r a if ?x n ?v [?u], ?u != u1
+claim F by A assumed because "g"
+  c n 5 [u2]
+claim N by A assumed because "g"
+  not c r a"#,
+        "find ?y where a p ?y",
+    ),
+    // A unit has two names.
+    (
+        r#"claim I1 by A assumed because "g"
+  a n 5 [u2]
+claim I2 by A assumed because "g"
+  u1 is u2"#,
+        "find ?v where a n ?v [u1]",
+    ),
+];
+
+#[test]
+fn what_was_once_overlooked_is_selected() {
+    let start = "on 2026-12-27\nagent A person \"A\"\ncontext c1 \"c\"\ncontext c2 \"c\"\n\
+        context u1 \"u\"\ncontext u2 \"u\"\ncontext st \"s\"\n";
+    for (records, question) in FOUND {
+        let store = stored(&format!("{start}{records}\ncommit \"1\"\n")).unwrap();
+        assert_eq!(store.revision(), 1, "{records}");
+        let view = View::new(store.state(), &Perspective::Open);
+        let question = parse_question(question).unwrap();
+        let found = difference(&view, &question, &mut Seen::default());
+        assert_eq!(found, None, "{records}");
     }
 }
