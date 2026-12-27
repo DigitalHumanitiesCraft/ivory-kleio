@@ -6,6 +6,7 @@ use std::path::Path;
 use ivory_kleio::record::Record;
 use ivory_kleio::script;
 use ivory_kleio::store::{Commit, Store, StoreError};
+use rusqlite::Connection;
 use tempfile::tempdir;
 
 /// The largest of the basic cases contains every kind of record.
@@ -31,80 +32,205 @@ fn everything_survives_closing_and_opening() {
     let commits = fill(&path);
     let store = Store::open(&path).unwrap();
     assert_eq!(store.commits(), commits);
-    assert!(!store.dropped_incomplete_commit());
     assert_eq!(store.at(store.revision()).as_ref(), Some(store.state()));
     assert!(store.at(store.revision() + 1).is_none());
 }
 
-/// Cuts the file after every single byte of the last two commits. Whatever the
-/// length, exactly the complete commits are there, and work can go on.
+/// What a crash in the middle of a commit leaves behind: some new pages in the
+/// file, and the old ones in the journal beside it.
 #[test]
-fn an_interrupted_write_loses_only_the_unfinished_commit() {
+fn an_interrupted_commit_is_undone() {
     let folder = tempdir().unwrap();
     let path = folder.path().join("db");
-    let mut store = Store::create(&path).unwrap();
-    let mut ends = vec![fs::metadata(&path).unwrap().len() as usize];
-    for id in ["one", "two"] {
-        store.commit("ü", records(id)).unwrap();
-        ends.push(fs::metadata(&path).unwrap().len() as usize);
+    let commits = fill(&path);
+    let before = fs::read(&path).unwrap();
+
+    let mut file = Connection::open(&path).unwrap();
+    // Without this the pages would stay in memory until the commit.
+    file.pragma_update(None, "cache_size", 1).unwrap();
+    let transaction = file.transaction().unwrap();
+    transaction
+        .execute("INSERT INTO revision VALUES (3, 'unfinished')", ())
+        .unwrap();
+    for _ in 0..500 {
+        transaction
+            .execute(
+                "INSERT INTO record (revision, content) SELECT 3, content FROM record WHERE position = 1",
+                (),
+            )
+            .unwrap();
     }
+    let crashed = folder.path().join("crashed");
+    fs::copy(&path, &crashed).unwrap();
+    fs::copy(
+        folder.path().join("db-journal"),
+        folder.path().join("crashed-journal"),
+    )
+    .unwrap();
+    drop(transaction);
+    drop(file);
+
+    assert_ne!(fs::read(&crashed).unwrap(), before, "nothing was written");
+    let mut store = Store::open(&crashed).unwrap();
+    assert_eq!(store.commits(), commits);
+    store.commit("after", records("three")).unwrap();
     drop(store);
-    let bytes = fs::read(&path).unwrap();
-    for length in ends[0]..=bytes.len() {
-        fs::write(&path, &bytes[..length]).unwrap();
-        let mut store = Store::open(&path).unwrap();
-        let complete = ends.iter().filter(|end| **end <= length).count() - 1;
-        assert_eq!(store.revision(), complete, "length {length}");
-        assert_eq!(store.dropped_incomplete_commit(), !ends.contains(&length));
-        store.commit("after", records("three")).unwrap();
-        drop(store);
-        assert_eq!(Store::open(&path).unwrap().revision(), complete + 1);
-    }
+    assert_eq!(Store::open(&crashed).unwrap().revision(), 3);
+}
+
+#[test]
+fn a_commit_that_fails_half_way_leaves_nothing() {
+    let folder = tempdir().unwrap();
+    let path = folder.path().join("db");
+    let commits = fill(&path);
+    change(
+        &path,
+        "CREATE TRIGGER full BEFORE INSERT ON record WHEN NEW.content LIKE '%second%'
+         BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+    let mut store = Store::open(&path).unwrap();
+    let two = [records("first"), records("second")].concat();
+    assert!(matches!(
+        store.commit("", two),
+        Err(StoreError::Database(_))
+    ));
+    assert_eq!(store.commits(), commits);
+    assert!(!store.state().contains(&"first".into()));
+    // The same record can be added afterwards, so no part of it was kept.
+    assert_eq!(store.commit("", records("first")).unwrap(), 3);
+    drop(store);
+    assert_eq!(Store::open(&path).unwrap().revision(), 3);
+}
+
+/// Changes the file as another program could.
+fn change(path: &Path, sql: &str) {
+    let file = Connection::open(path).unwrap();
+    file.execute_batch(sql).unwrap();
 }
 
 #[test]
 fn damage_is_reported_and_not_repaired() {
+    const UNLOCK: &str = "DROP TRIGGER revision_unchanged; DROP TRIGGER revision_kept;
+        DROP TRIGGER record_unchanged; DROP TRIGGER record_kept;
+        PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON;";
+    let folder = tempdir().unwrap();
+    for (number, (sql, reason)) in [
+        (
+            "UPDATE revision SET number = 7 WHERE number = 2;
+             UPDATE record SET revision = 7 WHERE revision = 2",
+            "revision 7: expected 2",
+        ),
+        (
+            "DELETE FROM revision WHERE number = 2",
+            "records without a revision",
+        ),
+        (
+            "DELETE FROM record WHERE revision = 2",
+            "revision 2: a commit needs at least one record",
+        ),
+        ("UPDATE record SET content = 'x' WHERE position = 3", "CHECK"),
+        (
+            "UPDATE record SET content = '{\"agent\":{}}' WHERE position = 3",
+            "revision 1: missing field",
+        ),
+        (
+            "UPDATE record SET content = replace(content, '\"source\":\"guild\"', '\"source\":\"nowhere\"')",
+            "revision 1: record",
+        ),
+        ("DROP TABLE record", "no such table"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let path = folder.path().join(format!("db{number}"));
+        fill(&path);
+        change(&path, &format!("{UNLOCK}{sql}"));
+        let before = fs::read(&path).unwrap();
+        let error = Store::open(&path).err().expect(sql).to_string();
+        assert!(error.contains(reason), "{error}");
+        assert_eq!(fs::read(&path).unwrap(), before);
+    }
+
+    // SQLite keeps no checksums, so a changed letter in a wording is not noticed.
+    // Whatever breaks the structure or the text is.
+    let path = folder.path().join("overwritten");
+    fill(&path);
+    let intact = fs::read(&path).unwrap();
+    for start in (0..intact.len()).step_by(4096) {
+        let mut bytes = intact.clone();
+        bytes[start..start + 4096].fill(0xAA);
+        fs::write(&path, &bytes).unwrap();
+        assert!(Store::open(&path).is_err(), "page at {start}");
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+    }
+    // The wording can also stand in space that is no longer used, so every copy changes.
+    let mut bytes = intact;
+    let wording = "zuletzt genannt".as_bytes();
+    let copies: Vec<usize> = (0..bytes.len() - wording.len())
+        .filter(|at| bytes[*at..].starts_with(wording))
+        .collect();
+    assert!(!copies.is_empty());
+    copies.iter().for_each(|at| bytes[*at] = 0xFF);
+    fs::write(&path, &bytes).unwrap();
+    assert!(matches!(Store::open(&path), Err(StoreError::Damaged(_))));
+}
+
+#[test]
+fn other_programs_can_read_but_not_change_the_past() {
     let folder = tempdir().unwrap();
     let path = folder.path().join("db");
     fill(&path);
-    let text = fs::read_to_string(&path).unwrap();
-    let lines: Vec<_> = text.split_inclusive('\n').collect();
-    let without_first = [&lines[..1], &lines[2..]].concat().concat();
-    let broken = text.replacen("\"revision\":2", "\"revision\":x", 1);
-    let dangling = text.replacen("\"source\":\"guild\"", "\"source\":\"nowhere\"", 1);
-    let blank = format!("{}\n{}", lines[0], lines[1..].concat());
-    for (content, line) in [(without_first, 2), (broken, 3), (dangling, 2), (blank, 2)] {
-        assert_ne!(content, text);
-        fs::write(&path, &content).unwrap();
-        match Store::open(&path) {
-            Err(StoreError::Damaged { line: found, .. }) => assert_eq!(found, line),
-            Err(other) => panic!("unexpected error {other}"),
-            Ok(_) => panic!("damage in line {line} went unnoticed"),
-        }
-        assert_eq!(fs::read_to_string(&path).unwrap(), content);
+    let file = Connection::open(&path).unwrap();
+    for sql in [
+        "UPDATE record SET content = '{}'",
+        "DELETE FROM record",
+        "UPDATE revision SET note = ''",
+        "DELETE FROM revision",
+    ] {
+        let error = file.execute(sql, ()).unwrap_err().to_string();
+        assert!(error.contains("are never"), "{error}");
     }
+    let grounds: String = file
+        .query_row(
+            "SELECT content ->> '$.interpretation.grounds' FROM record
+             WHERE content ->> '$.interpretation.id' = 'Death1702'",
+            (),
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(grounds.contains("not mentioned after 1702"), "{grounds}");
 }
 
 #[test]
 fn foreign_and_newer_files_are_left_alone() {
     let folder = tempdir().unwrap();
     let path = folder.path().join("db");
-    for content in ["", "hello\n", "{\"format\":\"other\",\"version\":2}\n"] {
+    for content in [
+        "",
+        "hello\n",
+        "{\"format\":\"ivory-history\",\"version\":2}\n",
+    ] {
         fs::write(&path, content).unwrap();
         assert!(matches!(Store::open(&path), Err(StoreError::NotADatabase)));
         assert_eq!(fs::read_to_string(&path).unwrap(), content);
     }
-    for version in [1, 3] {
-        fs::write(
-            &path,
-            format!("{{\"format\":\"ivory-history\",\"version\":{version}}}\n"),
-        )
-        .unwrap();
-        assert!(
-            matches!(Store::open(&path), Err(StoreError::UnsupportedVersion(found)) if found == version)
-        );
-    }
     assert!(matches!(Store::create(&path), Err(StoreError::Io(_))));
+    assert!(Store::open(&folder.path().join("missing")).is_err());
+    assert!(!folder.path().join("missing").exists());
+
+    let other = folder.path().join("other");
+    change(&other, "CREATE TABLE revision (number, note)");
+    let before = fs::read(&other).unwrap();
+    assert!(matches!(Store::open(&other), Err(StoreError::NotADatabase)));
+    assert_eq!(fs::read(&other).unwrap(), before);
+
+    let newer = folder.path().join("newer");
+    fill(&newer);
+    change(&newer, "PRAGMA user_version = 4");
+    assert!(matches!(
+        Store::open(&newer),
+        Err(StoreError::UnsupportedVersion(4))
+    ));
 }
 
 #[test]
@@ -138,6 +264,14 @@ fn a_database_is_open_only_once() {
     let path = folder.path().join("db");
     let first = Store::create(&path).unwrap();
     assert!(matches!(Store::open(&path), Err(StoreError::Locked)));
+    let other = Connection::open(&path).unwrap();
+    other.busy_timeout(std::time::Duration::ZERO).unwrap();
+    assert!(
+        other
+            .execute("INSERT INTO revision VALUES (1, '')", ())
+            .is_err()
+    );
+    drop(other);
     drop(first);
     assert!(Store::open(&path).is_ok());
 }

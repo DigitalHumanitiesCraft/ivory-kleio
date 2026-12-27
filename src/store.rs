@@ -1,33 +1,30 @@
-//! Durable storage as an append-only log.
+//! Durable storage in an SQLite file.
 //!
-//! The first line names the format. Every further line is one commit, so a
-//! commit is stored completely or not at all. A last line without its line break
-//! is a write that was interrupted before it was acknowledged, and is dropped on
-//! opening. Damage anywhere else is an error.
+//! Every commit is one transaction, so it is stored completely or not at all,
+//! also if the program or the computer stops in between. SQLite takes care of
+//! that and of keeping other programs out. This module keeps the order of the
+//! revisions, and checks everything again on opening, because other programs can
+//! write to the file too.
 
 use std::fmt;
-use std::fs::{File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::fs::OpenOptions;
+use std::io;
 use std::path::Path;
+use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use rusqlite::{Connection, ErrorCode, OpenFlags, Transaction, TransactionBehavior};
 
 use crate::record::Record;
 use crate::state::{Invalid, State};
 
-const FORMAT: &str = "ivory-history";
-const VERSION: u32 = 2;
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Header {
-    format: String,
-    version: u32,
-}
+const SCHEMA: &str = include_str!("schema.sql");
+/// Marks the file as ours. The letters are "IVRY".
+const APPLICATION: i32 = 0x4956_5259;
+/// Versions 1 and 2 were text files.
+const VERSION: i32 = 3;
 
 /// Records added together. Revisions count from 1; revision 0 is empty.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Commit {
     pub revision: usize,
     pub note: String,
@@ -37,39 +34,35 @@ pub struct Commit {
 #[derive(Debug)]
 pub enum StoreError {
     Io(io::Error),
-    /// Another process has the file open.
+    Database(rusqlite::Error),
+    /// Another program has the file open.
     Locked,
     NotADatabase,
-    UnsupportedVersion(u32),
-    Damaged {
-        line: usize,
-        reason: String,
-    },
+    UnsupportedVersion(i32),
+    Damaged(String),
     EmptyCommit,
     Rejected {
         position: usize,
         reason: Invalid,
     },
-    /// An earlier write failed and could not be undone. Reopen the file.
-    Unwritable,
 }
 
 impl fmt::Display for StoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => write!(f, "file access failed: {error}"),
+            Self::Database(error) => write!(f, "database access failed: {error}"),
             Self::Locked => write!(f, "the database is open elsewhere"),
-            Self::NotADatabase => write!(f, "the file is not an {FORMAT} database"),
+            Self::NotADatabase => write!(f, "the file is not an Ivory KLEIO database"),
             Self::UnsupportedVersion(version) => {
                 write!(
                     f,
                     "format version {version} is not supported, expected {VERSION}"
                 )
             }
-            Self::Damaged { line, reason } => write!(f, "line {line} is damaged: {reason}"),
+            Self::Damaged(reason) => write!(f, "the database is damaged: {reason}"),
             Self::EmptyCommit => write!(f, "a commit needs at least one record"),
             Self::Rejected { position, reason } => write!(f, "record {position}: {reason}"),
-            Self::Unwritable => write!(f, "an earlier write failed, reopen the database"),
         }
     }
 }
@@ -82,12 +75,25 @@ impl From<io::Error> for StoreError {
     }
 }
 
+impl From<rusqlite::Error> for StoreError {
+    fn from(error: rusqlite::Error) -> Self {
+        use rusqlite::Error::{IntegralValueOutOfRange, Utf8Error};
+        if matches!(error, Utf8Error(..) | IntegralValueOutOfRange(..)) {
+            return Self::Damaged(error.to_string());
+        }
+        match error.sqlite_error_code() {
+            Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => Self::Locked,
+            Some(ErrorCode::NotADatabase) => Self::NotADatabase,
+            Some(ErrorCode::DatabaseCorrupt) => Self::Damaged(error.to_string()),
+            _ => Self::Database(error),
+        }
+    }
+}
+
 pub struct Store {
-    file: Option<File>,
+    file: Option<Connection>,
     commits: Vec<Commit>,
     state: State,
-    unwritable: bool,
-    dropped_incomplete_commit: bool,
 }
 
 impl Store {
@@ -96,25 +102,19 @@ impl Store {
             file: None,
             commits: Vec::new(),
             state: State::default(),
-            unwritable: false,
-            dropped_incomplete_commit: false,
         }
     }
 
     /// Creates a new database. An existing file is left untouched.
     pub fn create(path: &Path) -> Result<Self, StoreError> {
-        let mut file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create_new(true)
-            .open(path)?;
-        lock(&file)?;
-        let header = Header {
-            format: FORMAT.into(),
-            version: VERSION,
-        };
-        file.write_all(line(&header)?.as_bytes())?;
-        file.sync_all()?;
+        // SQLite would open an existing file instead of refusing it.
+        OpenOptions::new().write(true).create_new(true).open(path)?;
+        let mut file = connect(path)?;
+        let transaction = exclusive(&mut file)?;
+        transaction.pragma_update(None, "application_id", APPLICATION)?;
+        transaction.pragma_update(None, "user_version", VERSION)?;
+        transaction.execute_batch(SCHEMA)?;
+        transaction.commit()?;
         Ok(Self {
             file: Some(file),
             ..Self::in_memory()
@@ -122,82 +122,72 @@ impl Store {
     }
 
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        let mut file = OpenOptions::new().read(true).write(true).open(path)?;
-        lock(&file)?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
-        let complete = bytes
-            .iter()
-            .rposition(|byte| *byte == b'\n')
-            .map_or(0, |at| at + 1);
-
-        let mut lines = bytes[..complete].split_inclusive(|byte| *byte == b'\n');
-        let header: Header = lines
-            .next()
-            .and_then(|first| serde_json::from_slice(first).ok())
-            .ok_or(StoreError::NotADatabase)?;
-        if header.format != FORMAT {
+        let mut file = connect(path)?;
+        let mut store = Self::in_memory();
+        let transaction = exclusive(&mut file)?;
+        let number = |name| transaction.pragma_query_value(None, name, |row| row.get::<_, i32>(0));
+        if number("application_id")? != APPLICATION {
             return Err(StoreError::NotADatabase);
         }
-        if header.version != VERSION {
-            return Err(StoreError::UnsupportedVersion(header.version));
+        let version = number("user_version")?;
+        if version != VERSION {
+            return Err(StoreError::UnsupportedVersion(version));
         }
-        let mut store = Self::in_memory();
-        for (index, bytes) in lines.enumerate() {
-            let damaged = |reason: String| StoreError::Damaged {
-                line: index + 2,
-                reason,
-            };
-            let commit: Commit =
-                serde_json::from_slice(bytes).map_err(|error| damaged(error.to_string()))?;
-            if commit.revision != store.revision() + 1 {
-                return Err(damaged(format!("unexpected revision {}", commit.revision)));
+        intact(&transaction)?;
+        for (revision, note) in revisions(&transaction)? {
+            let damaged =
+                |reason: String| StoreError::Damaged(format!("revision {revision}: {reason}"));
+            if revision != store.revision() + 1 {
+                return Err(damaged(format!("expected {}", store.revision() + 1)));
             }
+            let records = records(&transaction, revision)?
+                .iter()
+                .map(|content| serde_json::from_str(content))
+                .collect::<Result<Vec<Record>, _>>()
+                .map_err(|error| damaged(error.to_string()))?;
             store.state = store
-                .checked(&commit.records)
-                .map_err(|e| damaged(e.to_string()))?;
-            store.commits.push(commit);
+                .checked(&records)
+                .map_err(|error| damaged(error.to_string()))?;
+            store.commits.push(Commit {
+                revision,
+                note,
+                records,
+            });
         }
-        if complete < bytes.len() {
-            file.set_len(complete as u64)?;
-            file.sync_all()?;
-            store.dropped_incomplete_commit = true;
-        }
-        file.seek(SeekFrom::End(0))?;
+        transaction.commit()?;
         store.file = Some(file);
         Ok(store)
     }
 
     /// Adds all records or none, and returns the new revision once it is stored.
     pub fn commit(&mut self, note: &str, records: Vec<Record>) -> Result<usize, StoreError> {
-        if self.unwritable {
-            return Err(StoreError::Unwritable);
-        }
         let state = self.checked(&records)?;
-        let commit = Commit {
-            revision: self.revision() + 1,
-            note: note.into(),
-            records,
-        };
+        let revision = self.revision() + 1;
         if let Some(file) = &mut self.file {
-            let text = line(&commit)?;
-            // What cannot be read back must not count as stored.
-            serde_json::from_str::<Commit>(&text).map_err(io::Error::from)?;
-            let start = file.stream_position()?;
-            if let Err(error) = file
-                .write_all(text.as_bytes())
-                .and_then(|()| file.sync_all())
-            {
-                let undone = file
-                    .set_len(start)
-                    .and_then(|()| file.seek(SeekFrom::Start(start)));
-                self.unwritable = undone.is_err();
-                return Err(error.into());
+            // Dropped without `commit`, the transaction is undone.
+            let transaction = file.transaction()?;
+            transaction.execute(
+                "INSERT INTO revision (number, note) VALUES (?1, ?2)",
+                (revision, note),
+            )?;
+            for record in &records {
+                let content = serde_json::to_string(record).map_err(io::Error::from)?;
+                // What cannot be read back must not count as stored.
+                serde_json::from_str::<Record>(&content).map_err(io::Error::from)?;
+                transaction.execute(
+                    "INSERT INTO record (revision, content) VALUES (?1, ?2)",
+                    (revision, content),
+                )?;
             }
+            transaction.commit()?;
         }
         self.state = state;
-        self.commits.push(commit);
-        Ok(self.revision())
+        self.commits.push(Commit {
+            revision,
+            note: note.into(),
+            records,
+        });
+        Ok(revision)
     }
 
     // Copies the state for every commit. That keeps a rejected commit from
@@ -243,22 +233,46 @@ impl Store {
         }
         Some(state)
     }
+}
 
-    /// Whether opening found and removed a commit that was never acknowledged.
-    pub fn dropped_incomplete_commit(&self) -> bool {
-        self.dropped_incomplete_commit
+fn connect(path: &Path) -> Result<Connection, StoreError> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let file = Connection::open_with_flags(path, flags)?;
+    file.busy_timeout(Duration::ZERO)?;
+    // The records are also held in memory. If another program could add some in the
+    // meantime, the two would no longer agree, so the lock is kept until closing.
+    file.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+    file.pragma_update(None, "synchronous", "EXTRA")?;
+    file.pragma_update(None, "foreign_keys", true)?;
+    // Nothing that a prepared file brings along may run with side effects.
+    file.pragma_update(None, "trusted_schema", false)?;
+    Ok(file)
+}
+
+fn exclusive(file: &mut Connection) -> Result<Transaction<'_>, StoreError> {
+    Ok(file.transaction_with_behavior(TransactionBehavior::Exclusive)?)
+}
+
+fn intact(file: &Connection) -> Result<(), StoreError> {
+    let found: String = file.pragma_query_value(None, "integrity_check", |row| row.get(0))?;
+    if found != "ok" {
+        return Err(StoreError::Damaged(found));
     }
+    let lost = file.prepare("PRAGMA foreign_key_check")?.exists(())?;
+    if lost {
+        return Err(StoreError::Damaged("records without a revision".into()));
+    }
+    Ok(())
 }
 
-fn lock(file: &File) -> Result<(), StoreError> {
-    file.try_lock().map_err(|error| match error {
-        std::fs::TryLockError::WouldBlock => StoreError::Locked,
-        std::fs::TryLockError::Error(error) => StoreError::Io(error),
-    })
+fn revisions(file: &Connection) -> rusqlite::Result<Vec<(usize, String)>> {
+    file.prepare("SELECT number, note FROM revision ORDER BY number")?
+        .query_map((), |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect()
 }
 
-fn line<T: Serialize>(value: &T) -> Result<String, StoreError> {
-    let mut text = serde_json::to_string(value).map_err(io::Error::from)?;
-    text.push('\n');
-    Ok(text)
+fn records(file: &Connection, revision: usize) -> rusqlite::Result<Vec<String>> {
+    file.prepare("SELECT content FROM record WHERE revision = ?1 ORDER BY position")?
+        .query_map([revision], |row| row.get(0))?
+        .collect()
 }

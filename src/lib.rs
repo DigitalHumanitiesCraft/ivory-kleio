@@ -4,7 +4,7 @@
 //!
 //! [`record`] defines what is stored: traces, statements, interpretations,
 //! contexts and the relations between interpretations. [`store`] keeps the
-//! records in an append-only file and [`state`] checks them. [`view`] decides
+//! records in an SQLite file and [`state`] checks them. [`view`] decides
 //! which interpretations count for whom. [`answer`] draws conclusions with the
 //! rules people have recorded, separately for every combination of alternatives
 //! that can hold together. [`text`] is the notation for records and questions.

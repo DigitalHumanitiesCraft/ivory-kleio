@@ -32,7 +32,6 @@ The owner commissioned a tested prototype of a general model on 2026-12-27. It i
 ## Open work
 
 - Review the core model and the [case catalogue](../research-artefacts/cases/catalogue/README.md) with the owner, and have a historian check whether the cases ask what matters.
-- Decide how the prototype stores its records. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) shows that the evaluation is the necessary part and gives no reason for a storage engine of its own.
 - Enter one real source with its competing readings, beyond the Stagville page, and record what the notation cannot express.
 - Remove the most important limit of the evaluation, that two rules about one unknown number are treated as independent.
 - Compare with PostgreSQL and ProvSQL before claiming an advantage over database research on uncertainty and lineage, after reading that research.

@@ -46,11 +46,11 @@ The model can propose interpretations, query plans and explanations. The kernel 
 
 Model confidence does not directly quantify historical certainty. Retained model outputs document what occurred, while a new invocation may produce a different proposal. The kernel remains callable independently of an LLM.
 
-The [architecture](knowledge/architecture.md) describes these boundaries. The general information model, storage technology and harness runtime remain open.
+The [architecture](knowledge/architecture.md) describes these boundaries. Records are stored in SQLite. The general information model and the harness runtime remain open.
 
 ## Prototype and website
 
-[Core model](knowledge/core-model.md) describes the prototype and [Notation](knowledge/notation.md) how records and questions are written. From a checkout with rustup installed, store the case of a disputed fire and ask when the town burned:
+[Core model](knowledge/core-model.md) describes the prototype and [Notation](knowledge/notation.md) how records and questions are written. From a checkout with rustup and a C compiler installed, store the case of a disputed fire and ask when the town burned:
 
 ```sh
 cargo run --locked --bin ivory -- load cases/quantities-3-fire.ivory target/fire.ivory-db

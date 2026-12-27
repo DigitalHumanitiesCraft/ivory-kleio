@@ -56,7 +56,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             println!("{} revisions", store.revision());
         }
         ["log", database] => {
-            for commit in open(database)?.commits() {
+            for commit in Store::open(Path::new(database))?.commits() {
                 println!(
                     "{}  {}  ({} records)",
                     commit.revision,
@@ -66,7 +66,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             }
         }
         ["ask", database, question, options @ ..] => {
-            let store = open(database)?;
+            let store = Store::open(Path::new(database))?;
             let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
             let mut without = BTreeSet::new();
             for option in options.chunks(2) {
@@ -85,20 +85,12 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             print!("{}", show_answer(&answer, true));
         }
         ["why", database, id] => {
-            let store = open(database)?;
+            let store = Store::open(Path::new(database))?;
             print!("{}", why(store.state(), &Id::from(*id))?);
         }
         _ => return Err(USAGE.into()),
     }
     Ok(true)
-}
-
-fn open(path: &str) -> Result<Store, Failure> {
-    let store = Store::open(Path::new(path))?;
-    if store.dropped_incomplete_commit() {
-        eprintln!("warning: an incomplete last commit was removed");
-    }
-    Ok(store)
 }
 
 fn check(file: &str) -> Result<bool, Failure> {

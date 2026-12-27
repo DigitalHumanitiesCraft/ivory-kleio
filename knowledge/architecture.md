@@ -27,7 +27,7 @@ The Rust library contains a prototype of the general historical kernel with dura
 |---|---|---|
 | Temporal reference model | Synthetic year interpretations, validated possibility queries and JSON snapshots | Implemented |
 | General historical kernel | Claims with grounds, disputable rules, alternatives, contradictions and reasons | Prototype |
-| Persistence | Append-only file with atomic commits, revisions and recovery | Prototype |
+| Persistence | SQLite file with revisions and records that are only ever added | Prototype |
 | Query notation | Records and questions as text | Prototype |
 | Indexes | Efficient access to large collections | Proposed |
 | Agent harness | Context selection, typed tool calls, workflow state and recorded feedback | Proposed |
@@ -64,14 +64,18 @@ Evaluation derives facts by applying every rule until nothing changes. Rules tha
 
 A question is evaluated twice. A first pass replaces every number and date by an unknown one and takes all alternatives together. It decides which interpretations and alternatives can matter, and is meant to err only by including too many. The exact pass then runs once for each combination of the alternatives that matter. The number of combinations is limited, and a question that exceeds the limit is refused.
 
-The file is text. Its first line names format and version, and each further line is one commit in JSON, written and synchronised before the commit is acknowledged. An unfinished last line is removed on opening, and any other damage is reported without repair. The file is locked while it is open. An embedded storage engine such as redb was considered and set aside, because the prototype reads everything into memory and needs only an ordered, atomic append. It becomes useful with indexes and collections that exceed memory.
+A database is one SQLite file. [Its schema](../src/schema.sql) has a table of revisions and a table of records, each record in JSON. Conclusions are never stored. A commit is one transaction, so after a crash it is there completely or not at all. Triggers refuse to change or delete what is stored, which keeps other programs from doing so by accident. On opening, the program reads all records and checks them again, because other programs can write to the file. Damage is reported without repair. SQLite keeps no checksums, so a changed letter inside a wording is not noticed. The program locks the file while it has it open.
+
+SQLite was chosen on 2026-12-27 in place of a text file of our own. It needs no server, it takes over atomic writing, recovery and locking, and other programs can read the records with SQL. The [comparison with SQL](../research-artefacts/sql-comparison/README.md) gives the reason for keeping the evaluation separate. The database holds everything in memory after opening. Finding records through indexes becomes useful with collections that exceed memory, and needs an evaluation that knows in advance which records a question can touch.
+
+The SQLite source is compiled along with the program, which needs a C compiler. With `--no-default-features` the program uses an SQLite library that is already installed. Version 3.45.3 or later is required, built to initialise itself, which the library shipped with Python for Windows is not.
 
 Numbers are exact fractions from `num-rational`, because sums of pence and dollars are not exact in floating point.
 
 ## Temporal reference model
 
 
-The [temporal contract](temporal-specification.md) is implemented as one Rust library and a command-line binary. Tagged temporal values retain their declared form. The only runtime dependencies are Serde and serde_json. A pinned toolchain and dependency lockfile define the build inputs. Tempfile is a development dependency for isolated process tests.
+The [temporal contract](temporal-specification.md) is implemented as one Rust library and a command-line binary. Tagged temporal values retain their declared form. A pinned toolchain and dependency lockfile define the build inputs. Tempfile is a development dependency for isolated process tests.
 
 `src/temporal.rs` owns raw input types, semantic validation, snapshot encoding and `could_occur_in_year`. The temporal specification owns their meanings and supported validation boundaries. `src/bin/ivory-temporal.rs` handles arguments, file I/O and the JSON report, including reopening and comparing the saved data. Keeping this as a Cargo binary lets integration tests invoke the built program directly without recursively invoking Cargo.
 

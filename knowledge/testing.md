@@ -31,7 +31,7 @@ Tests use fixed inputs or deterministic finite enumeration. The oracle must be i
 
 The [temporal case](../research-artefacts/cases/temporal-alternatives.md) states the synthetic assumptions and expected answers before implementation. The [JSON input](../research-artefacts/cases/temporal-alternatives.json) encodes those records. The exact data and operation versions belong to the temporal specification.
 
-Use rustup and the compiler declared in [rust-toolchain.toml](../rust-toolchain.toml), currently Rust 1.98.1 with rustfmt and Clippy. Cargo.lock fixes dependency resolution. From the repository root, fetch dependencies once, then run the checks offline:
+Use rustup and the compiler declared in [rust-toolchain.toml](../rust-toolchain.toml), currently Rust 1.98.1 with rustfmt and Clippy. Cargo.lock fixes dependency resolution. A C compiler is needed for SQLite, unless an installed library is used as described in [Architecture](architecture.md). From the repository root, fetch dependencies once, then run the checks offline:
 
 ```sh
 cargo fetch --locked
@@ -59,7 +59,7 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 | Rules of the kernel | The smallest example for each rule, with its expected answer | [rules.rs](../tests/rules.rs) |
 | Evaluation | A second, deliberately simple evaluation of everything at once for many random collections with rules, denials, identities, premises and alternatives. Every explanation is checked to be sufficient and minimal. | [evaluation.rs](../tests/evaluation.rs) |
 | Numbers and dates | Day numbers and dates against a count day by day, years of several styles, all small sets of numbers against their elements | [values.rs](../tests/values.rs) |
-| Durability | A file cut after every byte of its last commits, damage, foreign files and locking | [store.rs](../tests/store.rs) |
+| Durability | A crash in the middle of a commit, a commit that fails half way, damage, foreign files, locking, and changes by other programs | [store.rs](../tests/store.rs) |
 | Process | The built `ivory` program | [program.rs](../tests/program.rs) |
 
 The random collections come from a fixed seed. They contain no numbers, dates, counts or complete records, so these rest on the rules and cases alone.
@@ -76,7 +76,7 @@ cargo run --locked --bin ivory -- why target/persons.ivory-db Death1702
 
 An expected answer in a case file may be corrected only if the case description was wrong, and with a comment that says so. If the kernel cannot give an expected answer, the file says `Not covered` with the reason.
 
-Cutting a file simulates an interrupted write. A power failure on real hardware has not been tested.
+The crash is simulated by copying the file and its journal while a commit is being written. On 2026-12-27 the built program was also stopped at random moments while it stored many commits. Every file that could be opened held complete commits only. One had been stopped while it was being created and was refused as no database. A power failure on real hardware has not been tested.
 
 ## Test layers of the temporal model
 

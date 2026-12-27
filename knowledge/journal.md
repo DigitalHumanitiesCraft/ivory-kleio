@@ -25,10 +25,16 @@ Entries record substantive transitions and the evidence behind them. Future work
 
 - The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
 - This branch lacks that `_config.yml`. A trial merge with `main` on 2026-12-27 conflicts in the index, the journal and the specification, because `main` gained epics and user stories on 2026-12-25. Before the merge the exclusion list needs the Rust sources, tests and Cargo files, because the branch build would otherwise publish them.
-- The [core model](core-model.md) awaits the owner's review, together with the question whether an existing database should take over storage. No scholar has reviewed the model or the cases.
+- The [core model](core-model.md) awaits the owner's review. No scholar has reviewed the model or the cases.
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review.
 
 ## Entries
+
+### 2026-12-27 storage handed to SQLite
+
+After the comparison with SQL the owner decided to use an existing database for storage and to develop only the evaluation. SQLite replaces the text file, as described in [Architecture](architecture.md). Records, notation and evaluation are unchanged, and all cases give the same answers. Files of the earlier format cannot be opened and are created again from the case files.
+
+The new packages were read before they were first built. Only `libsqlite3-sys` runs a build script, which copies files and calls the compiler. The advisory database OSV listed nothing for the new packages. It listed three advisories for `serde_json` 1.0.151, which concern raw values and maps with boolean keys. The prototype uses neither. An advisory for `rustix` concerns extended file attributes, and that package only serves the tests on Linux.
 
 ### 2026-12-27 kernel rebuilt after independent cases
 
