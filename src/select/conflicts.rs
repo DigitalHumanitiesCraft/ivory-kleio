@@ -98,6 +98,11 @@ impl<'a> Search<'a> {
     /// The answer can rest on it that these names belong together, or on it that they
     /// do not belong to another thing.
     pub(super) fn accept_names(&mut self, id: &Id) {
+        let leader = self.lead(id);
+        if !self.names_matter.insert(leader.clone()) {
+            return;
+        }
+        self.meet(id);
         if self.index.has_property(IS) {
             for denied in [false, true] {
                 self.push_want(IS, denied, Some(id), None, true);
@@ -105,7 +110,7 @@ impl<'a> Search<'a> {
             }
         }
         let index = self.index;
-        for name in self.names(&self.lead(id)) {
+        for name in self.names(&leader) {
             for claim in index.distinct(&name) {
                 self.apart_matters.insert(claim);
                 // Otherwise it follows once another of its things has been met.
@@ -173,7 +178,8 @@ impl<'a> Search<'a> {
             if several_names {
                 self.accept_names(&subject);
             }
-            if single && others.len() > 1 {
+            // Another value also denies the one that is asked for.
+            if single && (others.len() > 1 || self.wanted.get(&all) == Some(&true)) {
                 for id in others.iter().filter_map(|other| other.value.thing()) {
                     self.accept_names(id);
                 }

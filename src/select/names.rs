@@ -138,6 +138,9 @@ impl<'a> Search<'a> {
         if [&from, &into].map(|name| self.told_apart.remove(name)) != [false, false] {
             self.mark_apart(&into);
         }
+        if [&from, &into].map(|name| self.names_matter.remove(name)) != [false, false] {
+            self.accept_names(&into);
+        }
         self.check_names(&into);
     }
 }

@@ -61,6 +61,10 @@ impl<'a> Search<'a> {
         self.wanted.insert(spot.clone(), accepts);
         self.note(&spot);
         self.load(&spot, None, accepts);
+        if accepts && !self.index.single(spot.property).is_empty() {
+            let facts = self.found.get(&spot).cloned().unwrap_or_default();
+            self.queue.extend(facts.into_iter().map(Step::Check));
+        }
         for place in self.index.rules_for(spot.property, spot.denied) {
             self.pick(&place.0, accepts);
             let Some(rule) = self.rule(place) else {

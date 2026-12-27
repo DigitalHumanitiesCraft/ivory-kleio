@@ -546,6 +546,14 @@ impl<'a> Search<'a> {
             }
             _ => None,
         };
+        if task.accepts {
+            // Whether something is found, missing or another value can rest on claims
+            // about the names that are asked for.
+            let value = wanted.as_ref().and_then(Key::thing);
+            for id in subject.iter().chain(value) {
+                self.accept_names(id);
+            }
+        }
         for side in [*denied, !*denied] {
             if side != *denied && !both {
                 continue;
@@ -559,12 +567,6 @@ impl<'a> Search<'a> {
                 && !(self.index.single(property).is_empty()
                     && self.index.complete(property).is_empty())
             {
-                if let (true, Some(Key::Thing(id))) = (task.accepts, &wanted) {
-                    self.accept_names(id);
-                }
-                if let (true, Some(id)) = (task.accepts, &subject) {
-                    self.accept_names(id);
-                }
                 // What is recorded decides whether it is missing or another value.
                 self.push_want(property, false, subject.as_ref(), None, task.accepts);
                 self.next(&task, task.row.clone(), task.failed || side != *denied);

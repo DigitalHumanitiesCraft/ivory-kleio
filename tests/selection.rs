@@ -201,7 +201,7 @@ fn a_larger_collection_costs_a_question_about_one_thing_nothing() {
         });
         assert!(!small.outcomes[0].found.is_empty(), "{small:?}");
         assert_eq!(small, large);
-        assert!(small.effort.selected < 20, "{:?}", small.effort);
+        assert!(small.effort.selected < 40, "{:?}", small.effort);
     }
 }
 
@@ -409,6 +409,48 @@ claim I3 by A assumed because "g"
 claim I2 by A assumed because "g"
   a p 4"#,
         "find ?n where a p ?z, ?n := count ?w of (?z r ?w)",
+    ),
+    // Another value denies the one asked for, because of what is said about its names.
+    (
+        r#"claim I1 by A assumed because "g"
+  b p d
+  single p
+  not b is a
+claim I2 by A assumed because "g"
+  d is a
+claim I3 by A assumed because "g"
+  e s f
+claim I4 by A assumed because "g"
+  not e s f
+choice C by A one of I2, I3 because "g""#,
+        "whether b p b",
+    ),
+    // The value of a complete record has a second name.
+    (
+        r#"claim I1 by A assumed because "g"
+  complete ?x member dyers
+claim I2 by A assumed because "g"
+  tinctores is dyers
+claim I3 by A assumed because "g"
+  e s f
+claim I4 by A assumed because "g"
+  not e s f
+choice C by A one of I2, I3 because "g""#,
+        "find ?n where ?n := count ?x of (?x member tinctores)",
+    ),
+    // Two names meet a claim of difference only through other names.
+    (
+        r#"claim I1 by A assumed because "g"
+  a is u
+  d is c
+claim I2 by A assumed because "g"
+  distinct c, u
+claim I3 by A assumed because "g"
+  e s f
+claim I4 by A assumed because "g"
+  not e s f
+choice C by A one of I2, I3 because "g""#,
+        "whether a = d",
     ),
     // A unit has two names.
     (

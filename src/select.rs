@@ -270,6 +270,8 @@ struct Search<'a> {
     apart: HashMap<Id, usize>,
     /// Claims that some things differ, if it matters for one of them.
     apart_matters: HashSet<&'a Id>,
+    /// Things of which every claim about their names is accepted.
+    names_matter: HashSet<Id>,
     distinct: Vec<(&'a BTreeSet<Id>, Mark)>,
     asks_what_differs: bool,
 
@@ -317,6 +319,7 @@ impl<'a> Search<'a> {
             met_contexts: BTreeSet::new(),
             apart: HashMap::new(),
             apart_matters: HashSet::new(),
+            names_matter: HashSet::new(),
             distinct: Vec::new(),
             asks_what_differs: false,
             disputable: disputable(state.index()).collect(),
