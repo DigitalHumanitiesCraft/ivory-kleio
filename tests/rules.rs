@@ -1954,3 +1954,71 @@ ask "whether" at "all"
 "#,
     );
 }
+
+/// The dispute lies outside the question, but it rules out a member of a choice.
+#[test]
+fn two_values_elsewhere_settle_a_choice() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+  x q y1
+claim R2 by A from t because "g"
+  x q y2
+choice C by A one of R1, R2 because "g"
+claim Other by B from t because "g"
+  a p c
+claim One by A assumed because "g"
+  single p
+  not b is c
+commit "all"
+ask "what remains" at "all"
+  find ?y where x q ?y
+  -> always: ?y = y2
+"#,
+    );
+}
+
+/// The same, where the two values belong together only through an identity.
+#[test]
+fn two_values_of_one_thing_with_two_names_settle_a_choice() {
+    holds(
+        r#"
+claim R1 by A from t because "g"
+  a p b
+  x q y1
+claim R2 by A from t because "g"
+  x q y2
+choice C by A one of R1, R2 because "g"
+claim Other by B from t because "g"
+  z p c
+claim Same by B from t because "g"
+  a is z
+claim One by A assumed because "g"
+  single p
+  not b is c
+commit "all"
+ask "what remains" at "all"
+  find ?y where x q ?y
+  -> always: ?y = y2
+"#,
+    );
+}
+
+/// A missing value equals no date, so it does not matter that the style of the date
+/// is unknown.
+#[test]
+fn a_missing_value_has_nothing_to_do_with_an_unknown_style() {
+    let records = r#"
+claim R by A from t because "g"
+  a date 1402 @xmas
+commit "all"
+ask "whether it is missing" at "all"
+  whether a date absent not_recorded
+  -> always: nothing
+"#;
+    holds(records);
+    let script = script::parse(&format!("{START}{records}")).unwrap();
+    let answer = script.check().unwrap()[0].answer.to_string();
+    assert!(!answer.contains("gap"), "{answer}");
+}

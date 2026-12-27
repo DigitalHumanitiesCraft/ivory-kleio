@@ -191,6 +191,7 @@ fn a_larger_collection_costs_a_question_about_one_thing_nothing() {
         "find ?when where p1 born ?when",
         "whether p1 adult \"yes\"",
         "find ?who where p1 father ?who",
+        "whether p1 father p3",
         "find ?who where ?who father p1",
     ] {
         let question = parse_question(question).unwrap();

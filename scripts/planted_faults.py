@@ -31,6 +31,7 @@ class Fault(NamedTuple):
     file: str
     code: str
     fault: str
+    # The test program that has to notice it, or "lib" for the tests inside the crate.
     test: str
 
 
@@ -39,10 +40,8 @@ FAULTS = [
     Fault(
         "refused commit leaves its first record behind",
         "src/store.rs",
-        "        let state = self.checked(&records)?;",
-        "        let state = self.checked(&records).inspect_err(|_| {\n"
-        "            let _ = records.first().map(|one| self.state.apply(one.clone()));\n"
-        "        })?;",
+        "            self.state = built(&self.commits);",
+        "",
         "store",
     ),
     Fault(
@@ -62,8 +61,8 @@ FAULTS = [
     Fault(
         "ignored release",
         "src/state.rs",
-        "            !released(&|agent| self.may_end(agent, &choice.agent).is_ok())",
-        "            true",
+        "        !released(&|agent| self.may_end(agent, &choice.agent).is_ok())",
+        "        true",
         "rules",
     ),
     Fault(
@@ -76,8 +75,8 @@ FAULTS = [
     Fault(
         "machine divides the view of a person",
         "src/state.rs",
-        "                if self.agents[&choice.agent].kind == AgentKind::Machine {\n"
-        "                    return false;\n                }\n",
+        "            if self.agents[&choice.agent].kind == AgentKind::Machine {\n"
+        "                return false;\n            }\n",
         "",
         "rules",
     ),
@@ -101,6 +100,122 @@ FAULTS = [
         "        for dispute in &model.disputes {",
         "        for dispute in model.disputes.iter().take(0) {",
         "evaluation",
+    ),
+    Fault(
+        "possible contradictions of a single value are not noted",
+        "src/evaluate.rs",
+        "            if disputed {",
+        "            if false {",
+        "rules",
+    ),
+    Fault(
+        "unknown numbers are taken for one number",
+        "src/evaluate.rs",
+        "            let mut disputed = !fact.value.is_name();",
+        "            let mut disputed = false;",
+        "rules",
+    ),
+    Fault(
+        "possible contradictions of two names are not noted",
+        "src/evaluate.rs",
+        "                if let Some(same) = same {\n"
+        "                    sides = sides.or(&same);\n                }\n",
+        "",
+        "rules",
+    ),
+    Fault(
+        "missing values are taken for unknown numbers",
+        "src/value.rs",
+        "self.is_name() == other.is_name() && absent(self) == absent(other)",
+        "self.is_name() == other.is_name() || absent(self) == absent(other)",
+        "rules",
+    ),
+    # Searching and selecting
+    Fault(
+        "search by thing ignores the value",
+        "src/index.rs",
+        "value.is_none() || value_of(place) == *value",
+        "value.is_none() || value_of(place) != *value",
+        "lib",
+    ),
+    Fault(
+        "rule is not found by its conditions",
+        "src/index.rs",
+        "            self.property(property).used.push(place.clone());",
+        "            self.property(property);",
+        "lib",
+    ),
+    Fault(
+        "reported date is not found by its style",
+        "src/index.rs",
+        "            push(&mut self.dated, style, (id.clone(), 0));",
+        "",
+        "lib",
+    ),
+    Fault(
+        "other members of a choice are not selected",
+        "src/select.rs",
+        "in self.standing.rivals(&id) {",
+        "in self.standing.rivals(&id).drain(..0) {",
+        "selection",
+    ),
+    Fault(
+        "claim that a property has one value is not selected",
+        "src/select/lookup.rs",
+        "        for id in self.index.single(spot.property) {",
+        "        for id in self.index.single(spot.property).iter().take(0) {",
+        "selection",
+    ),
+    Fault(
+        "contradicting claims are not selected",
+        "src/select/conflicts.rs",
+        "        if !self.index.disputable(fact.property) {",
+        "        if self.index.disputable(fact.property) {",
+        "selection",
+    ),
+    Fault(
+        "what rests on a member of a choice is not followed",
+        "src/select/conflicts.rs",
+        "            if !self.contested.insert(id.clone()) {",
+        "            if self.contested.insert(id.clone()) {",
+        "selection",
+    ),
+    Fault(
+        "statements about a second name are not selected",
+        "src/select/names.rs",
+        "                self.load(&spot, Some(&moved), accepts);",
+        "",
+        "selection",
+    ),
+    Fault(
+        "claim that things differ is not followed",
+        "src/select/conflicts.rs",
+        "        if !self.told_apart.insert(leader.clone()) {",
+        "        if self.told_apart.insert(leader.clone()) {",
+        "selection",
+    ),
+    Fault(
+        "rule forgets which name it used",
+        "src/select/conditions.rs",
+        "                    row.insert(name, key.clone());\n                }\n            }\n",
+        "                }\n            }\n",
+        "selection",
+    ),
+    Fault(
+        "wider contexts are not considered",
+        "src/select/names.rs",
+        "in self.state.widening(context) {",
+        "in self.state.widening(context).take(1) {",
+        "selection",
+    ),
+    Fault(
+        "selection reads more in a larger collection",
+        "src/select/conditions.rs",
+        "                self.push_want(property, false, subject.as_ref(), None, task.accepts);\n"
+        "                self.next(",
+        "                self.push_want(property, false, None, None, task.accepts);\n"
+        "                self.next(",
+        "selection",
     ),
     # The file
     Fault(
@@ -205,7 +320,8 @@ FAULTS = [
 def run_test(folder: Path, test: str) -> subprocess.CompletedProcess:
     # Each copy builds in its own folder, so that they do not wait for each other.
     environment = {**os.environ, "CARGO_TARGET_DIR": str(folder / "target")}
-    command = ["cargo", "test", "--offline", "--test", test]
+    which = ["--lib"] if test == "lib" else ["--test", test]
+    command = ["cargo", "test", "--offline", *which]
     return subprocess.run(
         command,
         cwd=folder,
