@@ -452,6 +452,34 @@ claim I4 by A assumed because "g"
 choice C by A one of I2, I3 because "g""#,
         "whether a = d",
     ),
+    // An open unit is also asked for as a thing, and one unit has a second name.
+    (
+        r#"claim I1 by A assumed because "g"
+  u1 is c
+claim I2 by A assumed because "g"
+  complete c n ?y"#,
+        "find ?x where not ?x n 1 [?x]",
+    ),
+    // A value that is missing is missing in every unit, whatever is said about them.
+    (
+        r#"claim I1 by A assumed because "g"
+  not c1 is u1
+claim I2 by A assumed because "g"
+  complete ?x n ?y"#,
+        "find ?w where ?w := count ?z of (st n 1 [?z] within c1)",
+    ),
+    // Whose names are said to be one and to differ contradicts itself in two contexts.
+    (
+        r#"claim I1 by A assumed because "g"
+  single p
+  c p a
+claim I2 by A assumed because "g"
+  c p a within c1
+claim I3 by A assumed because "g"
+  a is b
+  not b is a"#,
+        "find ?x where ?x is b",
+    ),
     // A unit has two names.
     (
         r#"claim I1 by A assumed because "g"

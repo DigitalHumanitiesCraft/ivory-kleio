@@ -131,6 +131,20 @@ FAULTS = [
         "selection",
     ),
     Fault(
+        "second names of the contexts an open unit stands for are not followed",
+        "src/select/conditions.rs",
+        "for unit in self.state.contexts() {\n                self.accept_names(unit);",
+        "for unit in self.state.contexts().take(0) {\n                self.accept_names(unit);",
+        "selection",
+    ),
+    Fault(
+        "a value that differs from itself is no contradiction to the selection",
+        "src/select/conflicts.rs",
+        "one != fact || itself",
+        "one != fact",
+        "selection",
+    ),
+    Fault(
         "a disputed second name of a unit is not followed",
         "src/select/conflicts.rs",
         "            if self.state.has_context(id) {",

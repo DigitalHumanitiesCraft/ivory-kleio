@@ -453,14 +453,10 @@ impl<'a> Search<'a> {
             Condition::Stated { .. } => self.run_stated(task, condition, both),
             Condition::Compared(left, _, right) => {
                 for side in [left, right] {
-                    let Some(key) = self.compute(side, &row).filter(|_| task.accepts) else {
-                        continue;
-                    };
-                    for key in self.each(key) {
-                        if let Key::Thing(id) = key {
-                            self.meet(&id);
-                            self.accept_names(&id);
-                        }
+                    match self.compute(side, &row).filter(|_| task.accepts) {
+                        Some(Key::Thing(id)) => self.accept_names(&id),
+                        Some(Key::Unit) => self.accept_units(),
+                        _ => {}
                     }
                 }
                 self.next(&task, row, task.failed || both);
@@ -533,13 +529,16 @@ impl<'a> Search<'a> {
             task.row.entry(unit).or_insert(Key::Unit);
         }
         let subject = self.term(subject, &task.row);
+        let wanted = self.compute(value, &task.row);
+        if task.accepts && [&subject, &wanted].contains(&&Some(Key::Unit)) {
+            self.accept_units();
+        }
         let subject = match &subject {
             Some(Key::Thing(id)) => Some(self.lead(id)),
             None | Some(Key::Unit) => None,
             // A number or a date is no subject.
             Some(_) => return,
         };
-        let wanted = self.compute(value, &task.row);
         let key = match (&wanted, value) {
             (Some(key @ (Key::Thing(_) | Key::Text(_))), Expression::Term(_)) => {
                 Some(self.lead_key(key))
@@ -567,6 +566,9 @@ impl<'a> Search<'a> {
                 && !(self.index.single(property).is_empty()
                     && self.index.complete(property).is_empty())
             {
+                if task.accepts && task.row.values().any(|key| *key == Key::Unit) {
+                    self.accept_units();
+                }
                 // What is recorded decides whether it is missing or another value.
                 self.push_want(property, false, subject.as_ref(), None, task.accepts);
                 self.next(&task, task.row.clone(), task.failed || side != *denied);
@@ -621,6 +623,14 @@ impl<'a> Search<'a> {
                 Some(_) => {}
             },
             End::Restart(place) => self.start_rule(&place, row.clone(), task.mark, false),
+        }
+    }
+
+    fn accept_units(&mut self) {
+        if !std::mem::replace(&mut self.units_matter, true) {
+            for unit in self.state.contexts() {
+                self.accept_names(unit);
+            }
         }
     }
 

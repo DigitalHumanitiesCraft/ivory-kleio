@@ -145,6 +145,14 @@ fn check(view: &View, question: &Question) -> Result<(), Refusal> {
 fn answer(view: &View, question: &Question, selection: &Selection) -> Result<Answer, Refusal> {
     let state = view.state();
     let (relevant, choices, search) = relevant(state, selection, question)?;
+    // Whatever is only looked at has not been followed any further. If it matters, the
+    // search has overlooked how, and may have missed something else.
+    debug_assert!(
+        (selection.accepted.as_ref())
+            .is_none_or(|known| relevant.iter().all(|id| known.contains(id))),
+        "of {relevant:?} only {:?} were accepted",
+        selection.accepted
+    );
     let mut effort = Effort {
         selected: selection.usable.len(),
         combinations: 0,

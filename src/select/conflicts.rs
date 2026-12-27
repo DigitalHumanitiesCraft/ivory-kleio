@@ -158,6 +158,7 @@ impl<'a> Search<'a> {
         let absent = |fact: &Fact| matches!(fact.value, Key::Absent(_));
         let none = |fact: &Fact| fact.value == Key::Absent(Absence::NotApplicable);
         let others = self.found.get(&all).cloned().unwrap_or_default();
+        self.steps += others.len();
         let single = !self.index.single(property).is_empty() && !absent(fact);
         let excluded = others
             .iter()
@@ -167,7 +168,22 @@ impl<'a> Search<'a> {
             thing.is_some_and(|id| self.told_apart.contains(&self.lead(id)))
         };
         let told_apart = single && apart(fact);
-        let two_apart = told_apart && others.iter().any(|one| one != fact && apart(one));
+        // If a thing is said to differ from itself, or from another of its names, a value
+        // even contradicts itself, namely when it is stated for two contexts.
+        let itself = fact.value.thing().map(|id| self.lead(id));
+        let itself = itself.is_some_and(|id| {
+            let denied = Spot {
+                property: IS,
+                denied: true,
+                subject: Some(id.clone()),
+                value: Some(Key::Thing(id.clone())),
+            };
+            self.joined.contains_key(&id) || self.found.contains_key(&denied)
+        });
+        let two_apart = told_apart
+            && others
+                .iter()
+                .any(|one| (one != fact || itself) && apart(one));
         let several_names = others.iter().any(|other| other.subject != fact.subject);
         let matters = self.marked.contains(&all) || joined && several_names || two_apart;
         if told_apart {
@@ -178,8 +194,9 @@ impl<'a> Search<'a> {
             if several_names {
                 self.accept_names(&subject);
             }
-            // Another value also denies the one that is asked for.
-            if single && (others.len() > 1 || self.wanted.get(&all) == Some(&true)) {
+            // Even one value can deny another one that is asked for, or contradict
+            // itself in a second context.
+            if single {
                 for id in others.iter().filter_map(|other| other.value.thing()) {
                     self.accept_names(id);
                 }
@@ -202,6 +219,7 @@ impl<'a> Search<'a> {
             value: value.clone(),
         };
         let others = self.found.get(&opposite).cloned().unwrap_or_default();
+        self.steps += others.len();
         for other in others {
             if !self.fits(&fact.value, &other.value) {
                 continue;

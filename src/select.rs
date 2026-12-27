@@ -28,13 +28,18 @@ use crate::state::State;
 use crate::value::{Absence, Value};
 use crate::view::{Choice, Standing, View};
 
-/// Above this the search costs more than it saves.
-const MAX_STEPS: usize = 2_000_000;
+/// Above this the search costs more than it saves. In a small collection little can be
+/// saved, so the search may take the less time the less there is to evaluate.
+fn worthwhile(interpretations: usize) -> usize {
+    (20_000 + 200 * interpretations).min(2_000_000)
+}
 
 pub(crate) struct Selection {
     pub usable: BTreeSet<Id>,
     /// Reported statements the question or a rule looks at. `None` means all.
     pub reported: Option<BTreeSet<Id>>,
+    /// Those on which the answer can rest. `None` means all.
+    pub accepted: Option<HashSet<Id>>,
     /// Open choices among the selected interpretations.
     pub choices: Vec<Choice>,
     pub steps: usize,
@@ -46,13 +51,15 @@ impl Selection {
         Self {
             usable: whole.usable(),
             reported: None,
+            accepted: None,
             choices: whole.choices(),
             steps: 0,
         }
     }
 
     pub fn of(view: &View, question: &Question) -> Self {
-        Self::within(view, question, MAX_STEPS)
+        let limit = worthwhile(view.state().interpretations().count());
+        Self::within(view, question, limit)
     }
 
     fn within(view: &View, question: &Question, limit: usize) -> Self {
@@ -67,6 +74,7 @@ impl Selection {
         Self {
             usable: search.standing.usable(),
             reported: Some(search.reported),
+            accepted: Some(search.accepted),
             choices: search.standing.choices(),
             steps: search.steps,
         }
@@ -272,6 +280,8 @@ struct Search<'a> {
     apart_matters: HashSet<&'a Id>,
     /// Things of which every claim about their names is accepted.
     names_matter: HashSet<Id>,
+    /// Whether an open unit was met that matters. It stands for every context.
+    units_matter: bool,
     distinct: Vec<(&'a BTreeSet<Id>, Mark)>,
     asks_what_differs: bool,
 
@@ -320,6 +330,7 @@ impl<'a> Search<'a> {
             apart: HashMap::new(),
             apart_matters: HashSet::new(),
             names_matter: HashSet::new(),
+            units_matter: false,
             distinct: Vec::new(),
             asks_what_differs: false,
             disputable: disputable(state.index()).collect(),
