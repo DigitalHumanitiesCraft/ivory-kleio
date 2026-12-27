@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-09-05
+updated: 2026-12-27
 related: [project, specification, architecture, design, testing]
 ---
 
@@ -25,7 +25,7 @@ The website source is implemented under `site/`. Publication on GitHub Pages rem
 
 ## Content and navigation
 
-The entry page states document and software status, purpose, scope and the first experimental contract. It routes readers to the maintained specification.
+The entry page states document and software status, purpose and scope, and explains the temporal example. It routes readers to the maintained specification.
 
 | Section | Contents |
 |---|---|
@@ -60,7 +60,7 @@ A future executable browser demonstration will use the Rust operation through We
 - Narrow and wide layouts support readable text, usable tables and keyboard navigation.
 - Tutorials reproduce actual commands and results at a documented implementation revision.
 
-The build and link checks provide technical evidence. Visual and interaction review provide separate evidence. [Testing](testing.md) records how to run checks, and [Plan](plan.md) records the work position.
+The build and link checks provide technical evidence. Visual and interaction review provide separate evidence. [Testing](testing.md) records how to run checks, and [Plan](plan.md) lists the reviews still to be done.
 
 ## Publication
 

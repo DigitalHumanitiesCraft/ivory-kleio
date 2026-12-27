@@ -122,17 +122,17 @@ The program creates large invented collections in an existing folder and prints 
 |---|---|---|
 | Semantic examples and rejection | Written case table, exact error categories, source retention, schema failures and validation of direct Rust inputs | [temporal_contract.rs](../tests/temporal_contract.rs) |
 | Finite model comparison | Every nonempty subset and interval in fixed eight-year windows, checked against bitmasks or explicitly materialized sets | [model_space.rs](../tests/model_space.rs) |
-| Justified transformations | Alternative permutation preserves possibility and the supplied order; interval widening preserves permitted years; equal possibility sets retain distinct temporal forms | [model_space.rs](../tests/model_space.rs) |
+| Justified transformations | Alternative permutation preserves possibility and the supplied order. Interval widening preserves permitted years. Equal possibility sets retain distinct temporal forms | [model_space.rs](../tests/model_space.rs) |
 | Fixed file compatibility | Independently written expected results and frozen v1 input, checked before and after serialization | [reference_files.rs](../tests/reference_files.rs) |
 | Actual process and filesystem | Isolated execution, replay of saved data, output channels, invalid input and preservation of existing files | [cli.rs](../tests/cli.rs) |
 
-The model windows are 1–8, 1700–1707 and 9992–9999. Within each, all nonempty subsets and inclusive intervals are enumerated. Queries cover the window, available immediate neighbors and domain endpoints. Selected permutations are tested; the suite does not enumerate every ordering. Existing contract tests also query every year from 1 through 9999 for selected records. These finite checks do not establish behavior for every possible interpretation over the full domain.
+The model windows are 1–8, 1700–1707 and 9992–9999. Within each, all nonempty subsets and inclusive intervals are enumerated. Queries cover the window, available immediate neighbors and domain endpoints. Selected permutations are tested. The suite does not enumerate every ordering. Existing contract tests also query every year from 1 through 9999 for selected records. These finite checks do not establish behavior for every possible interpretation over the full domain.
 
-Expected positive outputs are compared as structured values. JSON formatting and object-key order are irrelevant. Existing input or destination files are compared byte-for-byte when the guarantee is that the program leaves them untouched. Operating-system error text is not asserted; declared semantic error categories are.
+Expected positive outputs are compared as structured values. JSON formatting and object-key order are irrelevant. Existing input or destination files are compared byte-for-byte when the guarantee is that the program leaves them untouched. The declared categories of errors are asserted, while the error text of the operating system is not.
 
 ## Regression references
 
-[temporal-results-v1.json](../tests/fixtures/temporal-results-v1.json) contains the complete independently authored report for the original case at 1705. [snapshot-v1-source-fidelity.json](../tests/fixtures/snapshot-v1-source-fidelity.json) freezes additional v1 input with unsorted alternatives, boundary years, Unicode and significant whitespace. The latter was introduced with this strategy; it is not evidence of an earlier software release.
+[temporal-results-v1.json](../tests/fixtures/temporal-results-v1.json) contains the complete independently authored report for the original case at 1705. [snapshot-v1-source-fidelity.json](../tests/fixtures/snapshot-v1-source-fidelity.json) freezes additional v1 input with unsorted alternatives, boundary years, Unicode and significant whitespace. The latter was introduced with this strategy. It is not evidence of an earlier software release.
 
 The test compares serialized data with the fixed input as well as comparing query results with fixed expectations. This prevents a writer and reader from passing by sharing the same lossy transformation. Input and output references must never be automatically regenerated from the production evaluator. A change to expected behavior needs its rationale in the owning contract and journal. A new version preserves earlier fixtures and either loads them under an explicit compatibility policy or rejects them by version.
 
@@ -145,15 +145,15 @@ cargo install cargo-mutants --version 27.1.0 --locked
 cargo mutants --no-shuffle --no-times --output target/mutation-audit
 ```
 
-[The configuration](../.cargo/mutants.toml) scopes automatic mutations to the library in `src/` and passes `--locked --offline` to Cargo. The standard error-source chaining method is excluded because it has no declared historical-semantic guarantee. Error display remains in scope because CLI tests depend on reported error categories. The tool mutates scratch copies; never run this audit with `--in-place`.
+[The configuration](../.cargo/mutants.toml) scopes automatic mutations to the library in `src/` and passes `--locked --offline` to Cargo. The standard error-source chaining method is excluded because it has no declared historical-semantic guarantee. Error display remains in scope because CLI tests depend on reported error categories. The tool mutates scratch copies. Never run this audit with `--in-place`.
 
-A caught mutant must compile and then fail a test. An unviable mutant that fails compilation supplies no detection evidence. A timeout is inconclusive and requires inspection. For a surviving mutation, determine whether it changes a promised behavior; add an independently grounded test for a real gap, or document why the mutation is equivalent or outside the contract. Do not assert a universal coverage percentage from this audit. Its generated mutation set does not cover every conceivable semantic defect.
+A caught mutant must compile and then fail a test. An unviable mutant that fails compilation supplies no detection evidence. A timeout is inconclusive and requires inspection. For a surviving mutation, determine whether it changes a promised behavior. Add an independently grounded test for a real gap, or document why the mutation is equivalent or outside the contract. Do not assert a universal coverage percentage from this audit. Its generated mutation set does not cover every conceivable semantic defect.
 
 ## Adding an operation
 
 Before implementation, extend the relevant operation specification with its requirement ID, source passage or explicit project rationale, input/context boundaries, result meaning and failure categories. State an example and a counterexample with independently determined outcomes. Identify the equivalence relation used by each test and justify proposed properties such as monotonicity or commutativity for that operation.
 
-Add bounded model comparison where finite enumeration is informative, fixed compatibility data when persistence changes, and process checks when the external interface changes. A discovered defect becomes a minimized permanent regression case. Update this document only when the procedure or evidence boundary changes; record observed results and unresolved findings in the journal. Future agent integration replays recorded proposals as test inputs. Fresh LLM responses cannot serve as deterministic expectations.
+Add bounded model comparison where finite enumeration is informative, fixed compatibility data when persistence changes, and process checks when the external interface changes. A discovered defect becomes a minimized permanent regression case. Update this document only when the procedure or evidence boundary changes. Record observed results and unresolved findings in the journal. Future agent integration replays recorded proposals as test inputs. Fresh LLM responses cannot serve as deterministic expectations.
 
 ## Requirement coverage and limits of the temporal model
 

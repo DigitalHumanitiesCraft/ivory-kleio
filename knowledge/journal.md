@@ -23,7 +23,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- Milestones M0 to M3 of the [plan](plan.md) are finished. M4 and later await the owner's agreement. For M5 the [agent interface](agent-interface-specification.md) is drafted and names three open decisions.
+- Milestones M0 to M3 of the [plan](plan.md) are finished. M4 and later await the owner's agreement. M5 is proposed as the next one. For it the [agent interface](agent-interface-specification.md) is drafted and names three open decisions, each with a proposal.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
 - Both conditions for giving up the selection need the owner's judgement, as the entry on indexes and selection explains. A realistic collection to judge the first one by is missing until M6.
 - Whoever has released alternatives for their own view cannot be bound by them again. The owner decides whether a later adoption should do that.
@@ -34,12 +34,19 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - Two sets of documents could be reduced, which deletes files and therefore needs the owner's agreement.
   - The [design](design.md) and the [website specification](website-specification.md) could become one document `website.md`. From the design it would take fonts, palette, form of the controls and the note that the interface for agents needs its own design. From the website specification it would take the table of sections, the rules for the temporal example and the list for acceptance.
   - The temporal experiment could be retired with its [specification](temporal-specification.md), code, tests and workflow, once its case passes as a case file of the kernel. Its version policy, its rule against silent repair and its equivalence relations would first move to the engine architecture and to [Testing](testing.md).
-- The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The preparation script renders several files of `knowledge/`. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
+- The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The preparation script renders several files of `knowledge/`. It leaves out the core model, the notation, the engine architecture and the agent interface, so readers of the website cannot open the documents of the prototype. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
 - This branch lacks that `_config.yml`. A merge with `main` conflicts in the index, the journal and the specification. The user stories of `main` and its journal entry of 2026-12-25 are carried over here, so in the specification and the journal the text of this branch can be kept. Before the merge the exclusion list needs `src/`, `tests/`, `cases/`, `examples/`, `scripts/`, the Cargo files and `rust-toolchain.toml`, because the branch build would otherwise publish them.
 - No scholar has reviewed the [core model](core-model.md) or the cases.
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-27 session closed
+
+- Trigger: the owner's order to curate and distil everything and to close cleanly.
+- Decided: nothing of M5 was begun, because the owner has not agreed to it.
+- Changed: remaining remarks of the review on wording and on the [website specification](website-specification.md) are worked in. Outdated statements about this prototype in the repository hist-info-model are corrected there. The remark that the acceptance of H05 asks for a text and not for behavior is left to the review of the requirements, because the requirements are not adopted.
+- Evidence: commit `ceabdb7` and the hosted checks of it on Linux and Windows, which passed together with the planted faults
 
 ### 2026-12-27 condensed the entries of 2026-09-05 to 2026-12-17
 

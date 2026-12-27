@@ -29,7 +29,7 @@ The dissertation establishes the existing conceptual foundation. The [requiremen
 
 Bibliographically inventory the Ivory blog and related works, then read all contributions relevant to historical information representation, processing and implementation in full. Record inclusion and exclusion reasons as the corpus expands. Follow references to earlier source-oriented processing, Kleio manuals and surviving implementations.
 
-Compare the development of concepts across publications. Existing summaries help locate evidence. Attributed requirements require inspection of the primary text. Each attributed claim requires the relevant source analysis. A proposed general baseline needs evidence for its actual scope; the existing dissertation-backed cases can be developed while other source reconstructions remain open. Small executable experiments can accompany reading as explicitly bounded hypotheses.
+Compare the development of concepts across publications. Existing summaries help locate evidence. Attributed requirements require inspection of the primary text. Each attributed claim requires the relevant source analysis. A proposed general baseline needs evidence for its actual scope. The existing dissertation-backed cases can be developed while other source reconstructions remain open. Small executable experiments can accompany reading as explicitly bounded hypotheses.
 
 ## Phenomena and their treatment
 
@@ -37,7 +37,7 @@ Distinguish intervals, exclusive alternatives, missingness, linguistic vagueness
 
 Investigate event time, validity time, source recording time, research decision time and system time as potentially different dimensions. Establish which dimensions a case needs and how they relate. These distinctions are inherited project questions, not a fully reconstructed taxonomy attributed to the primary corpus.
 
-For each operation, define what its inputs mean, which context it needs, its result vocabulary and how it composes with later operations. Preserve counterexamples involving dependent hypotheses or mutual exclusion. Independence, distributivity and ordinary equality semantics must be justified for the chosen model. A deterministic evaluator can retain uncertainty in its output; reproducible computation supplies no additional certainty about the historical event.
+For each operation, define what its inputs mean, which context it needs, its result vocabulary and how it composes with later operations. Preserve counterexamples involving dependent hypotheses or mutual exclusion. Independence, distributivity and ordinary equality semantics must be justified for the chosen model. A deterministic evaluator can retain uncertainty in its output. Reproducible computation supplies no additional certainty about the historical event.
 
 Before implementation, state expected cases and relevant equivalence relations independently of the evaluator. Finite model comparison can test an experimental formalization against a different representation. Its conclusion remains bounded by the generated models and declared assumptions. [Core model](core-model.md) owns the current prototype, [Temporal specification](temporal-specification.md) the earlier experiment, and [Testing](testing.md) owns how its claims are checked. A comparison with another system distinguishes what can be expressed at all, how convenient a dedicated construct is, how the work is organised and what execution costs. Fixed test expectations change only after the underlying interpretation or contract has been reviewed and the reason recorded.
 
@@ -65,7 +65,7 @@ Distinguish the original publication from later access copies. A local acquisiti
 
 The basic information unit, compatibility of uncertainty calculi, dependencies between interpretations and meaning of conditional execution remain open. Neither a factoid model nor a graph representation determines the answer in advance.
 
-The 2020 record needs completion. The 2018 contribution, graph presentation and Kleio documentation need direct primary analysis. The dissertation has been read through its substantive chapters for the common requirement mapping. Remaining historical fixture work concerns exact source acquisition and declared operations, rather than repeating the conceptual foundation. The dissertation reading and its integration are recorded in the source inventory; other corpus reading states remain unchanged.
+The 2020 record needs completion. The 2018 contribution, graph presentation and Kleio documentation need direct primary analysis. The dissertation has been read through its substantive chapters for the common requirement mapping. Remaining historical fixture work concerns exact source acquisition and declared operations, rather than repeating the conceptual foundation. The dissertation reading and its integration are recorded in the source inventory. Other corpus reading states remain unchanged.
 
 ## Comparative evaluation
 
