@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::ExitCode;
 
-use ivory_kleio::answer::ask;
+use ivory_kleio::answer::{ask, ask_everything};
 use ivory_kleio::index::{Pattern, Use};
 use ivory_kleio::record::{Claim, Id, Statement, Verdict};
 use ivory_kleio::script;
@@ -19,6 +19,7 @@ const USAGE: &str = "Usage:
   ivory load SCRIPT DATABASE                 create a database from the records of a script
   ivory log DATABASE                         list the revisions
   ivory ask DATABASE QUESTION [--at N] [--as AGENT] [--without INTERPRETATION] [--effort]
+      --everything                           evaluate the whole database, to check an answer
   ivory verify DATABASE                      check every byte and every record of a database
   ivory export DATABASE                      write all records in the notation
   ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
@@ -91,7 +92,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
         ["ask", database, question, options @ ..] => {
             let store = open(database)?;
             let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
-            let (mut without, mut effort) = (BTreeSet::new(), false);
+            let (mut without, mut effort, mut everything) = (BTreeSet::new(), false, false);
             let mut options = options.iter();
             while let Some(option) = options.next() {
                 let mut value = || options.next().ok_or(USAGE);
@@ -102,6 +103,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                         without.insert(Id::from(*value()?));
                     }
                     "--effort" => effort = true,
+                    "--everything" => everything = true,
                     _ => return Err(USAGE.into()),
                 }
             }
@@ -113,7 +115,12 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                 &earlier
             };
             let view = View::without(state, &perspective, &without);
-            let answer = ask(&view, &parse_question(question)?)?;
+            let question = parse_question(question)?;
+            let answer = if everything {
+                ask_everything(&view, &question)?
+            } else {
+                ask(&view, &question)?
+            };
             print!("{}", show_answer(&answer, true));
             if effort {
                 let took = answer.effort;

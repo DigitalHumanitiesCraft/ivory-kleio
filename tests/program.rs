@@ -56,6 +56,23 @@ fn a_loaded_database_answers_and_explains() {
 }
 
 #[test]
+fn an_answer_can_be_checked_against_the_whole_database() {
+    let folder = tempdir().unwrap();
+    let file = folder.path().join("db");
+    let file = file.to_str().unwrap();
+    text(&["load", &case(), file]);
+    let question = "find ?when where johann_meier died ?when";
+    let some = text(&["ask", file, question, "--effort"]);
+    let all = text(&["ask", file, question, "--effort", "--everything"]);
+    let split = |text: &str| {
+        let (answer, effort) = text.split_once("effort:").unwrap();
+        (answer.to_string(), effort.to_string())
+    };
+    assert_eq!(split(&some).0, split(&all).0);
+    assert_ne!(split(&some).1, split(&all).1);
+}
+
+#[test]
 fn statements_and_what_rests_on_a_record_are_found() {
     let folder = tempdir().unwrap();
     let file = folder.path().join("db");

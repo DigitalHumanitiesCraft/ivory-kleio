@@ -1456,10 +1456,7 @@ impl Model<'_> {
             }
             let subject = self.term(subject, row);
             // Of a number or a date nothing is recorded, completely or not.
-            if subject
-                .as_ref()
-                .is_some_and(|one| !matches!(one, Value::Thing(_)))
-            {
+            if !matches!(subject, None | Some(Value::Thing(_))) {
                 return None;
             }
             // A variable used twice covers only what is the same in both places.

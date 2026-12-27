@@ -376,6 +376,40 @@ claim N by A assumed because "g"
   not c r a"#,
         "find ?y where a p ?y",
     ),
+    // The same, where only a rule says which unit it looks for.
+    (
+        r#"claim I1 by A assumed because "g"
+  u1 is u2
+claim I2 by A assumed because "g"
+  a s b
+choice C by A one of I1, I2 because "g"
+claim R by A assumed because "g"
+  ?x r h if ?x n ?v [u1]
+claim F by A assumed because "g"
+  f n 3 [u2]
+claim N by A assumed because "g"
+  not f r h"#,
+        "find ?y where a s ?y",
+    ),
+    // One of two contexts belongs to a wider one, which does not overlap with the other.
+    (
+        r#"context c3 "c" in c1
+claim I1 by A assumed because "g"
+  a p b within c3
+claim I2 by A assumed because "g"
+  b q d within c2
+claim I3 by A assumed because "g"
+  disjoint c1, c2"#,
+        "find ?z where a p ?y, ?y q ?z",
+    ),
+    // Of a number nothing can be recorded, completely or not.
+    (
+        r#"claim I1 by A assumed because "g"
+  complete ?x r ?y
+claim I2 by A assumed because "g"
+  a p 4"#,
+        "find ?n where a p ?z, ?n := count ?w of (?z r ?w)",
+    ),
     // A unit has two names.
     (
         r#"claim I1 by A assumed because "g"

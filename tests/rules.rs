@@ -2051,7 +2051,7 @@ claim Value by A from t because "g"
   a p 4
 commit "all"
 ask "of the number" at "all"
-  find ?n where a p ?z, ?n := count ?w of (?z r ?w)
+  find ?n where ?n := count ?y of (?y p ?z, ?m := count ?w of (?z r ?w), ?m >= 1)
   -> always: nothing
 ask "of the thing" at "all"
   find ?n where ?n := count ?w of (a r ?w)

@@ -126,9 +126,9 @@ FAULTS = [
     Fault(
         "a complete record denies something of a number",
         "src/evaluate.rs",
-        "subject.as_ref().is_some_and(|one| !matches!(one, Value::Thing(_)))",
-        "false",
-        "rules",
+        "if !matches!(subject, None | Some(Value::Thing(_))) {",
+        "if false {",
+        "selection",
     ),
     Fault(
         "a disputed second name of a unit is not followed",
