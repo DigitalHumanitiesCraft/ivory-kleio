@@ -14,6 +14,7 @@ export const documents = [
   { source: 'research-artefacts/cases/agent-interpretation.md', slug: 'agent-case', title: 'Agent interpretation case', description: 'A proposed scholarly workflow separating generation, validation and adoption.' },
   { source: 'research-artefacts/reading-notes/initial-source-record.md', slug: 'initial-reading', title: 'Initial reading record', description: 'The source evidence available during project formulation.' },
   { source: 'research-artefacts/reading-notes/thaller-2020-vagueness.md', slug: 'vagueness-reading', title: 'Vagueness and uncertainty', description: 'Partial reading record for the 2020 Ivory contribution.' },
+  { source: 'research-artefacts/reading-notes/database-techniques.md', slug: 'database-reading', title: 'Database techniques', description: 'Partial reading record of works on provenance, uncertainty and incremental evaluation.' },
   { source: 'CONTRIBUTING.md', slug: 'contributing', title: 'Contributing', description: 'Contribute source analysis, formal operations, cases and documentation.' },
   { source: 'source-material/README.md', slug: 'source-material', title: 'Source acquisition', description: 'Source representation, acquisition and reuse conventions.' },
 ];

@@ -64,6 +64,8 @@ Two agents who did not know the reasoning of the author then read the code. The 
 
 The other one judged the architecture and advised against a rebuild. Its proposals stand under Open.
 
+The website could not be built since the reading note on database techniques was added, because the content map did not name it. The map is corrected. Type check, content tests and pages pass locally, while the search index could not be built, because the local installation lacks the program for it.
+
 The same collections were measured on one computer with both versions, once each. Asking takes the same time, because the evaluation is unchanged.
 
 | Collection | SQLite: stored, opened, size | Native file |
