@@ -32,11 +32,18 @@ claim R1 by Editor from S1.a because "The court book begins the year on 25 March
 claim R2 by Editor from S1.a, S4.a because "In this year means the current year of the book up to the day of the entry"
   entry date 1346-02-20 @court
   fire date 1346..1346-02-20 @court
+claim R4 by Editor from S3.a because "In modern reckoning"
+  Adolf succession 1342-12-01 @modern
+claim Clause by Editor from S2.a because "A 3 November, in the fifth year of rule. The range covers every year in question"
+  charter date 1342-11-03 | 1343-11-03 | 1344-11-03 | 1345-11-03 | 1346-11-03 | 1347-11-03 | 1348-11-03 | 1349-11-03 @modern
+  charter year_of_rule 5
+claim Years by Editor assumed because "The first year of rule begins when the counting begins"
+  charter date span(?s + (?n - 1) [year], ?s + ?n [year] - 1 [day]) if charter year_of_rule ?n, charter counted_from ?s
 claim R5 by A from S2.a, S3.a because "Years of rule counted by calendar years, 1342 as the first"
-  charter date 1346-11-03 @modern
+  charter counted_from 1342-01-01 @modern
   charter years_counted "by calendar year"
 claim R6 by B from S2.a, S3.a because "Years of rule counted from the anniversary of succession"
-  charter date 1347-11-03 @modern
+  charter counted_from ?s if Adolf succession ?s
   charter years_counted "from the succession"
 choice Rule by Editor one of R5, R6 because "Two ways of counting years of rule"
 claim R7 by A from S2.a, S4.a because "The hall of the charter is the hall that later burned"
@@ -71,6 +78,17 @@ commit "R1 replaced"
 ask "1. When was the entry written?" at "S1 to S5"
   find ?d where entry date ?d
   -> always: ?d = 1347-02-20 because R1 R2
+ask "1. In which span does the entry place the fire?" at "S1 to S5" without R5, R6, R7, R8, Inclusive, Exclusive
+  find ?d where fire date ?d
+  -> always: ?d = 1346-03-25..1347-02-20 because R1 R2
+ask "The date of the charter" at "S1 to S5"
+  find ?d where charter date ?d
+  -> R5: ?d = 1346-11-03
+  -> R6: ?d = 1347-11-03
+ask "2. On which days, from the entry and the register alone?" at "S1 to S5" without R5, R6, R7, R8
+  find ?d where fire date ?d
+  -> Inclusive: ?d = 1346-06-03 | 1346-11-10 | 1347-01-12
+  -> Exclusive: ?d = 1346-06-02 | 1346-11-09 | 1347-01-11
 ask "2. When was the fire?" at "S1 to S5"
   find ?d where fire date ?d
   -> R5 + R7 + Inclusive: ?d = 1346-11-10 | 1347-01-12
@@ -79,7 +97,7 @@ ask "2. When was the fire?" at "S1 to S5"
   -> R5 + R8 + Exclusive: ?d = 1346-06-02
   -> R6 + R8 + Inclusive: ?d = 1346-06-03 | 1346-11-10 | 1347-01-12
   -> R6 + R8 + Exclusive: ?d = 1346-06-02 | 1346-11-09 | 1347-01-11
-  -> contradiction: Days Modern R1 R2 R6 R7
+  -> contradiction: Clause Days Modern R1 R2 R4 R6 R7 Years
 ask "3. Which way of counting follows if the hall of the charter burned later?" at "S1 to S5"
   find ?years, ?hall where charter years_counted ?years, charter hall ?hall
   -> R5 + R7: ?years = "by calendar year", ?hall = "before the fire"
@@ -95,6 +113,13 @@ ask "4. The same with the readings of the charter" at "S6"
   -> R5 + R8: ?years = "by calendar year", ?hall = "rebuilt", ?d = 1346-06-02
   -> R6 + Inclusive: ?years = "from the succession", ?hall = "rebuilt", ?d = 1346-11-10 | 1347-01-12
   -> R6 + Exclusive: ?years = "from the succession", ?hall = "rebuilt", ?d = 1346-06-02
+# Without the register nothing contradicts. With it no date can be given for the fire.
+ask "5. When was the entry written, if the year began on 1 January?" at "R1 replaced" without R10
+  find ?d where entry date ?d
+  -> always: ?d = 1346-02-20 because R1b R2
+ask "5. In which span does the entry then place the fire?" at "R1 replaced" without R10, R5, R6, R7, R8, Inclusive, Exclusive, Friday
+  find ?d where fire date ?d
+  -> always: ?d = 1346-01-01..1346-02-20 because R1b R2
 ask "5. When was the fire, if the year began on 1 January?" at "R1 replaced"
   find ?d where fire date ?d
   -> contradiction: Days Exclusive Modern R10 R1b R2

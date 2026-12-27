@@ -3,6 +3,7 @@
 on 2026-12-27
 agent Editor person "The editor"
 agent Brenn person "Scholar Brenn"
+agent Iwen person "Scholar Iwen"
 agent Tolm person "Excavator Tolm"
 
 source S1 synthetic "Inscription on a statue base from Tarvena"
@@ -19,6 +20,7 @@ source S3 synthetic "Town law of year 20"
 claim Gap by Editor from S1.gap because "Room for 5 letters, give or take one"
   gap letters 4..6
   single letters
+  complete gap preserved ?letters
 claim List by Editor from S2.12, S2.27, S2.31 because "Varro holds office in these years only"
   CELSO letters 5
   CELSO year 12
@@ -43,15 +45,31 @@ claim Decree by Editor from S1.2 because "decreto decurionum"
 choice Abbreviation by Editor one of Gift, Decree because "No other expansion is considered"
 claim R3 by Editor from S3.a because "No decree was possible before year 20"
   not statue abbreviation decree if statue year ?y, ?y < 20
+
+# R4 and R5 are the published readings of two scholars. Each adopts one pair of the picks above.
+adopt Gap by Brenn because "Evidence"
+adopt List by Brenn because "Evidence"
+adopt Fits by Brenn because "Rule"
+adopt Celso by Brenn because "R4"
+adopt Gift by Brenn because "R4"
+adopt Gap by Iwen because "Evidence"
+adopt List by Iwen because "Evidence"
+adopt Fits by Iwen because "Rule"
+adopt Nerva by Iwen because "R5"
+adopt Decree by Iwen because "R5"
 commit "S1 to S3"
 
 source S4 synthetic "Small stone fragment"
   S4.a "whole text" wording "SO"
 claim R6 by Tolm from S4.a because "The fragment joins the break directly before ET"
   gap ends_in "SO"
+  gap preserved "SO"
 claim Endings by Editor assumed because "Last letters of the three names"
-  not gap name NERVA if gap ends_in "SO"
-  not gap name POSTVMIANO if gap ends_in "SO"
+  single ends_in
+  CELSO ends_in "SO"
+  NERVA ends_in "VA"
+  POSTVMIANO ends_in "NO"
+  gap ends_in ?e if gap name ?name, ?name ends_in ?e
 commit "S4"
 withdraw R6 by Tolm because "The laboratory reports a different marble"
 commit "laboratory"
@@ -61,11 +79,38 @@ ask "1. Which complete readings are possible?" at "S1 to S3"
   -> Celso: ?name = CELSO, ?dd = gift, ?year = 12
   -> Nerva + Gift: ?name = NERVA, ?dd = gift, ?year = 27
   -> Nerva + Decree: ?name = NERVA, ?dd = decree, ?year = 27
+ask "The reading of Brenn" at "S1 to S3" as Brenn
+  find ?name, ?dd, ?year where gap name ?name, statue abbreviation ?dd, statue year ?year
+  -> always: ?name = CELSO, ?dd = gift, ?year = 12
+ask "The reading of Iwen" at "S1 to S3" as Iwen
+  find ?name, ?dd, ?year where gap name ?name, statue abbreviation ?dd, statue year ?year
+  -> always: ?name = NERVA, ?dd = decree, ?year = 27
+ask "2. Was there a council decree?" at "S1 to S3"
+  whether statue abbreviation decree
+  -> Celso: denied
+  -> Nerva + Gift: nothing
+  -> Nerva + Decree: yes
+ask "2. If there was one, in which year was the statue set up?" at "S1 to S3"
+  find ?year where statue abbreviation decree, statue year ?year
+  -> Celso: no ?year = 12 because Celso Fits List R3
+  -> Nerva + Gift: nothing
+  -> Nerva + Decree: ?year = 27
 ask "3. Which reading remains?" at "S4"
   find ?name, ?dd, ?year where gap name ?name, statue abbreviation ?dd, statue year ?year
   -> always: ?name = CELSO, ?dd = gift, ?year = 12
+# The name is a reading, the letters are what the stone shows.
+ask "3. Which letters of the name are on the stone?" at "S4"
+  find ?letters where gap preserved ?letters
+  -> always: ?letters = "SO" because R6
+ask "3. Was there a council decree?" at "S4"
+  whether statue abbreviation decree
+  -> always: denied because Celso Fits List R3
+  -> contradiction: Endings Nerva R6
 ask "4. The same after the fragment is rejected" at "laboratory"
-  find ?name, ?dd where gap name ?name, statue abbreviation ?dd
-  -> Celso + Gift: ?name = CELSO, ?dd = gift
-  -> Nerva + Gift: ?name = NERVA, ?dd = gift
-  -> Nerva + Decree: ?name = NERVA, ?dd = decree
+  find ?name, ?dd, ?year where gap name ?name, statue abbreviation ?dd, statue year ?year
+  -> Celso: ?name = CELSO, ?dd = gift, ?year = 12
+  -> Nerva + Gift: ?name = NERVA, ?dd = gift, ?year = 27
+  -> Nerva + Decree: ?name = NERVA, ?dd = decree, ?year = 27
+ask "4. Is S O still on the stone?" at "laboratory"
+  whether gap preserved "SO"
+  -> always: denied because Gap

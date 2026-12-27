@@ -130,6 +130,7 @@ ask "3. Which village is meant by Lipa or Lypa?" at "S8"
   -> always: ?year = 1478, ?v = N; ?year = 1502, ?v = O
 ask "4. When and where can the letter have been written?" at "S8"
   find ?v, ?d where letter place ?v, letter date ?d
+# How many of these years qualify depends on when the village was abandoned.
   -> At_O: ?v = O, ?d = 1449-07-24 | 1450-07-24 | 1451-07-24 | 1452-07-24 | 1453-07-24 | 1454-07-24
   -> At_N: ?v = N, ?d = 1471-07-24 | 1472-07-24 | 1473-07-24 | 1474-07-24
 ask "4. Can it have been written between 24 July 1455 and 24 July 1470?" at "S8"

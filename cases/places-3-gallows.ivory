@@ -23,6 +23,8 @@ claim W2 by Editor assumed because "A stated half mile is accurate to within 10 
   single position
   gallows position ?start + ?rods * ?rod / 2 * 0.9..1.1 if
     letter mile ?mile, ?mile rods ?rods, rod length ?rod, letter church ?church, ?church position ?start
+claim Written by Editor assumed because "A letter is written in one year"
+  single year
 claim Miles by Editor from S2.a, S3.a because "The two miles in use"
   land_mile rods 4000
   small_mile rods 3000
@@ -36,8 +38,10 @@ claim R2 by Editor from S1.a because "The writer uses the small mile"
 choice Mile by Editor one of R1, R2 because "Only two miles were in use"
 claim R3 by Editor from S1.a, S4.a because "Written before the fire of 1601"
   letter church old_church
+  letter year ..1601
 claim R4 by Editor from S1.a, S4.a because "Written in or after 1604"
   letter church new_church
+  letter year 1604..
 choice Church by Editor one of R3, R4 because "No letter names a church between 1601 and 1604"
 claim R5 by Editor from S1.a, S5.a because "Beyond the brook, which has not changed its course"
   gallows position 3150.. [m]
@@ -51,9 +55,8 @@ commit "S6"
 
 source S7 synthetic "Cover of the letter"
   S7.a "date" wording "1595"
-claim R7 by Editor from S7.a given R3 because "In 1595 the old church was standing"
-  letter written_before_fire "yes"
-withdraw R4 by Editor because "The cover is dated 1595"
+claim R7 by Editor from S7.a because "The cover is dated 1595"
+  letter year 1595
 commit "S7"
 
 withdraw R6 by Editor because "The pits belong to a barn"
@@ -72,6 +75,7 @@ ask "2. Which mile and which church did the writer mean?" at "S6"
 ask "3. Which mile did the writer use?" at "S7"
   find ?mile where letter mile ?mile
   -> always: ?mile = land_mile
+  -> contradiction: R4 R7 Written
 ask "4. What remains when the excavation is rejected?" at "S6 rejected"
   find ?mile, ?where where letter mile ?mile, gallows position ?where
   -> always: ?mile = land_mile, ?where = 3375..4125 [m]

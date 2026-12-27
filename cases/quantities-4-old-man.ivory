@@ -74,6 +74,7 @@ source S6 synthetic "Second half of the list of householders"
   S6.a "Ruedl" wording "Hanns Ruedl der jung."
   S6.b "whole text" feature "No other surname from the first half appears again."
 withdraw R3 by Editor because "Two men of the name are known, so its ground is gone"
+# This says more than the description, where S6 only supports R5 for Ruedl.
 claim Namesakes by Editor from S4.a, S6.a because "Two entries of one list. The younger is marked as such, so alt marks the elder"
   young_ruedl marked "der jung"
   list_ruedl elder_of young_ruedl

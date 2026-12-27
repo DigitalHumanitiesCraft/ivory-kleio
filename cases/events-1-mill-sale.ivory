@@ -38,12 +38,9 @@ claim R8 by A from S1.people because "He sealed on request"
   sale sealer Burkart
 claim People by A from S1.sale, S1.people because "Different names with different roles in one document"
   distinct Cunrat, Adelheit, Ulrich, Haintz, Peter, Burkart
-claim Roles by A assumed because "These are the roles in which persons take part"
-  ?e person ?p if ?e seller ?p
-  ?e person ?p if ?e consent ?p
-  ?e person ?p if ?e guarantor ?p
-  ?e person ?p if ?e witness ?p
-  ?e person ?p if ?e sealer ?p
+reported Complaint sale_complaint buyer Ulrich
+claim Said by A from S3.a because "Whether or not it is true, she said so in court"
+  Adelheit said Complaint
 claim Paid by A from S1.sale, S2.a because "Agreed price and recorded payment are different things"
   sale agreed_price 40 [lb]
   sale paid_to_seller 36 [lb]
@@ -67,6 +64,9 @@ ask "1. Who bought the mill?" at "after"
 ask "1. Who bought the mill that the complaint speaks of?" at "after"
   find ?who where sale_complaint buyer ?who
   -> always: ?who = hospital
+ask "1. Whom did Adelheit name as the buyer?" at "after"
+  find ?who where Adelheit said ?what, ?what reports_property "buyer", ?what reports_value ?who
+  -> always: ?who = Ulrich because Said
 ask "2. Did Adelheit consent?" at "before"
   whether sale consent Adelheit
   -> R5: yes
@@ -78,3 +78,9 @@ ask "2. Did Adelheit consent?" at "after"
 ask "4. What was agreed, and what was paid?" at "after"
   find ?agreed, ?paid where sale agreed_price ?agreed, sale paid_to_seller ?paid
   -> always: ?agreed = 40 [lb], ?paid = 36 [lb]
+ask "4. How much more was agreed than is recorded as paid?" at "after"
+  find ?rest where sale agreed_price ?agreed [lb], sale paid_to_seller ?paid [lb], ?rest := ?agreed - ?paid
+  -> always: ?rest = 4 because Paid
+ask "4. Was the full price paid?" at "after"
+  whether sale agreed_price ?agreed, sale paid_to_seller ?agreed
+  -> always: nothing

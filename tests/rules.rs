@@ -992,6 +992,21 @@ ask "all" at "all"
     }
 }
 
+/// The number of ways named is limited. One that is not named still counts for
+/// someone who accepts it.
+#[test]
+fn a_way_that_is_no_longer_named_still_counts() {
+    let mut script = String::new();
+    for i in 0..40 {
+        script += &format!("claim R{i:02} by A from t because \"g\"\n  x kind mill\n");
+    }
+    script += "adopt R39 by A because \"g\"\ncommit \"all\"\n";
+    script +=
+        "ask \"adopted\" at \"all\" as A\n  whether x kind mill\n  -> always: yes because R39\n";
+    script += "ask \"all\" at \"all\"\n  whether x kind mill\n  -> always: yes\n";
+    holds(&script);
+}
+
 /// Two names for the holder of one office are no contradiction as long as nobody
 /// says that they belong to two people.
 #[test]
@@ -1643,8 +1658,10 @@ fn a_single_value_excludes_every_other() {
 claim R1 by A from t because "g"
   x age 5
   y age 1..9
+  x rank 1 within law
   x owner anna
 claim R2 by A assumed because "g"
+  single rank
   single age
   single owner
   not anna is bert
@@ -1652,6 +1669,9 @@ commit "all"
 ask "another number" at "all"
   whether x age 6
   -> always: denied because R1 R2
+ask "only in one law" at "all"
+  whether x rank 2
+  -> always: denied within law because R1 R2
 ask "outside the range" at "all"
   whether y age 12
   -> always: denied because R1 R2

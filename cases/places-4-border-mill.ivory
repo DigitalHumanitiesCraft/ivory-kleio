@@ -6,6 +6,7 @@ on 2026-12-27
 agent Editor person "The editor"
 agent Grafenberg_side person "The County of Grafenberg in 1563"
 agent Abbey_side person "The Abbey of St Olai in 1563"
+context y1559 "1559"
 context before_1570 "1560 to 1 May 1570"
 context after_1570 "From 1 May 1570"
 context y1561 "1561" in before_1570
@@ -48,9 +49,11 @@ claim R1 by Editor from S1.a, S7.a because "The border of 1560 stood until the e
 claim R2 by Editor from S2.a because "The miller is a parishioner"
   mill parish Holm_parish within y1561
 claim R3 by Editor from S4.a because "Ground rent, the ground being the hospital's own"
-  mill ground_owner hospital_at_Tarn
+  mill ground_owner hospital_at_Tarn within y1559
 claim Parish_unchanged by Editor from S7.a given R2 because "Assumed for later years, the exchange leaves every other right as it was"
   mill parish Holm_parish
+claim Ground_unchanged by Editor from S7.a given R3 because "Assumed for later years, the exchange leaves every other right as it was"
+  mill ground_owner hospital_at_Tarn
 # Not covered: that R4 is only probable before S6. A claim has no grade, so the answer
 # under R5b looks the same before and after S6, apart from its grounds.
 claim R4 by Editor from S5.a because "He lay dead in the stable. Probable only, he may have been moved"
@@ -87,7 +90,7 @@ ask "1. By right: high justice, parish and ground" at "after S6"
   find ?hearth, ?stable, ?parish, ?ground where
     hearth high_justice ?hearth within y1565, stable high_justice ?stable within y1565,
     mill parish ?parish within y1565, mill ground_owner ?ground within y1565
-  -> always: ?hearth = Grafenberg, ?stable = Abbey, ?parish = Holm_parish, ?ground = hospital_at_Tarn because Parish_unchanged R1 R2 R3
+  -> always: ?hearth = Grafenberg, ?stable = Abbey, ?parish = Holm_parish, ?ground = hospital_at_Tarn because Ground_unchanged Parish_unchanged R1 R2 R3
 ask "1. Low justice over the mill or a part of it" at "after S6"
   find ?part, ?who where ?part part_of mill, ?part low_justice ?who within y1565
   -> always: nothing
