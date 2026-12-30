@@ -43,6 +43,20 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Claim evidence in answers
+
+The [product goal](plan.md#target-state) requires a finding to be traceable to the operations used. An interpretation could contain two conversion rules and its ID alone did not say which one supplied a value. The [version 2 report](notation.md#follow-a-derivation) gives one witness for each displayed set of grounds and for each combination of readings. The witness identifies the statements, rules, constraints and reported content used. The existing interpretation records link these to their authors, premises and source traces. The author of a rule and the requester of a calculation can differ. The database format is unchanged.
+
+In the complete Regesta database, the locality for I.4966 has two paths. One uses claim 0 of `Link.I.4966.R.1830` and claim 12 of `Read.R.1830`. The other uses the same positions for R.1831. Both links presuppose `Read.I.4966`. The register reading supplies no separate locality statement. The [earlier revision experiment](#2026-12-30-questions-across-revisions) shows why the value can survive the loss of one of these paths.
+
+Review exposed two roles that a list of IDs conflated. A broad range can supply the context for a narrower value. A possible counterexample can weaken a denial based on a complete record. An initial implementation could borrow the first ground of an earlier condition or omit a qualification when the same input already supplied a value. Both failures were reproduced. The [tests](../tests/witnesses.rs) now require the qualifying evidence to be identified independently of the order of conditions.
+
+The executable saved before the change at `ed7569b` generated 469 version 1 reports at the catalogue revisions, including two refusals. The new reader reproduced every original field. This tests backward compatibility on those questions. Version 1 cannot reconstruct a recorded claim position. The new witnesses leave intermediate variable bindings, execution order, alternative proofs of identical grounds and claim positions for contradictions and gaps outside their scope.
+
+The [register check](testing.md#complete-delivery) compared 151,064 reports before and after the withdrawal of the 12 links to UID 134544. It checked direct claim positions against the field order in the original CSVs for every displayed ground. The impact remained confined to 24 questions. Repeating the 960 generated sequences described below gave 90,460 reports identical to fresh queries, including witnesses. These comparisons do not assess the historical validity of the interpretations.
+
+The local Linux run on WSL passed formatting, Clippy, 198 Rust tests and the temporal round trip. All 61 planted faults were detected. Ruff and the website tests, build and link checks passed. Native Windows execution of the kernel and hosted workflows remain unobserved.
+
 ### 2026-12-30 Questions across revisions
 
 The [session](notation.md#keep-questions-open) updates named questions after each confirmed edit. M4 tests whether the engine can keep an answer without repeating the exact evaluation and whether a researcher sees the loss of one of several grounds. The [complete delivery](testing.md#complete-delivery) remained the source of the historical test.

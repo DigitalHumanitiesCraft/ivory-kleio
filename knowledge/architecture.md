@@ -64,7 +64,7 @@ Invalid input, unsupported or undefined operations, absent evidence and valid re
 | `select` | Collects what can affect a question with the help of the indexes |
 | `session` | Owns an open store and keeps the inputs and results of named questions in memory. It checks dependencies after a confirmed commit and renders evidence at the current revision. |
 | `answer` | What matters for a question, the combinations of alternatives, and their summary |
-| `evidence` | Resolve reported grounds to their records, preserve the request and compare a saved report with a fresh evaluation |
+| `evidence` | Resolve grounds and [derivation witnesses](notation.md#follow-a-derivation) to their records, preserve the request and compare a saved report with a fresh evaluation |
 | `revision` | Check an append against the open revision and compare two answers in the same perspective |
 | `extent`, `calendar`, `value` | Sets of possible numbers, day numbers and values |
 | `text`, `script` | The notation, and files with records, questions and expected answers |
@@ -72,6 +72,8 @@ Invalid input, unsupported or undefined operations, absent evidence and valid re
 Evaluation derives facts by applying every rule until nothing changes. Rules that count, or that conclude from what a complete record lacks, wait until everything they look at has been derived, and a rule that would count its own result is refused. Each fact keeps the smallest sets of interpretations that lead to it, as in the assumption-based system of de Kleer (1986), described in the [reading note](../research-artefacts/reading-notes/database-techniques.md).
 
 A question is evaluated on the interpretations that `select` has collected for it, and in two passes. The first one replaces every number and date by an unknown one, keeps the units that are recorded, and takes all alternatives together. It decides which interpretations and alternatives can matter, and is meant to err only by including too many. The exact pass then runs once for each combination of the alternatives that matter. The number of combinations is limited, and a question that exceeds the limit is refused.
+
+The exact pass pairs each set of grounds with one witness. Conjunction combines the contributing claim positions and reported statements. Disjunction retains one witness for each surviving set of grounds. A count or sum keeps the witness of the selected contribution for each item. A change of witness alone does not extend the fixed point of recursive evaluation. Grouping by value preserves the witnesses under their respective combinations. They are computed in memory and leave the file format unchanged.
 
 A database is one file. [Engine architecture](engine-architecture.md#log) describes its layout, the order of writing and what is accepted on opening. Conclusions are never stored. On opening, the program reads all records, checks them again and builds the indexes, and afterwards it holds everything in memory. A commit changes this state in place. If it is refused, the state is built again from the commits before it. Damage is reported without repair. The program locks the file while it has it open, so that two programs cannot read it at the same time either.
 

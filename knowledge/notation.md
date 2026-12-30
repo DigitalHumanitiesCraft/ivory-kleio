@@ -39,9 +39,22 @@ The machine interpretation `Read.NAME.2` asserts membership and exposes each non
 | `ivory append DB SCRIPT --at N` | Add one commit to the current revision N. Refuse stale input, questions or multiple commits. |
 | `ivory compare DB FROM TO QUESTION [--as AGENT]` | Evaluate twice. Return both reports and the differences described below. |
 
-Read each finding's `grounds` as alternatives. All interpretation IDs within one set are needed together. Follow their premises, traces, assumptions and agents. For a merged outcome, `by_combination[i]` records the grounds under `combinations[i]`. A single combination uses the finding's own grounds. `grounds_truncated` flags a shortened list. Reported speech can be queried without anyone endorsing its content. A bare reported statement has no attributed witness in the record. Operations list the expressions in questions and rules. They do not establish that every candidate rule fired.
+Read each finding's `grounds` as alternatives. All interpretation IDs within one set are needed together. Follow their premises, traces, assumptions and agents. For a merged outcome, `by_combination[i]` records the grounds under `combinations[i]`. A single combination uses the finding's own grounds. `grounds_truncated` flags a shortened list. Reported speech can be queried without anyone endorsing its content. A bare reported statement has no attributed speaker in the record.
 
 In a comparison, `findings` tests the union of answers. For findings present on both sides, `supports` compares the displayed grounds and `conditional_supports` their assignment to combinations. A matching truncated prefix gives `null` if no other difference settles the comparison. `alternatives` compares the combinations and their outcomes, `choice_records` the choices and releases shown in the reports. Gaps, conflicts and relevant interpretations have separate fields. A refused side makes substantive comparisons unavailable. A query refusal has exit code 2 and a JSON reason in JSON mode. File and command errors go to standard error.
+
+### Follow a derivation
+
+Version 2 of the answer report pairs each `grounds[i]` with `witnesses[i]`. The latter records one derivation for that set of grounds. Open the corresponding branch in `by_combination` to check a particular reading.
+
+1. Follow each pair `[id, n]` in `claims` to `interpretations[id].claims[n]`. Positions start at zero. The claim text gives the statement, rule or constraint used. A rule lists the operations written in its conditions and conclusion. The question has its own list of operations.
+2. Follow `interpretations[id].agent` to the author. A premise can explain why a reading is available without any of its own claims being evaluated for this result. Follow `premises` and `traces` separately.
+3. Read `reported` as IDs of statements used as reported content. The witness of a derivation is a record of the computation. It gives no assurance that anyone witnessed the historical event.
+4. If present, `qualified_by` identifies additional inputs that limit the scope of a value or the certainty of a denial. One statement can supply a value and also weaken a denial in another condition.
+
+In the workshop example below, the first answer uses claims 0 and 1 of `Calendar`, claim 0 of `DeathAfter1705` and claim 0 of `Workshop`. After the edit, `Death1702` supplies the death date. A rule that was merely considered can still appear in the search context. The witness does not enumerate every proof, intermediate value or evaluation step.
+
+In a revision comparison, `changes.witnesses` compares the assignment of these witnesses to findings and combinations. It can change while the interpretation IDs remain the same. Reproduction checks every original field of a version 1 answer against a fresh answer with the new witness fields omitted. It does not infer a historical record of execution for the older report.
 
 ## Keep questions open
 
@@ -64,7 +77,7 @@ The reply to a successful `append` gives sorted lists of question names.
 - `rechecked` names changed refusals detected by validation alone.
 - `reselected` names repeated searches. A limit reached in the first pass can change a refusal before exact evaluation.
 - `recomputed` names questions that entered exact evaluation.
-- `changed` names differences in findings, displayed grounds per combination, relevant readings, gaps, contradictions or refusal. A change to attribution, enumeration order or effort alone does not count.
+- `changed` names differences in findings, displayed grounds and witnesses per combination, relevant readings, gaps, contradictions or refusal. A change to attribution, enumeration order or effort alone does not count.
 - `uncertain_grounds` names recomputed pairs of answers where either side has a shortened list of grounds. Further changes can be hidden even if the name is absent from `changed`.
 
 The current report includes updated decisions and evidence even when the answer was reused. End of input releases the file lock and discards the question names. Confirmed edits remain in the database.

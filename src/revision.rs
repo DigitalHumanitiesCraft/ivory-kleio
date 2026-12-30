@@ -6,7 +6,7 @@ use std::fmt;
 use serde_json::{Value, json};
 
 use crate::answer::{Answer, Found, Pick, ask};
-use crate::evaluate::{Gap, Support};
+use crate::evaluate::{Gap, Support, Witness};
 use crate::evidence::report;
 use crate::script::{self, ScriptError};
 use crate::store::{Store, StoreError};
@@ -124,11 +124,11 @@ pub fn compare(
         _ => json!({
             "refusal": left.as_ref().err() != right.as_ref().err(),
             "findings": null, "supports": null, "conditional_supports": null, "alternatives": null,
-            "gaps": null, "conflicts": null, "relevant": null, "choice_records": null,
+            "gaps": null, "conflicts": null, "relevant": null, "choice_records": null, "witnesses":null,
         }),
     };
     let mut result = json!({
-        "version": 1, "question": question, "perspective": perspective, "changes": changes,
+        "version": 2, "question": question, "perspective": perspective, "changes": changes,
     });
     result["before"] = first;
     result["after"] = second;
@@ -152,6 +152,7 @@ struct Summary<'a> {
     conditional: BTreeMap<&'a Found, BTreeSet<(&'a BTreeSet<Pick>, Reported<'a>)>>,
     gaps: BTreeSet<&'a Gap>,
     alternatives: BTreeSet<Membership<'a>>,
+    witnesses: BTreeSet<(&'a Found, &'a BTreeSet<Pick>, &'a [Witness])>,
 }
 
 fn summary(answer: &Answer) -> Summary<'_> {
@@ -161,11 +162,12 @@ fn summary(answer: &Answer) -> Summary<'_> {
             let ways = result.findings.entry(found).or_default();
             ways.insert((reasons.supports(), reasons.truncated()));
             for (n, picks) in outcome.combinations.iter().enumerate() {
+                let local = outcome
+                    .by_combination
+                    .get(n)
+                    .map_or(reasons, |row| &row[index]);
+                result.witnesses.insert((found, picks, local.witnesses()));
                 if !picks.is_empty() {
-                    let local = outcome
-                        .by_combination
-                        .get(n)
-                        .map_or(reasons, |row| &row[index]);
                     result
                         .conditional
                         .entry(found)
@@ -221,6 +223,7 @@ fn changes(a: &Answer, b: &Answer) -> Value {
         "refusal": false,
         "findings": !before.findings.keys().eq(after.findings.keys()),
         "supports": supports,
+        "witnesses": before.witnesses != after.witnesses,
         "conditional_supports": conditional,
         "alternatives": before.alternatives != after.alternatives,
         "gaps": before.gaps != after.gaps,

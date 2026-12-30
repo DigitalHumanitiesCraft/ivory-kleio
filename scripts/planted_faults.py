@@ -37,6 +37,34 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "the first claim is always used",
+        "src/evaluate.rs",
+        "Input::Claim(interpretation.id.clone(), at)",
+        "Input::Claim(interpretation.id.clone(), 0)",
+        "witnesses",
+    ),
+    Fault(
+        "a count discards its contributing claims",
+        "src/evaluate.rs",
+        "chosen.witnesses = Arc::new(vec![witness.clone()]);",
+        "",
+        "witnesses",
+    ),
+    Fault(
+        "a possible counterexample is omitted",
+        "src/evaluate.rs",
+        "missing.reasons.qualify(&positive.reasons);",
+        "",
+        "witnesses",
+    ),
+    Fault(
+        "a question skips reported evidence",
+        "src/select/lookup.rs",
+        "self.want_reported(subject.as_ref());",
+        "",
+        "witnesses",
+    ),
+    Fault(
         "a failed first pass counts as exact work",
         "src/session.rs",
         "let evaluated = reach.is_ok();",

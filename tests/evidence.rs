@@ -152,8 +152,10 @@ choice Two by A one of First, Second because "only one"
     assert_eq!(
         outcome["findings"][0]["by_combination"],
         json!([
-            {"grounds":[["First"]], "grounds_truncated":false},
-            {"grounds":[["Second"]], "grounds_truncated":false}
+            {"grounds":[["First"]], "grounds_truncated":false,
+             "witnesses":[{"claims":[["First",0]],"reported":[]}]},
+            {"grounds":[["Second"]], "grounds_truncated":false,
+             "witnesses":[{"claims":[["Second",0]],"reported":[]}]}
         ])
     );
     assert_eq!(result["alternatives"]["Two"]["exhaustive"], true);
@@ -260,6 +262,26 @@ fn nested_reported_content_and_broad_results_are_resolvable() {
 }
 
 #[test]
+fn a_rule_can_use_a_claim_and_its_premise_without_using_every_claim() {
+    let records = r#"
+claim Reading by M from t because "read line"
+  entry value 3
+  entry alternative 4
+claim Convert by A given Reading because "calculate"
+  ?x valued ?a * 240 if ?x unused ?a
+  ?x valued ?a * 12 if ?x value ?a
+"#;
+    let result = evidence(records, "find ?n where entry valued ?n", None, &[]);
+    let f = &result["outcomes"][0]["findings"][0];
+    assert_eq!(f["values"]["n"], "36");
+    assert_eq!(f["grounds"], json!([["Convert", "Reading"]]));
+    assert_eq!(
+        f["witnesses"],
+        json!([{"claims":[["Convert",1],["Reading",0]],"reported":[]}])
+    );
+}
+
+#[test]
 fn calculated_rule_heads_and_nested_expressions_name_the_operations() {
     let records = "claim Read by A from t because \"reading\"\n  e paid 3\nclaim Rate by A assumed because \"test conversion\"\n  ?e worth ?n * 240 if ?e paid ?n";
     let result = evidence(records, "find ?n where e worth ?n, ?n + 1 > 0", None, &[]);
@@ -339,6 +361,38 @@ fn broad_search_context_is_bounded_even_when_no_claim_was_adopted() {
     assert_eq!(result["outcomes"][0]["findings"], json!([]));
 }
 
+fn check_witnesses(report: &Value, finding: &Value, at: &str) {
+    let grounds = finding["grounds"].as_array().unwrap();
+    let witnesses = finding["witnesses"].as_array().unwrap();
+    assert_eq!(grounds.len(), witnesses.len(), "{at}");
+    for (support, witness) in grounds.iter().zip(witnesses) {
+        for inputs in std::iter::once(witness).chain(witness.get("qualified_by")) {
+            for position in inputs["claims"].as_array().unwrap() {
+                let id = position[0].as_str().unwrap();
+                let index = position[1].as_u64().unwrap() as usize;
+                let record = &report["interpretations"][id];
+                assert!(
+                    record["claims"][index]["text"].is_string(),
+                    "{at} {id} {index}"
+                );
+                assert!(record["exclusion"].is_null(), "{at} {id}");
+                if inputs == witness {
+                    assert!(
+                        support.as_array().unwrap().contains(&position[0]),
+                        "{at} {id}"
+                    );
+                }
+            }
+            for id in inputs["reported"].as_array().unwrap() {
+                assert!(
+                    report["reported"][id.as_str().unwrap()].is_object(),
+                    "{at} {id}"
+                );
+            }
+        }
+    }
+}
+
 // The case suite checks the native answer against each written expectation.
 // Here the contract is that the JSON preserves that answer at its own revision.
 #[test]
@@ -415,6 +469,7 @@ fn all_case_reports_reproduce_at_their_recorded_revision() {
                     findings.iter().zip(&native.found).enumerate()
                 {
                     assert_eq!(finding["text"], show_found(found), "{at}");
+                    check_witnesses(&data, finding, &at);
                     let branches = finding["by_combination"].as_array().unwrap();
                     let expected = if native.combinations.len() == 1 {
                         0
@@ -426,6 +481,7 @@ fn all_case_reports_reproduce_at_their_recorded_revision() {
                         let reasons = &native.by_combination[c][index];
                         let grounds = reasons.supports().iter().map(sets).collect::<Vec<_>>();
                         assert_eq!(branch["grounds"], json!(grounds), "{at}");
+                        check_witnesses(&data, branch, &at);
                     }
                     let ways = reasons.supports().iter().map(sets).collect::<Vec<_>>();
                     assert_eq!(finding["grounds"], json!(ways), "{at}");

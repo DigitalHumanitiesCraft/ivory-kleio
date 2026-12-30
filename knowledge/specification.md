@@ -52,18 +52,26 @@ The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rul
 | H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
 | H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
 | H07 | Partly | An [open session](notation.md#keep-questions-open) lists changes to named questions. Earlier revisions remain available for comparison. The list ends with the session. |
-| H08 | Partly | Repeat a saved question report at its revision with its perspective and exclusions. The package version identifies a release series. It cannot distinguish every build. |
+| H08 | Partly | Repeat a saved question at its revision with its perspective and exclusions. [Claim positions](notation.md#follow-a-derivation) identify the rules and inputs used for each displayed ground. The report omits intermediate bindings. The package version cannot distinguish every build. |
 | H09 | Partly | Machine and human authorship, declared requester, grounds and decisions are distinct. Model invocation details are missing. |
 | H10 | Open | Doubts are recorded as alternatives, ranges or grounds. Nothing says whether they come from an extraction or from the source. |
 | H11 | Partly | The [commands](notation.md#inspect-and-revise-a-result) support JSON questions, refusals and comparisons. Cross-harness evaluation and restricted writes remain open under [M5](agent-interface-specification.md). |
 
 ## Operation requirements
 
+### Evidence for each finding
+
+For each displayed set of grounds, record one witness to the derivation. It identifies the claims used in that derivation by interpretation and zero-based position, plus any reported statements used directly. A rule belongs to this witness only through a successful conclusion. Neither an unused claim in the same interpretation nor the claims of a declared premise automatically belong to it. The interpretation still names its premises, sources and agent. Reported content alone supplies no author or endorsement.
+
+Keep a separate witness for each combination when equal findings are merged. A count or sum needs the inputs used for its contributing items. Selection, refusal, arithmetic and the limit on displayed grounds must keep their meaning. A witness identifies inputs and rule definitions. It leaves intermediate variable bindings, execution order and alternative proofs of the same grounds unspecified. Reproduction checks the witness in new reports and the original fields in earlier reports.
+
+When a completeness claim supports a denial and a recorded range makes the opposite possible, identify the evidence for that qualification separately. The range weakens the denial. It supplies no additional reason to deny the statement.
+
 ### Questions kept across revisions
 
 H07 and H08 require a researcher to see which questions a revision affects without losing the previous result. Within a session a name fixes a question, perspective, omitted interpretations and optional requester. Only a successful commit advances the set of answers. A stale or refused edit leaves every answer and the revision unchanged. Reopening starts a new session.
 
-After each commit the answer at the new revision must equal a fresh evaluation, including any refusal, gaps, grounds for each alternative and current evidence. Report which questions required a new search, which required a new evaluation and which changed their findings, grounds, conflicts, gaps, relevant interpretations or refusal. Distinguish a changed refusal detected during validation alone. Updated attribution or search effort alone does not change the conclusion. A newly supplied premise can answer a previously empty question. A claim about another subject with the same property should leave a local lookup untouched when it cannot affect that subject.
+After each commit the answer at the new revision must equal a fresh evaluation, including any refusal, gaps, grounds for each alternative and current evidence. Report which questions required a new search, which required a new evaluation and which changed their findings, grounds, witnesses per combination, conflicts, gaps, relevant interpretations or refusal. Distinguish a changed refusal detected during validation alone. Updated attribution or search effort alone does not change the conclusion. A newly supplied premise can answer a previously empty question. A claim about another subject with the same property should leave a local lookup untouched when it cannot affect that subject.
 
 Count exact evaluations only when the exact pass starts. If either of two compared answers has shortened grounds, indicate that additional differences may be hidden even when the displayed lists agree.
 

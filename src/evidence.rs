@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 
 use crate::answer::{Answer, Outcome, Pick, Question, ask, ask_everything};
-use crate::evaluate::Gap;
+use crate::evaluate::{Gap, Input, Reasons};
 use crate::extent::Holds;
 use crate::index::Use;
 use crate::record::*;
@@ -62,6 +62,32 @@ fn gap(reason: &Gap) -> Value {
     details
 }
 
+fn inputs(used: &BTreeSet<Input>) -> Value {
+    let mut claims = Vec::new();
+    let mut reported = Vec::new();
+    for input in used {
+        match input {
+            Input::Claim(id, at) => claims.push((id.as_str(), at)),
+            Input::Reported(id) => reported.push(id.as_str()),
+        }
+    }
+    json!({"claims":claims,"reported":reported})
+}
+
+fn witnesses(reasons: &Reasons) -> Vec<Value> {
+    reasons
+        .witnesses()
+        .iter()
+        .map(|w| {
+            let mut result = inputs(&w.inputs);
+            if !w.qualified_by.is_empty() {
+                result["qualified_by"] = inputs(&w.qualified_by);
+            }
+            result
+        })
+        .collect()
+}
+
 fn outcome(part: &Outcome) -> Value {
     let findings: Vec<Value> = part
         .found
@@ -74,7 +100,7 @@ fn outcome(part: &Outcome) -> Value {
                 .map(|row| {
                     let reasons = &row[index];
                     json!({"grounds":reasons.supports().iter().map(ids).collect::<Vec<_>>(),
-                       "grounds_truncated":reasons.truncated()})
+                       "grounds_truncated":reasons.truncated(),"witnesses":witnesses(reasons)})
                 })
                 .collect();
             let holds = match found.holds {
@@ -91,6 +117,7 @@ fn outcome(part: &Outcome) -> Value {
                 "values":values,"holds":holds,"denied":found.denied,"within":ids(&found.within),
                 "grounds":reasons.supports().iter().map(ids).collect::<Vec<_>>(),
                 "by_combination":branches,
+                "witnesses":witnesses(reasons),
                 "grounds_truncated":reasons.truncated(), "text":show_found(found),
             })
         })
@@ -277,7 +304,7 @@ pub(crate) fn render(
             Perspective::AdoptedBy(id) => Some(id.as_str()),
         };
         json!({
-            "version":1,"question":question,"revision":revision,"agents":{},
+            "version":2,"question":question,"revision":revision,"agents":{},
             "view":{"agent":agent,"kind":if agent.is_some() {"adopted_by"} else {"open"},
                 "without":ids(view.set_aside())},
             "refusal":{"kind":kind,"text":message},
@@ -323,7 +350,7 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         .iter()
         .map(|v| v.as_str().map(Id::from).ok_or(invalid))
         .collect::<Result<BTreeSet<_>, _>>()?;
-    if query(
+    let mut current = query(
         store,
         revision,
         &perspective,
@@ -331,8 +358,26 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         question,
         whole,
         by.as_ref(),
-    )? != *saved
-    {
+    )?;
+    // Version 1 reported grounds without claim positions. Project the fresh
+    // result only, so extra or altered fields in a saved file still fail.
+    if saved["version"] == 1 {
+        current["version"] = json!(1);
+        for outcome in current
+            .get_mut("outcomes")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            for finding in outcome["findings"].as_array_mut().unwrap() {
+                finding.as_object_mut().unwrap().remove("witnesses");
+                for branch in finding["by_combination"].as_array_mut().unwrap() {
+                    branch.as_object_mut().unwrap().remove("witnesses");
+                }
+            }
+        }
+    }
+    if current != *saved {
         return Err("the report differs from the recomputed result".into());
     }
     Ok(())
@@ -355,7 +400,7 @@ pub(crate) fn report(
     };
     let mut agents: BTreeSet<Id> = viewer.into_iter().cloned().collect();
     let invalid = |message: String| {
-        json!({"version":1,"revision":revision,"question":question,
+        json!({"version":2,"revision":revision,"question":question,
         "error":{"kind":"invalid_question","text":message}})
     };
     let mut contexts = BTreeSet::new();
@@ -377,6 +422,25 @@ pub(crate) fn report(
     pending.extend(rules.iter().cloned());
     // Include explicit references even when a search fell back to the whole collection.
     for part in &answer.outcomes {
+        for reasons in part
+            .by_combination
+            .iter()
+            .flatten()
+            .chain(part.found.iter().map(|(_, r)| r))
+        {
+            for witness in reasons.witnesses() {
+                for input in witness.inputs.iter().chain(&witness.qualified_by) {
+                    match input {
+                        Input::Claim(id, _) => {
+                            pending.insert(id.clone());
+                        }
+                        Input::Reported(id) => {
+                            reports.insert(id.clone());
+                        }
+                    }
+                }
+            }
+        }
         for reasons in part.by_combination.iter().flatten() {
             pending.extend(reasons.supports().iter().flatten().cloned());
         }
@@ -491,7 +555,7 @@ pub(crate) fn report(
         .collect();
     let effort = answer.effort;
     let mut result = json!({
-        "version":1,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
+        "version":2,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
         "view":{
             "kind":if viewer.is_some() {"adopted_by"} else {"open"},
             "agent":viewer.map(Id::as_str),"without":ids(view.set_aside()),

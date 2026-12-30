@@ -74,7 +74,8 @@ fn a_personal_rejection_removes_only_one_support_in_one_view() {
         diff["changes"],
         json!({
             "findings": false, "supports": true, "conflicts": false, "refusal": false,
-            "gaps": false, "alternatives": false, "choice_records": false, "conditional_supports": false, "relevant": true
+            "gaps": false, "alternatives": false, "choice_records": false, "conditional_supports": false, "relevant": true,
+            "witnesses":true
         })
     );
     let before = &diff["before"]["outcomes"][0]["findings"][0];

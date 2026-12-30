@@ -49,6 +49,20 @@ const MAX_REASONS: usize = 32;
 /// Interpretations that together lead to a fact, with all their premises.
 pub type Support = BTreeSet<Id>;
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Input {
+    Claim(Id, usize),
+    Reported(Id),
+}
+
+/// One successful way to use the displayed grounds. Additional inputs can
+/// limit the context or certainty without supplying the value itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Witness {
+    pub inputs: BTreeSet<Input>,
+    pub qualified_by: BTreeSet<Input>,
+}
+
 /// Separate ways to one fact. None contains another.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Reasons {
@@ -58,6 +72,7 @@ pub struct Reasons {
     all: Arc<Support>,
     /// Whether further ways were left out.
     cut: bool,
+    witnesses: Arc<Vec<Witness>>,
 }
 
 impl Reasons {
@@ -66,11 +81,33 @@ impl Reasons {
             ways: Arc::new(vec![support.clone()]),
             all: Arc::new(support),
             cut: false,
+            witnesses: Arc::new(vec![Witness::default()]),
         }
     }
 
     pub fn supports(&self) -> &[Support] {
         &self.ways
+    }
+
+    pub(crate) fn witnesses(&self) -> &[Witness] {
+        &self.witnesses
+    }
+
+    fn using(mut self, input: Input) -> Self {
+        Arc::make_mut(&mut self.witnesses)[0].inputs.insert(input);
+        self
+    }
+
+    fn qualify(&mut self, reason: &Self) {
+        let source = &reason.witnesses[0];
+        for w in Arc::make_mut(&mut self.witnesses) {
+            w.qualified_by.extend(source.inputs.iter().cloned());
+            w.qualified_by.extend(source.qualified_by.iter().cloned());
+        }
+    }
+
+    fn paths(&self) -> impl Iterator<Item = (&Support, &Witness)> {
+        self.ways.iter().zip(self.witnesses.iter())
     }
 
     pub(crate) fn truncated(&self) -> bool {
@@ -89,7 +126,11 @@ impl Reasons {
         if self == other {
             return self.clone();
         }
-        let ways = self.ways.iter().chain(other.ways.iter()).cloned().collect();
+        let ways = self
+            .paths()
+            .chain(other.paths())
+            .map(|(s, w)| (s.clone(), w, None))
+            .collect();
         self.joined(other, ways)
     }
 
@@ -98,8 +139,15 @@ impl Reasons {
         if self == other && self.ways.len() == 1 {
             return self.clone();
         }
-        let pairs = |a| other.ways.iter().map(move |b| a | b);
-        self.joined(other, self.ways.iter().flat_map(pairs).collect())
+        let ways = self
+            .paths()
+            .flat_map(|(a, left)| {
+                other
+                    .paths()
+                    .map(move |(b, right)| (a | b, left, Some(right)))
+            })
+            .collect();
+        self.joined(other, ways)
     }
 
     /// Adds what could change the fact without being needed for it.
@@ -116,11 +164,12 @@ impl Reasons {
             || (self.cut && !self.all.is_disjoint(accepted))
     }
 
-    fn joined(&self, other: &Self, mut ways: Vec<Support>) -> Self {
-        ways.sort_by(|a, b| a.len().cmp(&b.len()).then_with(|| a.cmp(b)));
+    fn joined(&self, other: &Self, mut ways: Vec<(Support, &Witness, Option<&Witness>)>) -> Self {
+        ways.sort_by(|a, b| a.0.len().cmp(&b.0.len()).then_with(|| a.0.cmp(&b.0)));
         let mut kept: Vec<Support> = Vec::new();
+        let mut witnesses = Vec::new();
         let mut cut = self.cut || other.cut;
-        for way in ways {
+        for (way, left, right) in ways {
             if kept.iter().any(|known| known.is_subset(&way)) {
                 continue;
             }
@@ -128,10 +177,21 @@ impl Reasons {
                 cut = true;
                 break;
             }
+            // Only combine inputs of conjuncts. Equal disjuncts retain one
+            // witness, and discarded supersets cannot add unused rules.
+            let mut witness = left.clone();
+            if let Some(right) = right {
+                witness.inputs.extend(right.inputs.iter().cloned());
+                witness
+                    .qualified_by
+                    .extend(right.qualified_by.iter().cloned());
+            }
+            witnesses.push(witness);
             kept.push(way);
         }
         Self {
             ways: Arc::new(kept),
+            witnesses: Arc::new(witnesses),
             all: Arc::new(&*self.all | &*other.all),
             cut,
         }
@@ -290,13 +350,24 @@ impl<'a> Evaluator<'a> {
                     denied: false,
                     within: BTreeSet::new(),
                     holds: Holds::Yes,
-                    reasons: Reasons::one(Support::new()),
+                    reasons: if exact {
+                        Reasons::one(Support::new()).using(Input::Reported(id.clone()))
+                    } else {
+                        Reasons::one(Support::new())
+                    },
                 });
             }
         }
         for interpretation in state.in_order(active) {
-            let reasons = Reasons::one(state.closure(&interpretation.id));
-            for claim in &interpretation.claims {
+            let basis = Reasons::one(state.closure(&interpretation.id));
+            for (at, claim) in interpretation.claims.iter().enumerate() {
+                let reasons = if exact {
+                    basis
+                        .clone()
+                        .using(Input::Claim(interpretation.id.clone(), at))
+                } else {
+                    basis.clone()
+                };
                 match claim {
                     Claim::Statement(statement) => found.base.push(Fact {
                         subject: statement.subject.clone(),
@@ -408,7 +479,17 @@ impl<'a> Evaluator<'a> {
                 }
                 model.earlier = steps;
                 model.steps.set(0);
-                if next == derived {
+                // A different witness of the same grounds must not prolong
+                // recursion or change the evaluation limits.
+                if next.len() == derived.len()
+                    && next.iter().zip(&derived).all(|(a, b)| {
+                        a.key() == b.key()
+                            && a.holds == b.holds
+                            && a.reasons.ways == b.reasons.ways
+                            && a.reasons.all == b.reasons.all
+                            && a.reasons.cut == b.reasons.cut
+                    })
+                {
                     gaps.extend(open);
                     break;
                 }
@@ -600,6 +681,9 @@ impl<'a> Evaluator<'a> {
                     continue;
                 };
                 let mut reasons = other.reasons.and(single);
+                if fact.within != other.within {
+                    reasons.qualify(&fact.reasons);
+                }
                 if let Some(same) = same {
                     reasons = reasons.and(&same);
                 }
@@ -1265,7 +1349,13 @@ impl Model<'_> {
             return;
         }
         let mut stated = Vec::new();
-        self.find(&opposite(condition), &row.apart(), gaps, &mut stated);
+        let mut probe = row.apart();
+        if self.exact {
+            // The opposite statement qualifies the denial. Keep bindings
+            // and scope, but do not inherit an unrelated earlier ground.
+            probe.reasons = Reasons::one(Support::new());
+        }
+        self.find(&opposite(condition), &probe, gaps, &mut stated);
         let mut missing = row.clone();
         missing.reasons = row.reasons.and(&reasons);
         if !self.exact {
@@ -1276,7 +1366,12 @@ impl Model<'_> {
         } else {
             match stated.iter().map(|row| row.holds).max() {
                 Some(Holds::Yes) => return,
-                Some(_) => missing.holds = missing.holds.min(Holds::Possibly),
+                Some(holds) => {
+                    missing.holds = missing.holds.min(Holds::Possibly);
+                    if let Some(positive) = stated.iter().find(|r| r.holds == holds) {
+                        missing.reasons.qualify(&positive.reasons);
+                    }
+                }
                 None => {}
             }
         }
@@ -2029,11 +2124,13 @@ impl Model<'_> {
     fn also(&self, reasons: &Reasons, more: &Reasons) -> Reasons {
         if self.exact {
             let known = reasons.first();
-            let least = more
-                .ways
-                .iter()
-                .min_by_key(|way| way.difference(known).count());
-            reasons.and(&Reasons::one(least.unwrap_or(more.first()).clone()))
+            let (least, witness) = more
+                .paths()
+                .min_by_key(|(way, _)| way.difference(known).count())
+                .expect("a reason has a way");
+            let mut chosen = Reasons::one(least.clone());
+            chosen.witnesses = Arc::new(vec![witness.clone()]);
+            reasons.and(&chosen)
         } else {
             reasons.clone().beside(more)
         }

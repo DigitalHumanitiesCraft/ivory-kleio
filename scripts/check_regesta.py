@@ -103,6 +103,25 @@ def check_pairs(answer: bytes, pairs: list[tuple[str, str]]) -> None:
         )
 
 
+def check_witnesses(
+    finding: dict, rows: dict[str, dict[str, str]], i: str, field: str
+) -> None:
+    # Each extraction begins with source membership. CSV field positions count
+    # nonblank columns in header order. A link presupposes two entire readings,
+    # but a lookup uses just its own statement and the requested target field.
+    for grounds, witness in zip(finding["grounds"], finding["witnesses"], strict=True):
+        [link] = [name for name in grounds if name.startswith("Link.")]
+        r = link.removeprefix(f"Link.{i}.")
+        columns = [key for key, value in rows[r].items() if value.strip()]
+        claims = [[link, 0], [f"Read.{r}", 1 + columns.index(field)]]
+        if field == "identifier":
+            claims.insert(1, ["Match", 0])
+        require(
+            witness == {"claims": claims, "reported": []},
+            f"Wrong witness for {i}, {field}",
+        )
+
+
 def check_register(
     program: Path,
     db: Path,
@@ -140,6 +159,8 @@ def check_register(
                 )
         [outcome] = report["outcomes"]
         findings = outcome["findings"]
+        for finding in findings:
+            check_witnesses(finding, rows, i, field)
         actual = {v["values"]["x"]: sorted(v["grounds"]) for v in findings}
         require(
             len(actual) == len(findings)
@@ -411,6 +432,7 @@ commit "Compare the citation paths"
         snapshot = diff[key]
         [outcome] = snapshot["outcomes"]
         [finding] = outcome["findings"]
+        check_witnesses(finding, rows, "I.4966", "identifier")
         expected = [
             sorted([f"Link.{i}.{r}", "Match", f"Read.{i}", f"Read.{r}"])
             for i, r in links
