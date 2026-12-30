@@ -6,7 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 
 use crate::answer::{Answer, Outcome, Pick, Question, ask_in};
-use crate::evaluate::{Calculation, Gap, Input, Reasons, Step, Subtotal, SumCause, WitnessOrder};
+use crate::evaluate::{
+    Calculation, ConflictKind, Gap, Input, Reasons, Step, Subtotal, SumCause, Witness, WitnessOrder,
+};
 use crate::extent::Holds;
 use crate::index::Use;
 use crate::record::*;
@@ -27,16 +29,15 @@ fn ids(set: &BTreeSet<Id>) -> Vec<&str> {
 }
 
 fn combinations(choices: &[BTreeSet<Pick>]) -> Vec<Vec<Value>> {
-    choices
+    choices.iter().map(combination).collect()
+}
+
+fn combination(picks: &BTreeSet<Pick>) -> Vec<Value> {
+    picks
         .iter()
-        .map(|picks| {
-            picks
-                .iter()
-                .map(|pick| match pick {
-                    Pick::Member(id) => json!({"member":id.as_str()}),
-                    Pick::Neither(set) => json!({"neither":ids(set)}),
-                })
-                .collect()
+        .map(|pick| match pick {
+            Pick::Member(id) => json!({"member":id.as_str()}),
+            Pick::Neither(set) => json!({"neither":ids(set)}),
         })
         .collect()
 }
@@ -133,33 +134,31 @@ fn calculation(step: &Step) -> Value {
 }
 
 fn witnesses(reasons: &Reasons) -> Vec<Value> {
-    reasons
-        .witnesses()
-        .iter()
-        .map(|w| {
-            let mut result = inputs(&w.inputs);
-            if !w.calculations.is_empty() {
-                result["calculations"] = json!(
-                    w.calculations
-                        .iter()
-                        .map(|s| calculation(s))
-                        .collect::<Vec<_>>()
-                );
-            }
-            if !w.qualified_by.is_empty() || !w.qualifications.is_empty() {
-                result["qualified_by"] = inputs(&w.qualified_by);
-                if !w.qualifications.is_empty() {
-                    result["qualified_by"]["calculations"] = json!(
-                        w.qualifications
-                            .iter()
-                            .map(|s| calculation(s))
-                            .collect::<Vec<_>>()
-                    );
-                }
-            }
-            result
-        })
-        .collect()
+    reasons.witnesses().iter().map(witness).collect()
+}
+
+fn witness(w: &Witness) -> Value {
+    let mut result = inputs(&w.inputs);
+    if !w.calculations.is_empty() {
+        result["calculations"] = json!(
+            w.calculations
+                .iter()
+                .map(|s| calculation(s))
+                .collect::<Vec<_>>()
+        );
+    }
+    if !w.qualified_by.is_empty() || !w.qualifications.is_empty() {
+        result["qualified_by"] = inputs(&w.qualified_by);
+        if !w.qualifications.is_empty() {
+            result["qualified_by"]["calculations"] = json!(
+                w.qualifications
+                    .iter()
+                    .map(|s| calculation(s))
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+    result
 }
 
 fn certainty(holds: Holds) -> &'static str {
@@ -396,12 +395,15 @@ fn query_in(
                 WitnessOrder::First
             };
             let mut result = ask_in(&view, &parsed, whole, order);
-            // Earlier reports omit records reached only through a subtotal.
-            if legacy.is_some()
+            // Project before resolving any records used only by newer proofs.
+            if let Some(version) = legacy
                 && let Ok(answer) = &mut result
             {
-                for part in &mut answer.outcomes {
-                    part.subtotals.clear();
+                answer.contradiction_evidence.clear();
+                if version < 4 {
+                    for part in &mut answer.outcomes {
+                        part.subtotals.clear();
+                    }
                 }
             }
             render(
@@ -442,7 +444,7 @@ pub(crate) fn render(
             Perspective::AdoptedBy(id) => Some(id.as_str()),
         };
         json!({
-            "version":4,"question":question,"revision":revision,"agents":{},
+            "version":5,"question":question,"revision":revision,"agents":{},
             "view":{"agent":agent,"kind":if agent.is_some() {"adopted_by"} else {"open"},
                 "without":ids(view.set_aside())},
             "refusal":{"kind":kind,"text":message},
@@ -488,7 +490,7 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         .iter()
         .map(|v| v.as_str().map(Id::from).ok_or(invalid))
         .collect::<Result<BTreeSet<_>, _>>()?;
-    let legacy = saved["version"].as_u64().filter(|v| matches!(v, 1..=3));
+    let legacy = saved["version"].as_u64().filter(|v| matches!(v, 1..=4));
     let mut current = query_in(
         store,
         revision,
@@ -501,8 +503,8 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
     // Project the fresh result only. Extra or altered fields in a saved
     // file still fail. Version 1 predates reference-checked sums.
     let original = saved["version"] == 1 && current.get("once_per").is_none();
-    if legacy == Some(3) {
-        current["version"] = json!(3);
+    if let Some(version @ 3..=4) = legacy {
+        current["version"] = json!(version);
     }
     if original || saved["version"] == 2 {
         current["version"] = saved["version"].clone();
@@ -560,7 +562,7 @@ pub(crate) fn report(
     };
     let mut agents: BTreeSet<Id> = viewer.into_iter().cloned().collect();
     let invalid = |message: String| {
-        json!({"version":4,"revision":revision,"question":question,
+        json!({"version":5,"revision":revision,"question":question,
         "error":{"kind":"invalid_question","text":message}})
     };
     let mut contexts = BTreeSet::new();
@@ -580,6 +582,21 @@ pub(crate) fn report(
     let mut pending = &answer.relevant | view.set_aside();
     pending.extend(candidates.iter().cloned());
     pending.extend(rules.iter().cloned());
+    let resolve = |w: &Witness, pending: &mut BTreeSet<Id>, reports: &mut BTreeSet<Id>| {
+        for input in w.inputs.iter().chain(&w.qualified_by) {
+            match input {
+                Input::Claim(id, _) => {
+                    pending.insert(id.clone());
+                }
+                Input::Reported(id) => {
+                    reports.insert(id.clone());
+                }
+            }
+        }
+    };
+    for proof in answer.contradiction_evidence.values() {
+        resolve(&proof.witness, &mut pending, &mut reports);
+    }
     // Include explicit references even when a search fell back to the whole collection.
     for part in &answer.outcomes {
         for subtotal in part.subtotals.iter().flat_map(|branch| branch.keys()) {
@@ -602,16 +619,7 @@ pub(crate) fn report(
         {
             pending.extend(reasons.supports().iter().flatten().cloned());
             for witness in reasons.witnesses() {
-                for input in witness.inputs.iter().chain(&witness.qualified_by) {
-                    match input {
-                        Input::Claim(id, _) => {
-                            pending.insert(id.clone());
-                        }
-                        Input::Reported(id) => {
-                            reports.insert(id.clone());
-                        }
-                    }
-                }
+                resolve(witness, &mut pending, &mut reports);
             }
         }
         for (found, _) in &part.found {
@@ -724,7 +732,7 @@ pub(crate) fn report(
         .collect();
     let effort = answer.effort;
     let mut result = json!({
-        "version":4,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
+        "version":5,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
         "view":{
             "kind":if viewer.is_some() {"adopted_by"} else {"open"},
             "agent":viewer.map(Id::as_str),"without":ids(view.set_aside()),
@@ -739,6 +747,17 @@ pub(crate) fn report(
         "text":show_answer(answer,true),
         "agents":{},"sources":{},"traces":{},"reported":{},"contexts":{},
     });
+    if !answer.contradiction_evidence.is_empty() {
+        result["contradiction_evidence"] = Value::Array(answer.contradiction_evidence.iter().map(|(picks, proof)| {
+            let kind = match proof.kind {
+                ConflictKind::Identity => "identity",
+                ConflictKind::SingleValue => "single_value",
+                ConflictKind::NotApplicable => "not_applicable",
+                ConflictKind::Denial => "denial",
+            };
+            json!({"combination":combination(picks),"grounds":ids(&proof.grounds),"kind":kind,"witness":witness(&proof.witness)})
+        }).collect());
+    }
     if let Some(key) = &parsed.once_per {
         result["once_per"] = json!(key);
         result["operations"]

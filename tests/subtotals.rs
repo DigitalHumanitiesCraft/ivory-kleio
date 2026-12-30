@@ -72,7 +72,7 @@ fn the_missing_entry_belongs_to_the_list_but_supplies_no_amount() {
         proof["witnesses"][0]["calculations"],
         json!([{"at":"question","operation":"subtotal","items":["a"],"operands":["5"],"result":"5"}])
     );
-    assert_eq!(saved["version"], 4);
+    assert_eq!(saved["version"], 5);
     assert_eq!(saved["interpretations"]["List"]["agent"], "M");
     assert_eq!(saved["traces"]["t"]["content"], "a 5, b");
     let mut wrong = saved.clone();

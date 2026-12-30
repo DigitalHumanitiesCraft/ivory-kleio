@@ -82,6 +82,7 @@ fn conclusion(report: &Value) -> Value {
         report["refusal"],
         report["relevant"],
         report["contradictions"],
+        report["contradiction_evidence"],
         branches
     ])
 }

@@ -94,6 +94,21 @@ pub(crate) struct Witness {
     pub qualifications: Vec<Arc<Step>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConflictKind {
+    Identity,
+    SingleValue,
+    NotApplicable,
+    Denial,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Conflict {
+    pub kind: ConflictKind,
+    pub grounds: Support,
+    pub(crate) witness: Witness,
+}
+
 /// Separate ways to one fact. None contains another.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Reasons {
@@ -414,6 +429,7 @@ pub struct Model<'a> {
     different: BTreeMap<(Id, Id), Reasons>,
     /// Interpretations that contradict each other, in an exact evaluation.
     pub conflicts: Vec<Support>,
+    pub(crate) first_conflict: Option<Conflict>,
     /// What might contradict each other, in a reach evaluation. Each way leads to
     /// one of the sides.
     pub disputes: Vec<Reasons>,
@@ -581,6 +597,12 @@ impl<'a> Evaluator<'a> {
         Ok(())
     }
 
+    /// A trial removal must not enable a join forbidden in the original view.
+    pub(crate) fn keep_context_limits(mut self, original: &Model<'a>) -> Self {
+        self.disjoint.clone_from(&original.disjoint);
+        self
+    }
+
     pub fn derive(&self, gaps: &mut BTreeSet<Gap>) -> Result<Model<'a>, Endless> {
         Diagnostics::plain(gaps, |d| self.derive_in(d, WitnessOrder::First))
     }
@@ -707,6 +729,7 @@ impl<'a> Evaluator<'a> {
             same: BTreeMap::new(),
             different: BTreeMap::new(),
             conflicts: Vec::new(),
+            first_conflict: None,
             disputes: Vec::new(),
         };
         let facts = merged(self.exact, facts);
@@ -760,9 +783,9 @@ impl<'a> Evaluator<'a> {
         }
         for ((a, b), reasons) in model.different.clone() {
             if a == b {
-                model.clash(&[&reasons], None);
+                model.clash(ConflictKind::Identity, &[&reasons], None);
             } else if let Some(Some(same)) = model.sameness(&a, &b) {
-                model.clash(&[&same, &reasons], None);
+                model.clash(ConflictKind::Identity, &[&same, &reasons], None);
             }
         }
     }
@@ -824,6 +847,7 @@ impl<'a> Evaluator<'a> {
             }
             let single = &self.singles[fact.property.as_str()];
             let mut narrowed = fact.clone();
+            let mut unresolved: Vec<(&Id, Reasons)> = Vec::new();
             for other in &groups[fact.property.as_str()] {
                 let Some(same) = self.meets(fact, other, model) else {
                     continue;
@@ -851,6 +875,20 @@ impl<'a> Evaluator<'a> {
                             // Two names for one thing would settle it, and nobody
                             // says that they are two.
                             (None, None) => {
+                                // The name in a joint scope can be unknown even
+                                // when two wider readings demonstrably differ.
+                                if fact.within != other.within && !model.different.is_empty() {
+                                    for (earlier, proof) in &unresolved {
+                                        if let Some(apart) = model.difference(earlier, b) {
+                                            model.clash(
+                                                ConflictKind::SingleValue,
+                                                &[proof, &reasons, &apart],
+                                                None,
+                                            );
+                                        }
+                                    }
+                                    unresolved.push((b, reasons));
+                                }
                                 gaps.insert(Gap::PossiblySame(a.min(b).clone(), a.max(b).clone()));
                                 continue;
                             }
@@ -861,7 +899,11 @@ impl<'a> Evaluator<'a> {
                 };
                 match both {
                     None => {
-                        model.clash(&[&narrowed.reasons, &reasons], None);
+                        model.clash(
+                            ConflictKind::SingleValue,
+                            &[&narrowed.reasons, &reasons],
+                            None,
+                        );
                     }
                     Some(value) if value == narrowed.value => {
                         if value == other.value {
@@ -898,6 +940,7 @@ impl<'a> Evaluator<'a> {
             // Several unknown numbers have already become one fact, so its own ways can
             // contradict each other. A single name contradicts nothing.
             let mut disputed = !fact.value.is_name();
+            let mut wider = BTreeSet::new();
             for other in &groups[fact.property.as_str()] {
                 let Some(same) = self.meets(fact, other, model) else {
                     continue;
@@ -907,15 +950,23 @@ impl<'a> Evaluator<'a> {
                 if let Some(same) = same {
                     sides = sides.or(&same);
                 }
-                if let (Value::Thing(a), Value::Thing(b)) = (&fact.value, &other.value)
-                    && let Some(different) = model.difference(a, b)
-                {
-                    sides = sides.or(&different);
+                if let (Value::Thing(a), Value::Thing(b)) = (&fact.value, &other.value) {
+                    if let Some(different) = model.difference(a, b) {
+                        sides = sides.or(&different);
+                    }
+                    if fact.within != other.within && !model.different.is_empty() {
+                        for earlier in &wider {
+                            if let Some(apart) = model.difference(earlier, b) {
+                                sides = sides.or(&apart);
+                            }
+                        }
+                        wider.insert(b.clone());
+                    }
                 }
             }
             let single = &self.singles[fact.property.as_str()];
             if disputed {
-                model.clash(&[&sides], Some(single));
+                model.clash(ConflictKind::SingleValue, &[&sides], Some(single));
             }
             found.push(Fact {
                 reasons: fact.reasons.clone().beside(&sides).beside(single),
@@ -975,7 +1026,11 @@ impl<'a> Evaluator<'a> {
                     && let Some(same) = model.sameness(&none.subject, &stated.subject)
                 {
                     let sides = [Some(&none.reasons), Some(&stated.reasons), same.as_ref()];
-                    model.clash(&sides.into_iter().flatten().collect::<Vec<_>>(), None);
+                    model.clash(
+                        ConflictKind::NotApplicable,
+                        &sides.into_iter().flatten().collect::<Vec<_>>(),
+                        None,
+                    );
                 }
             }
         }
@@ -1010,7 +1065,7 @@ impl<'a> Evaluator<'a> {
                     .into_iter()
                     .chain(same.into_iter().flatten())
                     .collect();
-                model.clash(&sides, None);
+                model.clash(ConflictKind::Denial, &sides, None);
             }
         }
     }
@@ -1019,11 +1074,27 @@ impl<'a> Evaluator<'a> {
 impl Model<'_> {
     /// Records that these cannot all hold. What only makes them exclude each other
     /// is no side of its own.
-    fn clash(&mut self, sides: &[&Reasons], background: Option<&Reasons>) {
+    fn clash(&mut self, kind: ConflictKind, sides: &[&Reasons], background: Option<&Reasons>) {
         let sides = sides.iter().copied().cloned();
         if self.exact {
             let all = sides.chain(background.cloned()).reduce(|a, b| a.and(&b));
-            self.conflicts.extend(all.map(|all| all.first().clone()));
+            if let Some(all) = all {
+                let mut grounds = all.first().clone();
+                let witness = &all.witnesses()[0];
+                // Two prices in separate contexts may clash only because a
+                // third claim establishes a scope in which both apply.
+                for input in &witness.qualified_by {
+                    if let Input::Claim(id, _) = input {
+                        grounds.extend(self.state.closure(id));
+                    }
+                }
+                self.first_conflict.get_or_insert_with(|| Conflict {
+                    kind,
+                    grounds: grounds.clone(),
+                    witness: witness.clone(),
+                });
+                self.conflicts.push(grounds);
+            }
         } else {
             // What a source is said to have said rests on nobody's claim. As a side
             // of its own it would make the dispute affect every answer.
@@ -2180,6 +2251,13 @@ impl Model<'_> {
             if !known {
                 things.push((value, item.holds));
             }
+        }
+        if let Some(apart) = self.never_together(&out.within, &out.within) {
+            if self.exact {
+                gaps.insert(Gap::DisjointContexts(out.within));
+                return None;
+            }
+            out.reasons = out.reasons.beside(&apart);
         }
         let complete = match of {
             [only] if !self.unlike_any(only, row, gaps) => self.recorded_completely(only, row),

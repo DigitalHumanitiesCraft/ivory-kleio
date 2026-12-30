@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::evaluate::{
-    CALENDAR, Diagnostics, Endless, Evaluator, Fact, Gap, Reasons, Row, Subtotals, SumCauses,
-    Support, WitnessOrder, opposite,
+    CALENDAR, Conflict, Diagnostics, Endless, Evaluator, Fact, Gap, Model, Reasons, Row, Subtotals,
+    SumCauses, Support, WitnessOrder, opposite,
 };
 use crate::extent::Holds;
 use crate::index::{self, Pattern};
@@ -106,6 +106,8 @@ pub struct Answer {
     /// Smallest sets of interpretations that cannot hold together and thereby
     /// ruled out a combination.
     pub conflicts: BTreeSet<Support>,
+    /// One proof per rejected combination, even when the same readings conflict.
+    pub contradiction_evidence: BTreeMap<BTreeSet<Pick>, Conflict>,
     /// The interpretations that matter for the question.
     pub relevant: BTreeSet<Id>,
     pub effort: Effort,
@@ -301,7 +303,7 @@ pub(crate) fn exact(
             .or_insert_with(|| calendar_elsewhere(view, &relevant, style))
     };
     let mut combinations: Vec<(Vec<Option<Id>>, Part)> = Vec::new();
-    let mut conflicts = BTreeSet::new();
+    let mut contradiction_evidence = BTreeMap::new();
     for picks in combine(state, &choices)? {
         let Some(active) = activate(state, &relevant, &choices, &picks) else {
             continue;
@@ -323,13 +325,23 @@ pub(crate) fn exact(
                 combinations.push((picks, part));
             }
             Err(conflict) => {
-                conflicts.insert(smallest(state, selection, conflict, &mut effort.steps)?);
+                let proof = *conflict;
+                let branch = choices
+                    .iter()
+                    .zip(&picks)
+                    .map(|(choice, pick)| named(choice, pick))
+                    .collect();
+                contradiction_evidence.insert(branch, proof);
             }
         }
     }
     Ok(Answer {
         outcomes: summarise(&choices, combinations),
-        conflicts,
+        conflicts: contradiction_evidence
+            .values()
+            .map(|proof| proof.grounds.clone())
+            .collect(),
+        contradiction_evidence,
         relevant,
         effort,
     })
@@ -357,13 +369,14 @@ fn evaluate(
     question: &Question,
     steps: &mut usize,
     order: WitnessOrder,
-) -> Result<Result<Part, Support>, Refusal> {
+) -> Result<Result<Part, Box<Conflict>>, Refusal> {
     let mut gaps = Diagnostics::default();
     let reported = selection.reported.as_ref();
     let model = Evaluator::new(state, active, reported, true)?.derive_in(&mut gaps, order)?;
-    if let Some(conflict) = model.conflicts.first() {
+    if let Some(conflict) = model.first_conflict.as_ref() {
         *steps += model.effort();
-        return Ok(Err(conflict.clone()));
+        let proof = smallest(state, selection, &model, conflict.clone(), steps)?;
+        return Ok(Err(Box::new(proof)));
     }
     let start = Row::showing(&question.select);
     let mut refusal = SumCauses::new();
@@ -601,39 +614,54 @@ fn activate(
 }
 
 /// Leaves out what is not needed for the contradiction.
-fn smallest(
-    state: &State,
+fn smallest<'a>(
+    state: &'a State,
     selection: &Selection,
-    conflict: Support,
+    original: &Model<'a>,
+    mut conflict: Conflict,
     steps: &mut usize,
-) -> Result<Support, Refusal> {
+) -> Result<Conflict, Refusal> {
     // A count or a complete record concludes something else if part of what it saw
     // is missing. Then a smaller set could contradict itself for another reason.
-    let interpretations = conflict.iter().filter_map(|id| state.interpretation(id));
+    let interpretations = conflict
+        .grounds
+        .iter()
+        .filter_map(|id| state.interpretation(id));
     if interpretations
         .flat_map(|one| &one.claims)
         .any(Claim::depends_on_what_is_missing)
     {
         return Ok(conflict);
     }
-    let mut needed = conflict.clone();
-    for id in &conflict {
-        let without: Support = needed
+    for id in &conflict.grounds.clone() {
+        let without: Support = conflict
+            .grounds
             .iter()
             .filter(|other| !state.closure(other).contains(id))
             .cloned()
             .collect();
-        if without.len() == needed.len() {
+        if without.len() == conflict.grounds.len() {
             continue;
         }
         let reported = selection.reported.as_ref();
-        let model = Evaluator::new(state, &without, reported, true)?.derive(&mut BTreeSet::new())?;
+        let model = Evaluator::new(state, &without, reported, true)?
+            .keep_context_limits(original)
+            .derive(&mut BTreeSet::new())?;
         *steps += model.effort();
-        if !model.conflicts.is_empty() {
-            needed = without;
+        if let Some(reduced) = model.first_conflict {
+            // Removing a claim can expose a different kind of conflict.
+            conflict = reduced;
+            conflict.grounds = without;
         }
     }
-    Ok(needed)
+    Ok(conflict)
+}
+
+fn named(choice: &Choice, pick: &Option<Id>) -> Pick {
+    match pick {
+        Some(member) => Pick::Member(member.clone()),
+        None => Pick::Neither(choice.members.clone()),
+    }
 }
 
 /// Groups combinations with equal answers and names only the choices that make a
@@ -660,10 +688,7 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
             kept = without;
         }
     }
-    let named = |picks: &[Option<Id>], at: usize| match &picks[at] {
-        Some(member) => Pick::Member(member.clone()),
-        None => Pick::Neither(choices[at].members.clone()),
-    };
+    let named = |picks: &[Option<Id>], at: usize| named(&choices[at], &picks[at]);
     let mut outcomes: Vec<Outcome> = Vec::new();
     for (picks, part) in combinations {
         let under: BTreeSet<Pick> = kept.iter().map(|at| named(&picks, *at)).collect();

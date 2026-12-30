@@ -37,6 +37,55 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "a reduction permits a previously blocked rule",
+        "src/answer.rs",
+        ".keep_context_limits(original)",
+        "",
+        "contradictions",
+    ),
+    Fault(
+        "a third name hides an established difference",
+        "src/evaluate.rs",
+        "unresolved.push((b, reasons));",
+        "",
+        "contradictions",
+    ),
+    Fault(
+        "a count combines disjoint contexts",
+        "src/evaluate.rs",
+        "gaps.insert(Gap::DisjointContexts(out.within));\n                return None;",
+        "",
+        "contradictions",
+    ),
+    Fault(
+        "the context needed for a contradiction disappears",
+        "src/evaluate.rs",
+        "grounds.extend(self.state.closure(id));",
+        "",
+        "contradictions",
+    ),
+    Fault(
+        "minimization keeps the old conflicting claims",
+        "src/answer.rs",
+        "conflict = reduced;",
+        "",
+        "contradictions",
+    ),
+    Fault(
+        "a repeated conflict loses its excluded combination",
+        "src/answer.rs",
+        "contradiction_evidence.insert(branch, proof);",
+        "if contradiction_evidence.is_empty() { contradiction_evidence.insert(branch,proof); }",
+        "contradictions",
+    ),
+    Fault(
+        "a changed proof of contradiction is reused",
+        "src/revision.rs",
+        "|| a.contradiction_evidence != b.contradiction_evidence\n",
+        "\n",
+        "contradictions",
+    ),
+    Fault(
         "shortened subtotal grounds appear complete after withdrawal",
         "src/session.rs",
         ".flat_map(|branch| branch.values())",
@@ -397,8 +446,8 @@ FAULTS = [
     Fault(
         "ignored contradiction",
         "src/answer.rs",
-        "    if let Some(conflict) = model.conflicts.first() {\n        *steps",
-        "    if let Some(conflict) = model.conflicts.first().filter(|_| false) {\n        *steps",
+        "    if let Some(conflict) = model.first_conflict.as_ref() {\n        *steps",
+        "    if let Some(conflict) = model.first_conflict.as_ref().filter(|_| false) {\n        *steps",
         "evaluation",
     ),
     Fault(

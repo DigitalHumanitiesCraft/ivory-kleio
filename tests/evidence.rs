@@ -464,6 +464,33 @@ fn all_case_reports_reproduce_at_their_recorded_revision() {
                 json!(answer.conflicts.iter().map(sets).collect::<Vec<_>>()),
                 "{at}"
             );
+            let excluded = data.get("contradiction_evidence").and_then(Value::as_array);
+            assert_eq!(excluded.is_some(), !answer.conflicts.is_empty(), "{at}");
+            if let Some(proofs) = excluded {
+                let mut covered = BTreeSet::new();
+                for proof in proofs {
+                    covered.insert(proof["grounds"].to_string());
+                    check_witnesses(
+                        &data,
+                        &json!({
+                            "grounds":[proof["grounds"]], "witnesses":[proof["witness"]]
+                        }),
+                        &at,
+                    );
+                }
+                assert_eq!(
+                    covered,
+                    data["contradictions"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(Value::to_string)
+                        .collect(),
+                    "{at}"
+                );
+                let live: usize = answer.outcomes.iter().map(|o| o.combinations.len()).sum();
+                assert_eq!(live + proofs.len(), answer.effort.combinations, "{at}");
+            }
             for (part, native) in parts.iter().zip(&answer.outcomes) {
                 let findings = part["findings"].as_array().unwrap();
                 assert_eq!(findings.len(), native.found.len(), "{at}");

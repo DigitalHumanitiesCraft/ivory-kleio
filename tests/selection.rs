@@ -47,6 +47,7 @@ fn difference(view: &View, question: &Question, seen: &mut Seen) -> Option<Strin
         (Ok(some), Ok(all)) => {
             let same = some.outcomes == all.outcomes
                 && some.conflicts == all.conflicts
+                && some.contradiction_evidence == all.contradiction_evidence
                 && some.relevant == all.relevant;
             if !same {
                 return Some(format!(

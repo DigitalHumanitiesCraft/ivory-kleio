@@ -99,10 +99,15 @@ The view decides which interpretations count. The open view contains everything 
 The kernel then collects everything that can influence the answer, including open alternatives and whatever might contradict an interpretation the answer rests on. For each combination of alternatives it applies all rules until nothing new follows. A combination is excluded if
 
 - something is both stated and denied where both apply,
+- a reading says a property does not apply and another supplies a value where it applies,
 - a property with a single value has values that cannot be reconciled, or
 - two names belong both to one thing and to two.
 
-The smallest set of interpretations behind each exclusion is reported. In this way alternatives can decide each other: if one reading of a date contradicts one reading of a ruler's regnal years, the combination disappears from the answer. If no combination remains, the answer consists of the contradictions.
+The [report](notation.md#follow-a-derivation) gives one explanation for each combination excluded by a contradiction. It identifies the conflicting claims, the interpretations they depend on and the calculation or constraint involved. The kernel tests whether it can remove interpretations. It skips this reduction when the result depends on what is missing. Removing an entry could change a count or make a different denial follow from a complete record. If every combination fails, the answer consists of the contradictions.
+
+The prototype combines compatible contexts when a rule joins several inputs. It checks a single value at the scopes supplied by the claims and their derivations. Consider a single-valued property with value 3 under one custom and 4 under another. The readings can stand separately. Now add a reading of 1 to 5 that applies under both customs together. In that narrower context both specific values must hold. The third reading explains why the values conflict here. Withdrawing it restores the separate findings. The same reasoning applies to names. If the two customs name demonstrably different things, leaving the name in the joint reading unidentified cannot reconcile them.
+
+A count that relies on a common context fails when its entries require mutually exclusive contexts. For example, two entries in disjoint scopes cannot prove a count of two in their intersection. A separate denial of two remains available. A comparison that explicitly names the contexts of its inputs asks another question.
 
 A dispute affects an answer if what the answer rests on leads to a disputed fact. Merely sharing a premise with a dispute does not affect it, because two scholars can draw opposite conclusions from one document without doubting the document.
 
@@ -113,7 +118,7 @@ A dispute affects an answer if what the answer rests on leads to a disputed fact
 | Finding | A value with every separate set of interpretations that leads to it, up to a limit. Certain, possible or denied under the named alternatives. |
 | Relevant interpretations | Everything that can influence the answer, including what might contradict its grounds. The command line does not list them. |
 | Outcome | Findings that follow under the same alternatives. The text abbreviates agreement. The [report](notation.md#inspect-and-revise-a-result) distinguishes the grounds under each combination. |
-| Contradiction | Interpretations that cannot hold together and thereby exclude a combination |
+| Contradiction | A combination excluded by incompatible claims, with the grounds and one witness for the exclusion |
 | Gap | Why a comparison, a calculation or a denial could not be made: an unknown style of dating, different units, a missing value, two names that might belong to one thing |
 | Nothing | The database holds no answer. This says nothing about the past. |
 | Refusal | The question names something no record mentions, or cannot be evaluated |

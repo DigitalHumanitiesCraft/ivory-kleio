@@ -232,6 +232,7 @@ fn summary(answer: &Answer) -> Summary<'_> {
 /// Compare each combination with its own grounds independently of that order.
 pub(crate) fn differs(a: &Answer, b: &Answer) -> bool {
     a.conflicts != b.conflicts
+        || a.contradiction_evidence != b.contradiction_evidence
         || a.relevant != b.relevant
         || (a.outcomes != b.outcomes && summary(a) != summary(b))
 }
@@ -286,7 +287,7 @@ fn changes(a: &Answer, b: &Answer) -> Value {
         "refusal": !before.refusals.keys().eq(after.refusals.keys()),
         "findings": !before.findings.keys().eq(after.findings.keys()),
         "supports": supports,
-        "witnesses": before.witnesses != after.witnesses || before.refusal_witnesses != after.refusal_witnesses || before.subtotal_witnesses != after.subtotal_witnesses,
+        "witnesses": before.witnesses != after.witnesses || before.refusal_witnesses != after.refusal_witnesses || before.subtotal_witnesses != after.subtotal_witnesses || a.contradiction_evidence != b.contradiction_evidence,
         "conditional_supports": conditional,
         "alternatives": before.alternatives != after.alternatives,
         "gaps": before.gaps != after.gaps,

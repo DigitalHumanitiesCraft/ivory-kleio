@@ -52,7 +52,7 @@ The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rul
 | H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
 | H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
 | H07 | Partly | A [session](notation.md#keep-questions-open) lists changes to registered questions. A [checkpoint](notation.md#resume-questions-after-closing-the-database) restores these questions and follows each intervening revision. Questions outside the saved set are beyond this check. |
-| H08 | Partly | Repeat a saved question at its revision with its perspective and exclusions. [Derivation witnesses](notation.md#follow-a-derivation) identify claims, operands, intermediate results, sums and subtotals. Some intermediate variable bindings remain implicit. The package version cannot distinguish every build. |
+| H08 | Partly | Repeat a saved question at its revision with its perspective and exclusions. [Derivation witnesses](notation.md#follow-a-derivation) identify claims, operands, intermediate results, sums, subtotals and reasons for excluding contradictory combinations. Some intermediate variable bindings remain implicit. The package version cannot distinguish every build. |
 | H09 | Partly | Machine and human authorship, declared requester, grounds and decisions are distinct. Model invocation details are missing. |
 | H10 | Open | Doubts are recorded as alternatives, ranges or grounds. Nothing says whether they come from an extraction or from the source. |
 | H11 | Partly | The [commands](notation.md#inspect-and-revise-a-result) support JSON questions, refusals and comparisons. Cross-harness evaluation and restricted writes remain open under [M5](agent-interface-specification.md). |
@@ -90,6 +90,10 @@ An expression can establish which value is absent. Keep its calculation for deni
 A repeated amount in a narrower context adds no restriction to the same amount already established more generally. This also applies to a context nested in another. Check each reference against the scope established by membership and amounts. One entry's proposed reference cannot silently eliminate a competing reference for another entry.
 
 When a completeness claim supports a denial and a recorded range makes the opposite possible, identify the evidence for that qualification separately. The range weakens the denial. It supplies no additional reason to deny the statement.
+
+For each combination excluded by a contradiction, identify the combination, the reported set of interpretations, the kind of conflict and one derivation. Include the actual claim positions, reported inputs, calculations and qualifications. If removing an interpretation leaves a smaller contradiction, retain the witness for the surviving contradiction. A shared set of interpretations can exclude several combinations. Compare their witnesses independently of enumeration order, including a change of input under the same interpretation IDs. Include an interpretation that makes two scopes meet when the contradiction depends on that overlap. Without it the two separate values may both stand. Replay earlier reports against their original fields. A corrected set of conflicting interpretations must fail equality with a report that omitted a prerequisite.
+
+Keep the disjointness constraints of the evaluated combination in force when reducing its explanation. A denial that becomes derivable only by dropping such a constraint cannot explain the original exclusion. For a single-valued property, check all named values in a shared narrower scope for established differences even when the name in the narrower claim remains unidentified. A count requiring a joint scope cannot combine entries from disjoint scopes. Its failure supplies no number for a rule or contradiction.
 
 ### Questions kept across revisions
 

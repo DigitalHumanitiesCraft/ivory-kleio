@@ -284,6 +284,100 @@ def check_register(
     return len(questions)
 
 
+def check_contradictions(
+    program: Path,
+    db: Path,
+    rows: dict[str, dict[str, str]],
+    pairs: list[tuple[str, str]],
+) -> int:
+    """Challenge the two possible targets independently on a disposable copy."""
+    targets = defaultdict(list)
+    for i, r in pairs:
+        targets[i].append(r)
+    ambiguous = sorted(i for i, rs in targets.items() if len(rs) > 1)
+    require(len(ambiguous) == 12, "Unexpected ambiguous rows")
+    control = next(i for i, rs in targets.items() if len(rs) == 1)
+    watched = [*ambiguous, control]
+    commands = [
+        {"op": "watch", "name": i, "question": f"find ?r where {i} candidate ?r"}
+        for i in watched
+    ]
+    reports = [{"op": "report", "name": i} for i in watched]
+    commands.extend(reports)
+    expected = {}
+    for at, uid in [(1, "134544"), (3, "134545")]:
+        add = ['agent Experiment machine "Hypothetical challenge"'] if at == 1 else []
+        remove = []
+        for i in ambiguous:
+            [r] = [r for r in targets[i] if rows[r]["uid"] == uid]
+            denial = f"Exclude.{uid}.{i}"
+            add.extend(
+                [
+                    f'claim {denial} by Experiment assumed because "Counterfactual"',
+                    f'  not {i} candidate {r} if {r} field_uid "{uid}"',
+                ]
+            )
+            remove.append(f'withdraw {denial} by Experiment because "End trial"')
+            expected[at + 1, i] = denial, r
+        for rev, edits in [(at, add), (at + 1, remove)]:
+            script = "\n".join(["on 2026-12-30", *edits, 'commit "Test exclusions"'])
+            commands.append({"op": "append", "at": rev, "script": script})
+            commands.extend(reports)
+
+    stream = "".join(json.dumps(command) + "\n" for command in commands).encode()
+    replies = subprocess.run(
+        [program, "session", db], input=stream, stdout=subprocess.PIPE, check=True
+    ).stdout.splitlines()
+    revision = 1
+    for command, line in zip(commands, replies, strict=True):
+        reply = json.loads(line)
+        require(reply["ok"], reply.get("error", "Session failed"))
+        if command["op"] == "append":
+            revision += 1
+            require(reply["changed"] == ambiguous, "Wrong effect of a challenge")
+        require(reply["revision"] == revision, "Unexpected challenge revision")
+        if command["op"] != "report":
+            continue
+        i = command["name"]
+        report = reply["report"]
+        require(reply["name"] == i and report["revision"] == revision, "Stale report")
+        if (revision, i) not in expected:
+            [outcome] = report["outcomes"]
+            require(
+                not report["contradictions"]
+                and not report.get("contradiction_evidence")
+                and sorted(f["values"]["r"] for f in outcome["findings"])
+                == sorted(targets[i]),
+                f"Expected the original candidates for {i}",
+            )
+            continue
+        denial, r = expected[revision, i]
+        link = f"Link.{i}.{r}"
+        grounds = sorted([denial, link, f"Read.{i}", f"Read.{r}"])
+        columns = [key for key, value in rows[r].items() if value.strip()]
+        claims = [[denial, 0], [link, 0], [f"Read.{r}", 1 + columns.index("uid")]]
+        [proof] = report["contradiction_evidence"]
+        require(
+            not report["outcomes"]
+            and report["contradictions"] == [grounds]
+            and proof
+            == {
+                "combination": [],
+                "kind": "denial",
+                "grounds": grounds,
+                "witness": {"claims": claims, "reported": []},
+            }
+            and report["interpretations"][denial]["assumed"]
+            and report["interpretations"][denial]["agent"] == "Experiment"
+            and report["interpretations"][link]["agent"] == "CsvReader"
+            and all(
+                json.loads(report["traces"][k]["content"]) == rows[k] for k in (i, r)
+            ),
+            f"Wrong conflict evidence for {i} at revision {revision}",
+        )
+    return len(expected)
+
+
 def run(args: argparse.Namespace, work: Path) -> dict:
     rows, pairs = reference(args.sources)
     program = args.ivory.resolve()
@@ -392,6 +486,11 @@ def run(args: argparse.Namespace, work: Path) -> dict:
         == original,
         "Selection differs",
     )
+    # Keep hypothetical denials separate from the withdrawals below.
+    challenged = work / "challenged.db"
+    shutil.copyfile(db, challenged)
+    challenges = check_contradictions(program, challenged, rows, pairs)
+    print(f"[OK] {challenges} challenged links checked", file=sys.stderr, flush=True)
     # Keep the original revision for the separate citation experiment.
     register = work / "register.db"
     shutil.copyfile(db, register)
@@ -564,6 +663,7 @@ commit "Compare the citation paths"
         "pairs_after_first_withdrawal": len(kept),
         "watched_questions": len(watches),
         "register_questions": register_questions,
+        "challenged_links": challenges,
         "pairs_after_final_withdrawal": 0,
         "initial_database_bytes": size,
         "elapsed_seconds": times,
