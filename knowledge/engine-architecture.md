@@ -187,6 +187,10 @@ The result can still include more grounds than necessary. An immediate contradic
 
 Units recorded exactly are an exception to the unknown numbers, for the reason given in [ADR-04](specification.md#adr-04-a-recorded-unit-survives-the-first-pass).
 
+The [search](../src/select/conditions.rs) treats calculated values as unknown. It follows both operands and the [calendar and year boundary](../src/select/names.rs) needed by a date. In exact evaluation an identical pair of [arithmetic operands](notation.md#conditions) can describe one choice. The test compares expressions before using their ranges. A repeated variable or arithmetic on the same bindings and point constants qualifies. A range literal or a new choice in each operand can yield two values. The interval constructor `span` uses the outer bounds.
+
+If a rule supplies a calendar or year boundary, the [evaluator](../src/evaluate.rs) first settles the rules for those properties and their transitive prerequisites. The remaining rules can then use the resulting dates. Otherwise a provisional calendar could settle a conflict or leave an invalid proof beside an independent one. This ordering gives no separate phase to a rule that itself helps determine the calendar on which it depends.
+
 ## Changes
 
 An [open session](notation.md#keep-questions-open) owns the locked file. Each question keeps its perspective, exclusions, requester and answer or refusal in memory. The [session](../src/session.rs) updates these only after a confirmed commit. An earlier state can be reconstructed from the log.

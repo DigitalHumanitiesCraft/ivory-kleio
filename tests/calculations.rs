@@ -14,6 +14,211 @@ fn load(text: &str) -> Store {
     store
 }
 
+fn readings() -> Store {
+    load(
+        r#"on 2026-12-30
+agent A person "Editor"
+context modern "January style"
+context other "Unresolved"
+context day "Day"
+context lb "Pound"
+claim Read by A assumed because "Two entries"
+  modern calendar "julian"
+  modern year_begins "01-01"
+  a date 1700 @modern
+  b date 1700 @modern
+  c date 1700 @other
+  a reading 2 | 5
+  b reading 2 | 5
+  a amount 2..5 [lb]
+  a change -3..2
+  a open 2..
+  a loss ..-2
+  a either -2..-1 | 1..3
+  a large 4000000000
+  a upper ..4000000000
+  a lower -4000000000..
+  b amount 2..5 [lb]
+claim Gap by A assumed because "Elapsed days"
+  ?e elapsed ?d - ?d if ?e date ?d, ?d <= ?d
+commit "First"
+withdraw Read by A because "Recheck"
+commit "Second""#,
+    )
+}
+
+#[test]
+fn one_binding_has_one_value_even_when_the_range_is_wide() {
+    let store = readings();
+    for (op, holds) in [
+        ("=", true),
+        ("<=", true),
+        (">=", true),
+        ("!=", false),
+        ("<", false),
+        (">", false),
+    ] {
+        for property in ["reading", "date", "amount"] {
+            let question = format!("find ?v where a {property} ?v, ?v {op} ?v");
+            let report = ask(&store, 1, &question);
+            let findings = &report["outcomes"][0]["findings"];
+            if holds {
+                assert_eq!(findings[0]["holds"], "certain", "{question}");
+                assert_eq!(steps(&report)[0]["result"], "yes");
+            } else {
+                assert_eq!(findings[0]["holds"], "no", "{question}");
+                assert_eq!(steps(&report)[0]["result"], "no");
+            }
+            let independent = format!("find ?v where a {property} ?v, b {property} ?w, ?v {op} ?w");
+            let report = ask(&store, 1, &independent);
+            assert_eq!(
+                report["outcomes"][0]["findings"][0]["holds"], "possible",
+                "{independent}"
+            );
+        }
+    }
+}
+
+#[test]
+fn one_binding_preserves_separate_choices_and_units() {
+    let store = readings();
+    for (expression, expected) in [
+        ("?n + ?n", "4 | 10"),
+        ("?n - ?n", "0"),
+        ("?n * ?n", "4 | 25"),
+        ("?n / ?n", "1"),
+        ("span(?n, ?n)", "2..5"),
+        ("?m - ?m", "0 [lb]"),
+        ("?m / ?m", "1"),
+        ("?x * ?x", "0..9"),
+        ("?u * ?u", "4.."),
+        ("?l * ?l", "4.."),
+        ("?e * ?e", "1..9"),
+        ("?e / ?e", "1"),
+        ("?top * ?top", "0.."),
+        ("?bottom * ?bottom", "0.."),
+        ("?n + ?other", "4 | 7 | 10"),
+        ("?n - ?other", "-3 | 0 | 3"),
+    ] {
+        let q = format!(
+            "find ?v where a reading ?n, b reading ?other, a amount ?m, a change ?x, a open ?u, a loss ?l, a either ?e, a upper ?top, a lower ?bottom, ?v := {expression}"
+        );
+        let report = ask(&store, 1, &q);
+        assert_eq!(
+            report["outcomes"][0]["findings"][0]["values"]["v"], expected,
+            "{expression}"
+        );
+        assert_eq!(steps(&report)[0]["result"], expected);
+    }
+    for q in [
+        "find ?v where a change ?x, ?v := ?x / ?x",
+        "find ?v where a large ?x, ?v := ?x * ?x",
+        "find ?v where a amount ?m, ?v := ?m * ?m",
+        "find ?v where c date ?d, ?v := ?d - ?d",
+        "find ?d where c date ?d, ?d = ?d",
+    ] {
+        let report = ask(&store, 1, q);
+        let outcome = &report["outcomes"][0];
+        assert_eq!(outcome["findings"], json!([]), "{q}");
+        assert!(!outcome["gaps"].as_array().unwrap().is_empty(), "{q}");
+    }
+}
+
+#[test]
+fn one_binding_with_units_and_fixed_offsets_still_names_one_value() {
+    let store = readings();
+    for (expression, expected) in [
+        ("?n [lb] - ?n [lb]", "0 [lb]"),
+        ("(?n + 1) - (?n + 1)", "0"),
+        ("(?d + 1 [day]) - (?d + 1 [day])", "0 [day]"),
+        ("or(2, 6) - or(2, 6)", "-4 | 0 | 4"),
+        ("(1..2 + 3) - (1..2 + 3)", "-1..1"),
+        ("1..2 - 1..2", "-1..1"),
+    ] {
+        let q = format!("find ?v where a reading ?n, a date ?d, ?v := {expression}");
+        let report = ask(&store, 1, &q);
+        assert_eq!(
+            report["outcomes"][0]["findings"][0]["values"]["v"], expected,
+            "{expression}"
+        );
+    }
+}
+
+fn disputed_calendar(late: bool, denial: bool) -> Value {
+    let second = if late { " if a seed ok" } else { "" };
+    let other = if denial {
+        "not a flag ok"
+    } else {
+        "a flag ok if a seed ok"
+    };
+    let store = load(&format!(
+        r#"on 2026-12-30
+agent A person "Editor"
+context modern "Calendar"
+claim Read by A assumed because "Date"
+  modern calendar "julian"
+  modern year_begins "01-01"
+  a date 1700 @modern
+  a seed ok
+claim Late by A assumed because "Second calendar"
+  modern calendar "gregorian"{second}
+claim Rule by A assumed because "Requires resolved date"
+  a flag ok if a date ?d, ?d = ?d
+claim Other by A assumed because "Independent"
+  {other}
+commit "Both""#
+    ));
+    ask(&store, 1, "whether a flag ok")
+}
+
+#[test]
+fn one_binding_cannot_use_an_ambiguous_calendar() {
+    for late in [false, true] {
+        let report = disputed_calendar(late, true);
+        assert_eq!(report["contradictions"], json!([]), "late {late}");
+        assert_eq!(report["outcomes"][0]["findings"][0]["denied"], true);
+    }
+}
+
+#[test]
+fn one_binding_cannot_leave_a_stale_proof_under_an_ambiguous_calendar() {
+    for late in [false, true] {
+        let report = disputed_calendar(late, false);
+        assert_eq!(
+            report["outcomes"][0]["findings"][0]["grounds"],
+            json!([["Other", "Read"]]),
+            "late {late}"
+        );
+    }
+}
+
+#[test]
+fn one_binding_in_a_rule_retains_the_source_of_the_date() {
+    let store = readings();
+    let question = "find ?v where a elapsed ?v";
+    let report = ask(&store, 1, question);
+    let finding = &report["outcomes"][0]["findings"][0];
+    assert_eq!(finding["values"]["v"], "0 [day]");
+    assert_eq!(finding["holds"], "certain");
+    assert_eq!(finding["grounds"], json!([["Gap", "Read"]]));
+    assert_eq!(steps(&report)[1]["at"], json!(["Gap", 0]));
+    assert_eq!(steps(&report)[1]["result"], "0 [day]");
+    assert_eq!(
+        ask(&store, 2, question)["outcomes"][0]["findings"],
+        json!([])
+    );
+    let independent = ask(
+        &store,
+        1,
+        "find ?v where a date ?d, b date ?e, ?v := ?d - ?e",
+    );
+    // In the Julian calendar 1700 has 366 days.
+    assert_eq!(
+        independent["outcomes"][0]["findings"][0]["values"]["v"],
+        "-365..365 [day]"
+    );
+}
+
 #[test]
 fn legacy_cycles_preserve_the_old_choice_only_for_reproduction() {
     let store = load(

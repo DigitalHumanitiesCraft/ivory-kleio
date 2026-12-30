@@ -37,6 +37,42 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "a repeated date can precede itself",
+        "src/evaluate.rs",
+        "if self.exact && a.is_range() && same_operand(left, right) =>",
+        "if false =>",
+        "calculations",
+    ),
+    Fault(
+        "independent entries share an operand",
+        "src/evaluate.rs",
+        "left == right && determined(left)",
+        "determined(left) && determined(right)",
+        "calculations",
+    ),
+    Fault(
+        "a square crossing zero loses its minimum",
+        "src/extent.rs",
+        "(Some(zero), square(Some(a.min(-b)))?)",
+        "(square(Some(a))?, square(Some(a.min(-b)))?)",
+        "calculations",
+    ),
+    Fault(
+        "a disputed calendar settles a conflict too soon",
+        "src/evaluate.rs",
+        "level.insert(property, 1);",
+        "level.insert(property, 0);",
+        "calculations",
+    ),
+    Fault(
+        "selection ignores a rule with a repeated operand",
+        "src/select/lookup.rs",
+        "self.ask_rule(place, row, accepts);",
+        "if !matches!(&rule.value, Expression::Apply(_, args) "
+        "if args.len() == 2 && args[0] == args[1]) { self.ask_rule(place, row, accepts); }",
+        "selection",
+    ),
+    Fault(
         "a refusal conceals missing evidence sections",
         "src/evidence.rs",
         '| "outcomes"',

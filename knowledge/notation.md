@@ -220,7 +220,7 @@ Conditions are evaluated from left to right, so a variable needs a value before 
 | `not ?x father ?y` | Finds stated or derived denials. If the names are known, it also finds what is missing in a record claimed to be `complete`. |
 | `?x price ?n [lb]` | Finds amounts in this unit and takes the bare number |
 | `?x owner ?y within law` | Finds what applies in this context. Without `within`, everything is found, and the answer names the contexts to which it is limited. |
-| `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible, and the variable keeps only the numbers that remain. |
+| `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible. Later conditions use the narrowed closed bounds where available. |
 | `?n := ?a * ?b` | Names a calculated value |
 | `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. |
 | `?n := sum ?x price of (...)` | Add one price per distinct item. A gap names missing prices or incompatible units. Only a [safe subtotal](core-model.md#when-a-sum-is-justified) is shown. `sum ?x price within law of (...)` takes the values that apply in a context. |
@@ -231,8 +231,10 @@ A variable can be given a value only once. Calculations use `+`, `-`, `*`, `/`, 
 |---|---|
 | `from(?a)` | Not earlier or smaller than `?a` |
 | `until(?a)` | Not later or greater than `?a` |
-| `span(?a, ?b)` | Somewhere between the two |
+| `span(?a, ?b)` | The interval from the lower bound of `?a` through the upper bound of `?b`. Thus `span(?n, ?n)` fills any gaps in the range of `?n`. |
 | `or(?a, ?b)` | One or the other |
+
+When both operands of a comparison or arithmetic operation are the same variable, they refer to one choice within its range. For a resolved date, `?d <= ?d` holds and `?d - ?d` gives `0 [day]` even when only the year is known. For a number that can be 2 or 5, `?n + ?n` gives 4 or 10 and `?n * ?n` gives 4 or 25. Division by itself gives 1 only when zero is excluded. Unit and calendar requirements still apply. The same test applies to identical arithmetic expressions built from variables, units and exact constants. Two variables with identical ranges can describe different occurrences. Their bounds alone establish no such dependency.
 
 A reported statement can be asked about through the properties `reports_subject`, `reports_property`, `reports_value` and `reports_denial` (`"yes"` or `"no"`) of its id. `Barbara said Q1` is then an ordinary claim about what was said.
 

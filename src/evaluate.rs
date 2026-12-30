@@ -670,7 +670,32 @@ impl<'a> Evaluator<'a> {
                 (rule.property.as_str(), used)
             })
             .collect();
+        // A second calendar or year boundary can invalidate a previously
+        // resolved date. Settle the rules defining either, and everything
+        // they use, before deriving independent conclusions from dates.
         let mut level: BTreeMap<&str, usize> = BTreeMap::new();
+        if uses
+            .iter()
+            .any(|(p, _)| matches!(*p, CALENDAR | YEAR_BEGINS))
+        {
+            let mut required = BTreeSet::from([CALENDAR, YEAR_BEGINS]);
+            loop {
+                let before = required.len();
+                for (property, inputs) in &uses {
+                    if required.contains(property) {
+                        required.extend(inputs.iter().map(|(p, _)| *p));
+                    }
+                }
+                if required.len() == before {
+                    break;
+                }
+            }
+            for (property, _) in &uses {
+                if !required.contains(property) {
+                    level.insert(property, 1);
+                }
+            }
+        }
         loop {
             let mut changed = false;
             for (concluded, used) in &uses {
@@ -2311,7 +2336,13 @@ impl Model<'_> {
                 if !self.exact {
                     return Some(Value::Unknown);
                 }
-                let result = calculate(*function, &first, &second);
+                let result = if let [left, right] = arguments.as_slice()
+                    && same_operand(left, right)
+                {
+                    repeated_operand(*function, &first)
+                } else {
+                    calculate(*function, &first, &second)
+                };
                 if let Some(value) = &result {
                     let mut operands = vec![first];
                     if arguments.len() == 2 {
@@ -2390,6 +2421,14 @@ impl Model<'_> {
             }
         } else {
             match a.compare(comparison, &b) {
+                Some(Holds::Possibly)
+                    if self.exact && a.is_range() && same_operand(left, right) =>
+                {
+                    match comparison {
+                        Comparison::Equal | Comparison::AtMost | Comparison::AtLeast => Holds::Yes,
+                        Comparison::Different | Comparison::Less | Comparison::Greater => Holds::No,
+                    }
+                }
                 Some(holds) => holds,
                 None => {
                     if !(self.note_undated(&a, gaps) | self.note_undated(&b, gaps)) {
@@ -3181,6 +3220,56 @@ fn properties<'a>(
             }
             Condition::Compared(..) | Condition::Named(..) => {}
         }
+    }
+}
+
+// Equal ranges alone do not identify two readings.
+fn same_operand(left: &Expression, right: &Expression) -> bool {
+    // Arithmetic is deterministic given its bindings. A range literal
+    // or a new choice inside each operand introduces independent values.
+    fn determined(expr: &Expression) -> bool {
+        match expr {
+            Expression::Term(Term::Variable(_)) => true,
+            Expression::Term(Term::Fixed(
+                Value::Quantity { number, .. } | Value::Days { number, .. },
+            )) => number.single().is_some(),
+            Expression::InUnit(value, _) => determined(value),
+            Expression::Apply(
+                Function::Add | Function::Subtract | Function::Multiply | Function::Divide,
+                args,
+            ) => args.iter().all(determined),
+            _ => false,
+        }
+    }
+    left == right && determined(left)
+}
+
+fn repeated_operand(function: Function, value: &Value) -> Option<Value> {
+    let zero = Extent::point(Number::zero());
+    match (value, function) {
+        (Value::Quantity { number, unit }, Function::Add) => Some(Value::Quantity {
+            number: number
+                .multiply(&Extent::point(Number::from_integer(2)))
+                .ok()?,
+            unit: unit.clone(),
+        }),
+        (Value::Quantity { unit, .. }, Function::Subtract) => Some(Value::Quantity {
+            number: zero,
+            unit: unit.clone(),
+        }),
+        (Value::Days { .. }, Function::Subtract) => Some(Value::Quantity {
+            number: zero,
+            unit: Some(Id::from(DAY)),
+        }),
+        (Value::Quantity { number, unit: None }, Function::Multiply) => Some(Value::Quantity {
+            number: number.square().ok()?,
+            unit: None,
+        }),
+        (Value::Quantity { number, .. }, Function::Divide) => {
+            (number.compare(Comparison::Different, &zero) == Holds::Yes)
+                .then(|| Value::number(Number::from_integer(1)))
+        }
+        _ => calculate(function, value, value),
     }
 }
 

@@ -223,6 +223,30 @@ impl Extent {
         })
     }
 
+    /// Square each interval separately. Zero is the minimum if the
+    /// interval crosses it, including when either end is unbounded.
+    pub(crate) fn square(&self) -> Result<Self, Incalculable> {
+        let square = |end: Option<Number>| {
+            end.map(|x| x.checked_mul(&x).ok_or(Incalculable))
+                .transpose()
+        };
+        let zero = Number::zero();
+        let mut squares = Vec::new();
+        for interval in &self.0 {
+            let (low, high) = if interval.low.is_some_and(|x| x >= zero) {
+                (square(interval.low)?, square(interval.high)?)
+            } else if interval.high.is_some_and(|x| x <= zero) {
+                (square(interval.high)?, square(interval.low)?)
+            } else if let (Some(a), Some(b)) = (interval.low, interval.high) {
+                (Some(zero), square(Some(a.min(-b)))?)
+            } else {
+                (Some(zero), None)
+            };
+            squares.push(Interval::new(low, high));
+        }
+        Self::of(squares).ok_or(Incalculable)
+    }
+
     /// Unbounded extents can only be multiplied by a single number.
     pub fn multiply(&self, other: &Self) -> Result<Self, Incalculable> {
         self.scale(other, Number::checked_mul)

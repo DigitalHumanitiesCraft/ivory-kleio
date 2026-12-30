@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 from time import perf_counter
 
@@ -640,6 +641,139 @@ def check_contradictions(
     return len(expected)
 
 
+def check_dates(
+    program: Path,
+    db: Path,
+    rows: dict[str, dict[str, str]],
+    pairs: list[tuple[str, str]],
+) -> dict:
+    """Compare endpoint separation with the self-difference of a possible day."""
+    script = [
+        "on 2026-12-30",
+        'agent Window machine "Date experiment"',
+        'context style "Hypothetical Julian labels"',
+        'context day "Day"',
+        'claim Era by Window assumed because "Test the two structured CSV endpoints"',
+        '  style calendar "julian"',
+        '  style year_begins "01-01"',
+    ]
+    expected = {}
+    commands = []
+    backwards = []
+    points = 0
+    for key, row in rows.items():
+        if not key.startswith("R."):
+            continue
+        a, b = (date.fromisoformat(row[field]) for field in ("start_date", "end_date"))
+        # Julian and Gregorian labels have the same leap years in this interval.
+        require(1100 < min(a, b).year and max(a, b).year < 1200, "Review leap years")
+        offset = (b - a).days
+        script.extend(
+            [
+                f'claim Dates.{key} by Window given Read.{key} because "CSV start and end labels"',
+                f"  {key} first_label {a} @style",
+                f"  {key} last_label {b} @style",
+            ]
+        )
+        values = {"offset": f"{offset} [day]"}
+        body = f"{key} first_label ?a, {key} last_label ?b, ?offset := ?b - ?a"
+        if offset < 0:
+            backwards.append(key)
+        else:
+            points += int(offset == 0)
+            script.append(f"  {key} possible_date {a}..{b} @style")
+            body += f", {key} possible_date ?d, ?delta := ?d - ?d"
+            values["delta"] = "0 [day]"
+        expected[key] = values
+        names = ", ".join(f"?{name}" for name in values)
+        commands.append(
+            {"op": "watch", "name": key, "question": f"find {names} where {body}"}
+        )
+        commands.append({"op": "report", "name": key})
+    script.append('commit "Compare structured dates"')
+    edit = db.with_suffix(".ivory")
+    edit.write_text("\n".join(script) + "\n", encoding="utf-8")
+    subprocess.run(
+        [program, "append", db, edit, "--at", "1"], check=True, stdout=subprocess.PIPE
+    )
+    stream = "".join(json.dumps(command) + "\n" for command in commands).encode()
+    result = subprocess.run(
+        [program, "session", db], input=stream, stdout=subprocess.PIPE, check=True
+    )
+    for command, line in zip(commands, result.stdout.splitlines(), strict=True):
+        reply = json.loads(line)
+        key = command["name"]
+        require(reply["ok"] and reply["revision"] == 2, f"Date check failed for {key}")
+        if command["op"] == "watch":
+            require(reply["name"] == key, f"Wrong registered date question for {key}")
+            continue
+        report = reply["report"]
+        (outcome,) = report["outcomes"]
+        (finding,) = outcome["findings"]
+        (witness,) = finding["witnesses"]
+        values = expected[key]
+        readings = report["interpretations"]
+        reading = readings[f"Dates.{key}"]
+        a, b = rows[key]["start_date"], rows[key]["end_date"]
+        bindings = {"a": a, "b": b, **values}
+        differences = [([b, a], values["offset"])]
+        if "delta" in values:
+            bindings["d"] = a if a == b else f"{a}..{b}"
+            # Witnesses list a distinct calculation once, even when both
+            # output variables use the same pair of point dates.
+            if a != b:
+                differences.append(([bindings["d"]] * 2, values["delta"]))
+        require(
+            report["revision"] == 2
+            and not report["contradictions"]
+            and not outcome["gaps"]
+            and finding["holds"] == "certain"
+            and not finding["denied"]
+            and not finding["grounds_truncated"]
+            and finding["values"] == values
+            and finding["grounds"] == [[f"Dates.{key}", "Era", f"Read.{key}"]]
+            and reading["agent"] == "Window"
+            and reading["premises"] == [f"Read.{key}"]
+            and len(reading["claims"]) == 1 + len(values)
+            and readings[f"Read.{key}"]["traces"] == [key]
+            and readings[f"Read.{key}"]["agent"] == "CsvReader"
+            and readings["Era"]["assumed"]
+            and readings["Era"]["agent"] == "Window"
+            and witness["applications"]
+            == [
+                {
+                    "at": "question",
+                    "bindings": bindings,
+                    "holds": "certain",
+                    "within": [],
+                }
+            ]
+            and witness["claims"]
+            == [
+                *[[f"Dates.{key}", i] for i in range(len(values) + 1)],
+                ["Era", 0],
+                ["Era", 1],
+            ]
+            and witness["calculations"]
+            == [
+                {
+                    "at": "question",
+                    "operation": "subtract",
+                    "operands": operands,
+                    "result": value,
+                }
+                for operands, value in differences
+            ],
+            f"Unexpected date evidence for {key}",
+        )
+    return {
+        "points": points,
+        "intervals": len(expected) - points - len(backwards),
+        "reversed": backwards,
+        "links_to_reversed": sum(r in backwards for _, r in pairs),
+    }
+
+
 def run(args: argparse.Namespace, work: Path) -> dict:
     rows, pairs = reference(args.sources)
     program = args.ivory.resolve()
@@ -749,7 +883,11 @@ def run(args: argparse.Namespace, work: Path) -> dict:
         == original,
         "Selection differs",
     )
-    # Keep hypothetical denials separate from the withdrawals below.
+    # Keep the date experiment and hypothetical denials separate from withdrawals.
+    dated = work / "dates.db"
+    shutil.copyfile(db, dated)
+    dates = check_dates(program, dated, rows, pairs)
+    print(f"[OK] structured dates {dates}", file=sys.stderr, flush=True)
     challenged = work / "challenged.db"
     shutil.copyfile(db, challenged)
     challenges = check_contradictions(program, challenged, rows, pairs)
@@ -937,6 +1075,7 @@ commit "Compare the citation paths"
     return {
         "sources": FILES,
         "traces": len(rows),
+        "date_checks": dates,
         "candidate_pairs": len(pairs),
         "unmatched_regesta": len(
             {k for k in rows if k.startswith("R.")} - {r for _, r in pairs}

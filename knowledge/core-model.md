@@ -155,7 +155,7 @@ An amount repeated in a narrower context still counts once. Amounts restricted t
 
 The case files showed the following limits. Each is a property of the present prototype.
 
-- Two conditions on the same unknown number are evaluated independently. If an age is known only as a range, one rule can conclude "old" and another "new", and both are reported as possible although they exclude each other. Within one question or rule, a comparison does narrow the number for the conditions after it. A number compared with itself through two variables is likewise treated as two numbers.
+- A [repeated operand](notation.md#conditions) in a comparison or arithmetic operation uses one value. A comparison can narrow the closed bounds for later conditions. The evaluator still treats different bindings independently, even when they came from the same observation. It can also lose a dependency between different expressions, such as `?n` and `?n + 1`, or between two fresh choices containing `?n`. Two rules about the same uncertain age can separately infer "old" and "new" as possible. The answer does not establish that both can hold together.
 - A contradiction excludes a combination of alternatives as a whole. If it concerns one context, the answer for other contexts under this combination is withheld as well.
 - The lowest number of things is the size of the largest group in which every two are known to differ. Where the known differences form a ring, the true lower bound can be higher. Beyond 24 things the group is built up in order and can be smaller than the largest.
 - Whoever has released alternatives for their own view cannot bind themselves to them again. A later adoption is accepted and has no effect.

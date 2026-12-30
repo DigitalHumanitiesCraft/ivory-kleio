@@ -143,6 +143,45 @@ fn compare_random(seed: u64, rounds: usize) {
 }
 
 #[test]
+fn one_binding_under_competing_readings_and_aliases() {
+    let mut seen = Seen::default();
+    for seed in 0..24 {
+        let mut mixed = Mixed::new(seed);
+        mixed.begin();
+        let mut store = stored(&mixed.commits()).unwrap();
+        let op = ["+", "-", "*", "/"][seed as usize % 4];
+        let comparison = ["<=", "=", ">="][seed as usize % 3];
+        let claims = format!(
+            r#"on 2026-12-30
+claim LinkX by A assumed because "Two names"
+  ledgerX is entryX
+claim FirstX by A assumed because "First"
+  entryX amountX 2 | 5
+claim SecondX by A assumed because "Second"
+  entryX amountX -3..2
+choice ReadX by A one of FirstX, SecondX because "Readings"
+claim RuleX by A assumed because "Calculation"
+  ledgerX resultX ?n {op} ?n if ledgerX amountX ?n, ?n {comparison} ?n
+commit "Compare""#
+        );
+        for (note, records) in script::parse(&claims).unwrap().commits {
+            store.commit(&note, records).unwrap();
+        }
+        let view = View::new(store.state(), &Perspective::Open);
+        let question = parse_question("find ?v where entryX resultX ?v").unwrap();
+        let before = seen.divided;
+        if let Some(diff) = difference(&view, &question, &mut seen) {
+            panic!("seed {seed}\n{diff}");
+        }
+        // Only subtraction gives the same answer under both readings.
+        assert_eq!(seen.divided - before, usize::from(op != "-"), "{op}");
+    }
+    assert_eq!(seen.answers, 24);
+    assert_eq!(seen.gaps, 6);
+    assert!(seen.partly > 0);
+}
+
+#[test]
 fn many_ways_with_aliases_choices_and_mixed_records() {
     let mut seen = Seen::default();
     let question = parse_question("whether item marker label").unwrap();
