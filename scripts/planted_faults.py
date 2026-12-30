@@ -37,6 +37,20 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "literal lookup charges absent properties",
+        "src/evaluate.rs",
+        "let Some(entries) = model.index.get(property) else {\n                return false;",
+        "let Some(entries) = model.index.get(property) else {\n                return true;",
+        "selection",
+    ),
+    Fault(
+        "literal lookup drops the first matching occurrence",
+        "src/evaluate.rs",
+        "matches.iter().map(|&at| &self.facts[at]).collect()",
+        "matches.iter().skip(1).map(|&at| &self.facts[at]).collect()",
+        "selection",
+    ),
+    Fault(
         "explanation cites a merged witness in every combination",
         "src/bin/ivory/explain.rs",
         'finding["by_combination"].get(j).unwrap_or(finding)',

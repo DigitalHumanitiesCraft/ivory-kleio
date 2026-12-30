@@ -526,6 +526,8 @@ pub struct Model<'a> {
     pub facts: Vec<Fact>,
     /// Positions of the facts by property, by whether they are denied, and by subject.
     index: BTreeMap<String, [BTreeMap<Id, Vec<usize>>; 2]>,
+    /// Only literal alternatives requested by rules. Rebuilt for each derived model.
+    literals: BTreeMap<(&'a str, bool), BTreeMap<&'a str, Vec<usize>>>,
     steps: Cell<usize>,
     /// The steps that led to these facts.
     earlier: usize,
@@ -872,6 +874,7 @@ impl<'a> Evaluator<'a> {
             exact: self.exact,
             facts: Vec::new(),
             index: BTreeMap::new(),
+            literals: BTreeMap::new(),
             steps: Cell::new(0),
             earlier: 0,
             same: BTreeMap::new(),
@@ -899,6 +902,44 @@ impl<'a> Evaluator<'a> {
                 .or_default()
                 .push(at);
         }
+        // Rules for several spellings of a label share one pass. Walk the subject
+        // index in its normal order so equal proofs keep the same first witness.
+        for (rule, _, _) in &self.rules {
+            for condition in &rule.conditions {
+                if let Condition::Stated {
+                    subject: Term::Variable(_),
+                    property,
+                    denied,
+                    value: Expression::Term(Term::Fixed(Value::Text(text))),
+                    ..
+                } = condition
+                {
+                    model
+                        .literals
+                        .entry((property, *denied))
+                        .or_default()
+                        .entry(text)
+                        .or_default();
+                }
+            }
+        }
+        model.literals.retain(|&(property, denied), labels| {
+            // An absent property costs no visits in about().
+            let Some(entries) = model.index.get(property) else {
+                return false;
+            };
+            if labels.len() < 2 {
+                return false;
+            }
+            for &at in entries[usize::from(denied)].values().flatten() {
+                if let Value::Text(text) = &facts[at].value
+                    && let Some(matches) = labels.get_mut(text.as_str())
+                {
+                    matches.push(at);
+                }
+            }
+            true
+        });
         model.facts = facts;
         model
     }
@@ -1733,7 +1774,20 @@ impl Model<'_> {
         if self.exhausted() {
             return;
         }
-        for fact in self.about(property, *denied, self.term(subject, row).as_ref()) {
+        // Fixed text unifies only with identical text. A bound subject still
+        // needs the normal lookup through its other names.
+        let bound = self.term(subject, row);
+        let candidates = if bound.is_none()
+            && let Expression::Term(Term::Fixed(Value::Text(text))) = value
+            && let Some(labels) = self.literals.get(&(property.as_str(), *denied))
+            && let Some(matches) = labels.get(text.as_str())
+        {
+            self.steps.set(self.steps.get() + matches.len() + 1);
+            matches.iter().map(|&at| &self.facts[at]).collect()
+        } else {
+            self.about(property, *denied, bound.as_ref())
+        };
+        for fact in candidates {
             if is_identity(fact, *denied) {
                 continue;
             }

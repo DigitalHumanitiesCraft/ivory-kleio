@@ -1321,9 +1321,31 @@ def check_roles(
                 continue
             phase = "before" if at == 4 else "after_trial_withdrawal"
             counts[phase][name] = check_role_answer(report, rows, pairs, name, at)
-            if at == 4 and name == "joint":
-                saved.write_text(
-                    json.dumps(report, ensure_ascii=False), encoding="utf-8"
+            if name == "joint":
+                if at == 4:
+                    saved.write_text(
+                        json.dumps(report, ensure_ascii=False), encoding="utf-8"
+                    )
+                whole = json.loads(
+                    subprocess.check_output(
+                        [
+                            program,
+                            "ask",
+                            trial,
+                            ROLE_QUERY,
+                            "--at",
+                            str(at),
+                            "--everything",
+                            "--json",
+                        ]
+                    )
+                )
+                require(
+                    report["evaluation"] == "selection"
+                    and whole["evaluation"] == "whole"
+                    and whole
+                    == dict(report, evaluation="whole", effort=whole["effort"]),
+                    f"Role evidence differs in the whole database at revision {at}",
                 )
     subprocess.run(
         [program, "reproduce", trial, saved], check=True, stdout=subprocess.PIPE

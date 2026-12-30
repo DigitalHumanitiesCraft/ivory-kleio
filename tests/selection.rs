@@ -143,6 +143,125 @@ fn compare_random(seed: u64, rounds: usize) {
 }
 
 #[test]
+fn literal_rules_visit_only_matching_text_after_indexing() {
+    let run = |extra| {
+        let mut text = String::from(
+            r#"on 2026-12-30
+agent A machine "Register"
+claim Labels by A assumed because "Fields"
+  first role "zeuge"
+  second role "zeuge"
+  third role "zeuge rekogneszent"
+  fourth role zeuge
+  fifth role "Zeuge"
+  sixth role "zeuge "
+  not seventh role "zeuge"
+"#,
+        );
+        for n in 0..extra {
+            text += &format!("  other{n} role \"petent\"\n");
+        }
+        text += r#"claim Index by A assumed because "Two spellings"
+  ?i matched yes if ?i role "zeuge"
+  ?i matched yes if ?i role "zeuge rekogneszent"
+commit "Index""#;
+        let mut store = Store::in_memory();
+        script::parse(&text).unwrap().store(&mut store).unwrap();
+        let view = View::new(store.state(), &Perspective::Open);
+        let question = parse_question("find ?i where ?i matched yes").unwrap();
+        let answer = ask_everything(&view, &question).unwrap();
+        let selected = ask(&view, &question).unwrap();
+        assert_eq!(answer.outcomes, selected.outcomes);
+        assert_eq!(answer.outcomes[0].found.len(), 3);
+        let shown = show_answer(&answer, false);
+        for id in ["first", "second", "third"] {
+            assert!(shown.contains(&format!("?i = {id}")), "{shown}");
+        }
+        answer
+    };
+    let small = run(0);
+    let large = run(250);
+    assert_eq!(small.outcomes, large.outcomes);
+    assert_eq!(small.effort.steps, large.effort.steps);
+    assert_eq!(small.effort.search, large.effort.search);
+}
+
+#[test]
+fn absent_property_costs_no_visits_for_literal_rules() {
+    let run = |rules: &str| {
+        let text = format!(
+            r#"on 2026-12-30
+agent A machine "Register"
+claim Labels by A assumed because "Fields"
+  a result yes
+{rules}commit "Read""#
+        );
+        let mut store = Store::in_memory();
+        script::parse(&text).unwrap().store(&mut store).unwrap();
+        let view = View::new(store.state(), &Perspective::Open);
+        let question = parse_question("find ?i where ?i result yes").unwrap();
+        ask_everything(&view, &question).unwrap().effort
+    };
+    assert_eq!(
+        run(""),
+        run("  ?i result yes if ?i role \"zeuge\"\n  ?i result yes if ?i role \"petent\"\n")
+    );
+}
+
+#[test]
+fn literal_rules_keep_alternatives_derived_labels_and_denials() {
+    let mut seen = Seen::default();
+    for seed in 0..24 {
+        let mut mixed = Mixed::new(seed);
+        mixed.begin();
+        let mut store = stored(&mixed.commits()).unwrap();
+        let text = r#"on 2026-12-30
+claim RegisterX by A assumed because "Entries"
+  entryX is aliasX
+  entryX printedX "zeuge"
+  not otherX roleX "zeuge"
+  not lastX roleX "petent"
+  sourceX roleX "petent"
+claim LiteralX by A assumed because "Read the entry"
+  ?x roleX ?v if ?x printedX ?v
+claim RevisedX by A assumed because "Alternative"
+  aliasX roleX "zeuge rekogneszent"
+choice ReadX by A one of LiteralX, RevisedX because "Two readings"
+claim RulesX by A assumed because "Search terms"
+  ?x foundX exactX if ?x roleX "zeuge"
+  ?x foundX combinedX if ?x roleX "zeuge rekogneszent"
+  ?x foundX deniedX if not ?x roleX "zeuge"
+  ?x foundX excludedX if not ?x roleX "petent"
+commit "Index""#;
+        script::parse(text).unwrap().store(&mut store).unwrap();
+        let view = View::new(store.state(), &Perspective::Open);
+        for q in [
+            "find ?x, ?k where ?x foundX ?k",
+            "find ?k where aliasX foundX ?k",
+        ] {
+            let question = parse_question(q).unwrap();
+            if let Some(diff) = difference(&view, &question, &mut seen) {
+                panic!("seed {seed}\n{diff}");
+            }
+            let answer = ask(&view, &question).unwrap();
+            assert_eq!(answer.outcomes.len(), 2);
+            let shown = show_answer(&answer, false);
+            for label in ["exactX", "combinedX"] {
+                assert!(shown.contains(label), "{shown}");
+            }
+            if q.starts_with("find ?x") {
+                assert!(
+                    shown.contains("deniedX") && shown.contains("excludedX"),
+                    "{shown}"
+                );
+                assert!(!shown.contains("sourceX"), "{shown}");
+            }
+        }
+    }
+    assert_eq!(seen.answers, 48);
+}
+
+#[test]
 fn one_binding_under_competing_readings_and_aliases() {
     let mut seen = Seen::default();
     for seed in 0..24 {

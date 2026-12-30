@@ -129,6 +129,12 @@ An index never decides what counts. It also finds what has been withdrawn, and t
 
 On the command line, `claims` finds statements by name, property and value, and `uses` lists what rests on a record.
 
+### Text in rules
+
+The [evaluator](../src/evaluate.rs) builds a separate index for each derived model. When rules look for several literal texts under one property and polarity, it groups the matching fact positions in subject order. An unbound subject and a fixed text can use this index. A bound subject still follows all its names. Context, identity and evidence checks run on the retrieved facts. Each round includes newly derived facts and each choice uses its own model.
+
+The effort counters measure candidate visits after indexing. They exclude the work of building either index. Changing the visits can change [strict reproduction](notation.md#inspect-and-revise-a-result) even when the findings agree. The [register experiment](journal.md#2026-12-30-register-roles) compares both evaluation modes.
+
 ## Selection
 
 Before evaluation the engine collects every interpretation that can affect the question. The evaluation then runs on them as it would on the whole collection. The Rust function and the [JSON report](notation.md#inspect-and-revise-a-result) return the interpretations that mattered. The text option `--effort` counts them. The search in [select.rs](../src/select.rs) follows the rules backwards from the question and knows things, texts and units only. It takes every number for any other one of the same unit, ignores contexts, and lets every comparison hold or fail.

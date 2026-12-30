@@ -173,7 +173,9 @@ On a separate copy of the [year study](#register-searches-by-year), append the [
 
 For each regest and each combination of choices form all ordered pairs of matching register occurrences. Check the [joint search](notation.md#inspect-register-roles), repeated variable, unequal names and unequal ID strings separately. Include combinations with no hits. Compare each binding, strength, set of grounds, cited statement, rule application and source row. An unequal pair of unconstrained names has the strength `possible`. Different literal ID strings compare as `certain`. Count regesta separately from pairs.
 
-Withdraw only the candidate link for I.2330 and R.210 in the trial. Recompute the expected answers from the remaining links. Check the reported changes and the raw role field in both revisions. The two inequality searches must keep their findings and lose the relevant readings of that link and its two rows. Reopen the trial and reproduce the original joint report. The optional saved year study stays at revision 3. The [observations](journal.md#2026-12-30-register-roles) apply only to this delivery.
+Withdraw only the candidate link for I.2330 and R.210 in the trial. Recompute the expected answers from the remaining links. Check the reported changes and the raw role field in both revisions. The two inequality searches must keep their findings and lose the relevant readings of that link and its two rows. Reopen the trial and reproduce the original joint report. The optional saved year study stays at revision 3.
+
+At each revision compare the complete joint report with `--everything`. Only the evaluation mode and effort may differ. A refusal fails this check. The [selection tests](../tests/selection.rs) also check the [text index](engine-architecture.md#text-in-rules) with unrelated labels, missing properties, aliases, denials, derived labels and competing readings. The [observations](journal.md#2026-12-30-register-roles) apply only to this delivery.
 
 ### Planted faults
 
