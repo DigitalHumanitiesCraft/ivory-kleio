@@ -1,0 +1,34 @@
+# Append to the dated Regesta IV,2 delivery prepared by check_regesta.py.
+# These choices concern retrieval under a year, not the occurrence of an event.
+# find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r
+
+on 2026-12-30
+agent YearIndex machine "Experimental year index for reversed endpoints"
+
+# Offsets count Unicode code points in the decoded CSV field, starting at zero.
+trace Passage.R.1668 of R "record 1668, date_string, code points [1,29)" wording "1166 Weihnachten-1167 März 5"
+trace Passage.R.1750 of R "record 1750, date_string, code points [0,23)" wording "1177 (irrig statt 1167)"
+trace Passage.R.2604 of R "record 2604, archival_history, code points [61,95)" wording "1179 September 29 — 1180 Februar 2"
+
+claim Columns.R.1668 by YearIndex given Read.R.1668 because "Both structured labels give the same year"
+  R.1668 search_year 1166 if R.1668 field_start_date "1166-12-24", R.1668 field_end_date "1166-03-05"
+claim Reading.R.1668 by YearIndex from Passage.R.1668 given Read.R.1668 because "Index both years in the date wording across Christmas and March"
+  R.1668 search_year 1166 if R.1668 field_uid "24267", R.1668 field_date_string ?wording
+  R.1668 search_year 1167 if R.1668 field_uid "24267", R.1668 field_date_string ?wording
+choice Index.R.1668 by YearIndex one of Columns.R.1668, Reading.R.1668 because "Compare endpoint years with the years in the heading"
+
+claim Columns.R.1750 by YearIndex given Read.R.1750 because "Index the two literal endpoint years even though their order is reversed"
+  R.1750 search_year 1177 if R.1750 field_start_date "1177-08-29"
+  R.1750 search_year 1167 if R.1750 field_end_date "1167-12-31"
+claim Reading.R.1750 by YearIndex from Passage.R.1750 given Read.R.1750 because "Use the explicit correction in the date wording for retrieval"
+  R.1750 search_year 1167 if R.1750 field_uid "24349", R.1750 field_date_string ?wording
+choice Index.R.1750 by YearIndex one of Columns.R.1750, Reading.R.1750 because "Compare the literal keys with the corrected heading"
+
+claim Columns.R.2604 by YearIndex given Read.R.2604 because "Both structured labels give the same year"
+  R.2604 search_year 1179 if R.2604 field_start_date "1179-09-20", R.2604 field_end_date "1179-01-10"
+claim Reading.R.2604 by YearIndex from Passage.R.2604 given Read.R.2604 because "Index both years in the first of two datings reported in the archival history"
+  R.2604 search_year 1179 if R.2604 field_uid "25158", R.2604 field_archival_history ?wording
+  R.2604 search_year 1180 if R.2604 field_uid "25158", R.2604 field_archival_history ?wording
+choice Index.R.2604 by YearIndex one of Columns.R.2604, Reading.R.2604 because "Compare the literal keys with one reported dating"
+
+commit "Compare search years without changing the source labels"

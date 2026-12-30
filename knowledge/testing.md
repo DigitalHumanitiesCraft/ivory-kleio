@@ -151,6 +151,16 @@ For each withdrawal in the citation experiment, open a [session](notation.md#kee
 
 Any mismatch fails the run. Timings include file opening, index construction and output. Each session timing covers registration, both sets of reports and the write. A citation match is a candidate. The check cannot settle identity, the historical independence of two mentions or editorial accuracy.
 
+### Register searches by year
+
+The [year study](../research-artefacts/cases/regesta-years.ivory) compares search keys for the three regesta whose structured endpoints decrease. Each regest has two indexing policies. One uses the distinct years of its endpoint columns. The other follows the editorial date string for R.1668 and R.1750 and the wider dating reported in the archival history of R.2604. Both are projections for retrieval. Neither assigns an event to a definite day. The alternatives are exhaustive only for this experiment.
+
+Derive all pairs from the complete CSVs and check which regesta have reversed endpoints. For each of the eight combinations, require exactly the triples of register occurrence, candidate regest and search year implied by these policies. Check the reading, field claim, bound wording, candidate link and both source occurrences. For the textual readings, compare each passage with the decoded field at its recorded range of Unicode code points. The end position is exclusive. The rules encode an interpretation of these passages. They cannot infer it from arbitrary prose.
+
+On a copy withdraw the endpoint policy for R.1750. Require four combinations, no remaining 1177 hits in this subset, unchanged raw wording and continued access to the first answers after reopening. Every surviving 1167 hit for R.1750 must use its textual reading. A 1167 hit for R.1668 depends on a separate choice. Two register occurrences can have the same printed ID and year and still differ in their targets and grounds.
+
+Pass `--keep-year-study DATABASE` to the [delivery check](../scripts/check_regesta.py) to keep the [three revisions](notation.md#inspect-year-searches) after all checks pass. Use a new local filename in a directory that supports hard links. The database includes the complete source texts and remains outside version control. The optional JSON report and the database require distinct paths. Without this option the database is temporary.
+
 ### Planted faults
 
 ```sh

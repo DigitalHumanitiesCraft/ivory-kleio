@@ -5,7 +5,8 @@
 """Check the two fixed Regesta IV,2 exports with the native executable (standalone).
 
 python scripts/check_regesta.py --ivory target/debug/ivory --sources DIRECTORY
-Uses temporary files only. The optional --report must name a new file.
+Use --report to keep the measurements and --keep-year-study to keep the native
+database with competing search years. Each destination must be a new file.
 Each measurement includes starting the process and reopening its database.
 """
 
@@ -19,6 +20,7 @@ import sys
 import tempfile
 from collections import defaultdict
 from datetime import date
+from itertools import product
 from pathlib import Path
 from time import perf_counter
 
@@ -666,7 +668,7 @@ def check_dates(
             continue
         a, b = (date.fromisoformat(row[field]) for field in ("start_date", "end_date"))
         # Julian and Gregorian labels have the same leap years in this interval.
-        require(1100 < min(a, b).year and max(a, b).year < 1200, "Review leap years")
+        require(min(a, b).year > 1100 and max(a, b).year < 1200, "Review leap years")
         offset = (b - a).days
         script.extend(
             [
@@ -771,6 +773,232 @@ def check_dates(
         "intervals": len(expected) - points - len(backwards),
         "reversed": backwards,
         "links_to_reversed": sum(r in backwards for _, r in pairs),
+    }
+
+
+YEAR_QUERY = "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r"
+# Independent readings of the pinned date_string and archival_history fields.
+TEXT_YEARS = {
+    "R.1668": ("date_string", 1, 29, ("1166", "1167")),
+    "R.1750": ("date_string", 0, 23, ("1167",)),
+    "R.2604": ("archival_history", 61, 95, ("1179", "1180")),
+}
+
+
+def check_year_answers(
+    report: dict, rows: dict[str, dict[str, str]], pairs: list[tuple[str, str]], at: int
+) -> list[int]:
+    """Independently enumerate register occurrences, candidate targets and year keys."""
+    options = {}
+    for r, (field, start, end, years) in TEXT_YEARS.items():
+        excerpt = report["traces"][f"Passage.{r}"]
+        require(
+            excerpt["source"] == "R"
+            and excerpt["kind"] == "wording"
+            and excerpt["locator"]
+            == f"record {r[2:]}, {field}, code points [{start},{end})"
+            and excerpt["content"] == rows[r][field][start:end]
+            and report["interpretations"][f"Reading.{r}"]["traces"] == [f"Passage.{r}"],
+            f"Wrong source passage for {r}",
+        )
+        labels = ("start_date", "end_date")
+        columns = dict.fromkeys(rows[r][f][:4] for f in labels)
+        options[r] = {
+            f"Columns.{r}": {
+                year: [f for f in labels if rows[r][f][:4] == year] for year in columns
+            },
+            f"Reading.{r}": {year: ["uid", field] for year in years},
+        }
+        group = report["alternatives"][f"Index.{r}"]
+        require(
+            group["binds"]
+            and group["exhaustive"]
+            and group["agent"] == "YearIndex"
+            and group["members"] == sorted(options[r]),
+            f"Wrong indexing choice for {r}",
+        )
+    require(
+        report["revision"] == at and not report["contradictions"],
+        "Unexpected year revision or conflict",
+    )
+    if at == 4:
+        del options["R.1750"]["Columns.R.1750"]
+        (action,) = report["decisions"]
+        require(
+            action["verdict"] == "withdraw"
+            and action["agent"] == "YearIndex"
+            and action["about"] == "Columns.R.1750",
+            "Wrong withdrawal",
+        )
+    else:
+        require(not report["decisions"], "Unexpected decision about a year")
+    expected = {
+        tuple(
+            sorted(
+                member
+                for r, member in zip(options, policy, strict=True)
+                if len(options[r]) > 1
+            )
+        ): dict(zip(options, policy, strict=True))
+        for policy in product(*options.values())
+    }
+    sizes = []
+    interpretations = report["interpretations"]
+    links = [(i, r) for i, r in pairs if r in options]
+    for key in {key for pair in links for key in pair}:
+        trace = report["traces"][key]
+        require(
+            trace["source"] == key[0]
+            and trace["locator"] == f"record {key[2:]}"
+            and json.loads(trace["content"]) == rows[key]
+            and interpretations[f"Read.{key}"]["agent"] == "CsvReader",
+            f"Changed year source {key}",
+        )
+    for outcome in report["outcomes"]:
+        (picks,) = outcome["combinations"]
+        policy = expected.pop(tuple(sorted(p["member"] for p in picks)))
+        wanted = {(i, r, y) for i, r in links for y in options[r][policy[r]]}
+        sizes.append(len(wanted))
+        require(not outcome["gaps"], "Unexpected gap in the year index")
+        for finding in outcome["findings"]:
+            values = finding["values"]
+            i, r, y = (values[k] for k in ("i", "r", "y"))
+            wanted.remove((i, r, y))
+            rule = policy[r]
+            link = f"Link.{i}.{r}"
+            source = f"Read.{r}"
+            entry = f"Read.{i}"
+            fields = options[r][rule]
+            position = [rule, list(fields).index(y)]
+            columns = [name for name, value in rows[r].items() if value.strip()]
+            claims = [
+                position,
+                [link, 0],
+                *[[source, columns.index(f) + 1] for f in fields[y]],
+            ]
+            (witness,) = finding["witnesses"]
+            (application,) = witness["applications"]
+            bindings = {}
+            if rule.startswith("Reading."):
+                bindings["wording"] = json.dumps(
+                    rows[r][TEXT_YEARS[r][0]], ensure_ascii=False
+                )
+            require(
+                finding["holds"] == "certain"
+                and not finding["denied"]
+                and not finding["grounds_truncated"]
+                and finding["grounds"] == [sorted([link, entry, source, rule])]
+                and sorted(witness["claims"]) == sorted(claims)
+                and application["at"] == position
+                and application["subject"] == r
+                and application["property"] == "search_year"
+                and application["value"] == y
+                and application["bindings"] == bindings
+                and application["holds"] == "certain"
+                and not application["denied"]
+                and interpretations[rule]["agent"] == "YearIndex"
+                and interpretations[rule]["premises"] == [source]
+                and interpretations[link]["agent"] == "CsvReader"
+                and interpretations[link]["premises"] == [entry, source]
+                and interpretations[entry]["traces"] == [i]
+                and interpretations[source]["traces"] == [r],
+                f"Wrong year evidence for {i}, {r}, {y} under {rule}",
+            )
+        require(not wanted, f"Missing year hits under {policy}")
+    require(not expected, "Missing combinations of indexing policies")
+    return sorted(sizes)
+
+
+def check_year_study(
+    program: Path,
+    dated: Path,
+    rows: dict[str, dict[str, str]],
+    pairs: list[tuple[str, str]],
+    reversed_rows: list[str],
+) -> dict:
+    require(
+        set(reversed_rows) == TEXT_YEARS.keys(), "Review the scope of the year study"
+    )
+    case = (
+        Path(__file__).resolve().parents[1]
+        / "research-artefacts/cases/regesta-years.ivory"
+    )
+    subprocess.run(
+        [program, "append", dated, case, "--at", "2"],
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+    trial = dated.with_name("withdrawal.db")
+    shutil.copyfile(dated, trial)
+    questions = {
+        "index": YEAR_QUERY,
+        "entry": "find ?y where R.1750 search_year ?y",
+        "other": "find ?y where R.1668 search_year ?y",
+        "wording": "find ?t where R.1750 field_date_string ?t",
+    }
+    commands = [
+        {"op": "watch", "name": name, "question": q} for name, q in questions.items()
+    ]
+    reports = [{"op": "report", "name": name} for name in questions]
+    edit = 'on 2026-12-30\nwithdraw Columns.R.1750 by YearIndex because "Trial withdrawal"\ncommit "Test the effect on year searches"'
+    commands.extend(
+        [
+            *reports,
+            {"op": "append", "at": 3, "script": edit},
+            *reports,
+            {"op": "report", "name": "index", "at": 3},
+        ]
+    )
+    stream = "".join(json.dumps(command) + "\n" for command in commands).encode()
+    reply = subprocess.run(
+        [program, "session", trial], input=stream, stdout=subprocess.PIPE, check=True
+    )
+    observed = {}
+    for command, line in zip(commands, reply.stdout.splitlines(), strict=True):
+        result = json.loads(line)
+        require(result["ok"], result.get("error", "Year study failed"))
+        if command["op"] == "append":
+            require(
+                result["changed"] == result["recomputed"] == ["entry", "index"]
+                and not result["uncertain_grounds"],
+                "Wrong year impact",
+            )
+        elif command["op"] == "report":
+            name = command["name"]
+            report = result["report"]
+            require(
+                result["name"] == name and report["question"] == questions[name],
+                "Wrong year question",
+            )
+            if "at" in command:
+                require(report == observed[3, "index"], "Earlier year report changed")
+            else:
+                observed[result["revision"], name] = report
+    for name in ("other", "wording"):
+        require(
+            observed[3, name]["outcomes"] == observed[4, name]["outcomes"],
+            f"Withdrawal changed {name}",
+        )
+    (wording,) = observed[3, "wording"]["outcomes"][0]["findings"]
+    require(
+        wording["values"]
+        == {"t": json.dumps(rows["R.1750"]["date_string"], ensure_ascii=False)},
+        "Wrong literal date",
+    )
+    # Reopen the edited copy and reproduce the original competing readings.
+    saved = trial.with_suffix(".json")
+    saved.write_text(
+        json.dumps(observed[3, "index"], ensure_ascii=False), encoding="utf-8"
+    )
+    subprocess.run(
+        [program, "reproduce", trial, saved], check=True, stdout=subprocess.PIPE
+    )
+    subprocess.run([program, "verify", dated], check=True, stdout=subprocess.PIPE)
+    return {
+        "before": check_year_answers(observed[3, "index"], rows, pairs, 3),
+        "after_trial_withdrawal": check_year_answers(
+            observed[4, "index"], rows, pairs, 4
+        ),
     }
 
 
@@ -888,6 +1116,8 @@ def run(args: argparse.Namespace, work: Path) -> dict:
     shutil.copyfile(db, dated)
     dates = check_dates(program, dated, rows, pairs)
     print(f"[OK] structured dates {dates}", file=sys.stderr, flush=True)
+    year_keys = check_year_study(program, dated, rows, pairs, dates["reversed"])
+    print(f"[OK] year searches {year_keys}", file=sys.stderr, flush=True)
     challenged = work / "challenged.db"
     shutil.copyfile(db, challenged)
     challenges = check_contradictions(program, challenged, rows, pairs)
@@ -1076,6 +1306,7 @@ commit "Compare the citation paths"
         "sources": FILES,
         "traces": len(rows),
         "date_checks": dates,
+        "year_searches": year_keys,
         "candidate_pairs": len(pairs),
         "unmatched_regesta": len(
             {k for k in rows if k.startswith("R.")} - {r for _, r in pairs}
@@ -1099,12 +1330,26 @@ def main() -> int:
     parser.add_argument("--ivory", type=Path, required=True)
     parser.add_argument("--sources", type=Path, required=True)
     parser.add_argument("--report", type=Path)
+    parser.add_argument(
+        "--keep-year-study",
+        type=Path,
+        metavar="DATABASE",
+        help="Keep the verified database at revision 3 with all year choices open",
+    )
     args = parser.parse_args()
     try:
-        if args.report and args.report.exists():
-            raise FileExistsError(args.report)
-        with tempfile.TemporaryDirectory() as work:
+        study = args.keep_year_study
+        if args.report and study and args.report.resolve() == study.resolve():
+            raise ValueError("Use separate paths for the database and report")
+        for output in (args.report, study):
+            if output and (output.exists() or output.is_symlink()):
+                raise FileExistsError(output)
+        with tempfile.TemporaryDirectory(dir=study.parent if study else None) as work:
             result = json.dumps(run(args, Path(work)), indent=2)
+            if study:
+                # The verified file is on the same volume. Never replace an
+                # existing database, even if it appeared during the checks.
+                study.hardlink_to(Path(work) / "dates.db")
         if args.report:
             with args.report.open("x", encoding="utf-8") as out:
                 print(result, file=out)

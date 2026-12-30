@@ -58,6 +58,19 @@ An outcome with `refusal.kind` equal to `unsafe_sum` gives the reasons for that 
 
 The comparison reports a change of causes under their respective combinations in `refusal`. For a retained cause, compare `supports`, `conditional_supports` and `witnesses` separately. Equal shortened lists can leave support changes undecided. In a case file, `because` after a refused sum requires the named set of grounds for every cause.
 
+### Inspect year searches
+
+The [Regesta study](testing.md#register-searches-by-year) retains the original CSV readings and register links at revision 1. Revision 2 adds an experimental calendar and the endpoint readings. At revision 3 the [case](../research-artefacts/cases/regesta-years.ivory) adds search years for the three regesta with reversed endpoints. Use it with the pinned delivery only. The cases below ask about the two ways to index one regest and their effect on the register.
+
+```sh
+ivory ask DATABASE "find ?t where R.1750 field_date_string ?t" --at 1
+ivory ask DATABASE "find ?y where R.1750 search_year ?y" --json
+ivory ask DATABASE "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r" --json
+ivory ask DATABASE "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r" --without Columns.R.1750 --json
+```
+
+In the last question, the 1177 key disappears. Follow the remaining 1167 findings for R.1750 through `Reading.R.1750` to `Passage.R.1750` and the complete row. A year is a retrieval key under the selected policy. Several keys can lead to the same occurrence. The preview leaves the choices open. An empty answer outside the three regesta says nothing about their dates.
+
 ### Follow a derivation
 
 Since version 2 the answer report pairs each `grounds[i]` with `witnesses[i]`. The latter records one derivation for that set of grounds. When several readings give the same finding, open the corresponding branch in `by_combination` to check a particular reading.

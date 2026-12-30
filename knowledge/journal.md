@@ -43,6 +43,26 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Competing year searches in the register
+
+The [year study](notation.md#inspect-year-searches) uses the complete [delivery](#2026-12-30-regesta-and-register). I read the three regesta with [reversed endpoints](#2026-12-30-one-uncertain-day-in-a-calculation) in the CSV. The [case](../research-artefacts/cases/regesta-years.ivory) compares two ways to index each for retrieval. The readings are machine proposals. Calendar conversion plays no part in extracting literal year keys.
+
+| Regest and field | Years from the endpoint columns | Search years from the selected passage | Register occurrences |
+|---|---|---|---|
+| R.1668, no. 1637, `date_string` | 1166 | 1166 and 1167, from Christmas through March in the heading | 7 |
+| R.1750, no. D1717, `date_string` | 1177 and 1167 | 1167, following the explicit correction of 1177 | 26 |
+| R.2604, no. 2522, `archival_history` | 1179 | 1179 and 1180, following the first of two datings cited in this field | 30 |
+
+The read-only reviewer had seen earlier coordination messages on unrelated issues. The first version cited the whole field. In R.2604 that left the two datings indistinguishable as evidence for 1180. I checked the records and added source passages with explicit offsets. I also narrowed the check for surviving 1167 hits to the regest being revised. I.6512 and I.6525 share the printed ID `RI004-002-C000646` but cite R.1668 and R.1750 respectively. They can both lead to 1167.
+
+R.1750 also mentions 1185 in `archival_history`. The commentary to R.3572, no. 3292, distinguishes the possible dates of a lost privilege from the mention of a witness in diploma 537. I.9748 and I.9749 share a register ID and point to D1717 and 3292 respectively. Only I.9748 belongs to the three-regest search. I found no basis here for assigning 1185 to the transaction in D1717. I checked the CSV records, without consulting the printed editions or original documents.
+
+The eight combinations gave 63, 70, 89, 93, 96, 100, 119 or 126 triples of occurrence, regest and year. Each contained the same 63 register occurrences. Withdrawing `Columns.R.1750` on a copy left four combinations with 63, 70, 93 or 100 triples. The 26 entries for R.1750 lost their 1177 key and remained accessible under 1167. The search for R.1668 ran again because it looked up rules for the same property. Its findings and grounds were reused. The original wording remained available. The [preview](notation.md#inspect-year-searches) gave the same four sets of triples while leaving the database unchanged.
+
+I compared the selected and whole evaluations before and after the withdrawal. Both agreed on findings, witnesses, relevant readings, alternatives, decisions and conflicts. The first selected search used 135 interpretations. The whole evaluation used 82,715. A separate probe changed the excerpt, author, choice, register occurrence, target association, field claim, branch set, year or bound text in nine copies. The [check](testing.md#register-searches-by-year) detected all nine.
+
+The [complete delivery run](testing.md#complete-delivery) passed, including both register directions, revision, restart, reproduction and export. The retained database was byte-identical to the independently prepared study copy. Reopening verified three revisions with 124,076 records. Both the complete search and the preview reproduced on this file. The trial withdrawal exists only in the verification copy. A changed input, an existing database and coincident report and database paths were refused. Formatting, Clippy, 290 Rust tests, documentation tests, the temporal round trip and Ruff passed. The kernel and file format were unchanged. Website checks, tests, build and link verification passed with the existing route warning for the generated error page.
+
 ### 2026-12-30 One uncertain day in a calculation
 
 The [calculation tests](../tests/calculations.rs) first returned an elapsed time of −365 to 365 days for one day in the Julian year 1700 subtracted from itself. The comparison of a reading with itself was only possible. Adding a reading of 2 or 5 to itself included 7. The [evaluator](engine-architecture.md#what-is-known-and-what-may-differ) now distinguishes a repeated operand from independent entries with the same range. The independent dates still allow the full difference. A first change also narrowed `span`. The existing [bounds case](../tests/rules.rs) specifies the outer interval, so I restored that behaviour.

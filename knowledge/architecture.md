@@ -117,7 +117,7 @@ Shared Astro components and a custom stylesheet implement the specification layo
 | `src/bin/ivory.rs` | Command line of the prototype |
 | `examples/measure.rs` | Large invented collections, how long they take and how much of them is selected |
 | `scripts/csv_to_ivory.py` | Prepare one delivery for the native loader using Python's standard library |
-| `scripts/check_csv_reader.py`, `scripts/check_regesta.py` | Check the converter on synthetic boundary cases and both complete local exports |
+| `scripts/check_csv_reader.py`, `scripts/check_regesta.py` | Check the converter on synthetic boundary cases and both complete local exports. Optionally keep the [year study](notation.md#inspect-year-searches) as a native database. |
 | `scripts/planted_faults.py` | Puts faults into copies of the code and checks that a test notices them |
 | `cases/` | Records, questions and expected answers in the notation |
 | `src/bin/ivory-temporal.rs` | File-based save, reopen and query program |
