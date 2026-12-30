@@ -125,20 +125,26 @@ def check_pairs(answer: bytes, pairs: list[tuple[str, str]]) -> None:
 
 
 def check_witnesses(
-    finding: dict, rows: dict[str, dict[str, str]], i: str, field: str
+    finding: dict, rows: dict[str, dict[str, str]], anchor: str, field: str
 ) -> None:
     # Each extraction begins with source membership. CSV field positions count
     # nonblank columns in header order. A link presupposes two entire readings,
     # but a lookup uses just its own statement and the requested target field.
     for grounds, witness in zip(finding["grounds"], finding["witnesses"], strict=True):
         [link] = [name for name in grounds if name.startswith("Link.")]
-        r = link.removeprefix(f"Link.{i}.")
-        columns = [key for key, value in rows[r].items() if value.strip()]
-        claims = [[link, 0], [f"Read.{r}", 1 + columns.index(field)]]
-        value = json.dumps(rows[r][field], ensure_ascii=False)
+        if anchor.startswith("R."):
+            variable, target = (
+                "i",
+                link.removeprefix("Link.").removesuffix(f".{anchor}"),
+            )
+        else:
+            variable, target = "r", link.removeprefix(f"Link.{anchor}.")
+        columns = [key for key, value in rows[target].items() if value.strip()]
+        claims = [[link, 0], [f"Read.{target}", 1 + columns.index(field)]]
+        value = json.dumps(rows[target][field], ensure_ascii=False)
         application = {
             "at": "question",
-            "bindings": {"r": r, "x": value},
+            "bindings": {variable: target, "x": value},
             "within": [],
             "holds": "certain",
         }
@@ -146,8 +152,8 @@ def check_witnesses(
             claims.insert(1, ["Match", 0])
             application.update(
                 at=["Match", 0],
-                bindings={"r": r, "n": value},
-                subject=i,
+                bindings={"r": target, "n": value},
+                subject=anchor,
                 property="matched_citation",
                 value=value,
                 denied=False,
@@ -155,7 +161,99 @@ def check_witnesses(
         require(
             witness
             == {"claims": claims, "reported": [], "applications": [application]},
-            f"Wrong witness for {i}, {field}",
+            f"Wrong witness for {anchor}, {field}",
+        )
+
+
+def split_links(
+    rows: dict[str, dict[str, str]], pairs: list[tuple[str, str]]
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Partition the contested links by row order within each identical pair."""
+    regesta = [
+        r for r in rows if r.startswith("R.") and rows[r]["uid"] in {"134544", "134545"}
+    ]
+    grouped = defaultdict(list)
+    for i, r in pairs:
+        if r in regesta:
+            grouped[rows[i]["id"]].append((i, r))
+    require(len(regesta) == 2 and len(grouped) == 6, "Unexpected ambiguous citation")
+    parallel = []
+    crossed = []
+    for links in grouped.values():
+        occurrences = sorted({i for i, _ in links}, key=lambda i: int(i[2:]))
+        require(len(occurrences) == 2, "Expected two occurrences of the same ID")
+        early, late = occurrences
+        require(
+            rows[early] == rows[late]
+            and sorted(links) == sorted((i, r) for i in (early, late) for r in regesta),
+            "Expected two equal occurrences with both candidate targets",
+        )
+        parallel.extend([(early, regesta[0]), (late, regesta[1])])
+        crossed.extend([(early, regesta[1]), (late, regesta[0])])
+    return sorted(parallel), sorted(crossed)
+
+
+def check_reverse(
+    report: dict,
+    rows: dict[str, dict[str, str]],
+    links: dict[str, str],
+    regest: str,
+    assignment: str,
+    at: int,
+) -> None:
+    """Resolve the cited claims and check the surviving rows independently of the edit."""
+    [outcome] = report["outcomes"]
+    require(
+        report["question"] == f"find ?x where ?i candidate {regest}, ?i field_id ?x"
+        and report["view"] == {"agent": None, "kind": "open", "without": []}
+        and not report["contradictions"]
+        and not outcome["gaps"]
+        and outcome["combinations"] == outcome["under"] == [[]]
+        and all(
+            not f["by_combination"] and not f["within"] for f in outcome["findings"]
+        ),
+        f"Unexpected reverse question, scope or branches for {regest} at {at}",
+    )
+    readings = report["interpretations"]
+    for key, trace in report["traces"].items():
+        require(
+            json.loads(trace["content"]) == rows[key]
+            and trace["source"] == key[0]
+            and trace["locator"] == f"record {key[2:]}"
+            and readings[f"Read.{key}"]["traces"] == [key],
+            f"Wrong source for {key} at {at}",
+        )
+    require(
+        all(item["agent"] == "CsvReader" for item in readings.values()),
+        f"Changed attribution for {regest} at {at}",
+    )
+    for i, link in links.items():
+        value = json.dumps(rows[i]["id"], ensure_ascii=False)
+        require(
+            readings[link]["claims"]
+            == [{"kind": "statement", "text": f"{i} candidate {regest}"}]
+            and readings[link]["premises"] == [f"Read.{i}", f"Read.{regest}"]
+            and readings[f"Read.{i}"]["claims"][1]
+            == {"kind": "statement", "text": f"{i} field_id {value}"},
+            f"Wrong claim for {link} at {at}",
+        )
+    # Fixed addresses read from the pinned exports, independent of split_links.
+    if at == 2 and regest in {"R.1830", "R.1831"}:
+        early = [4966, 10200, 16572, 27137, 35771, 35774]
+        late = [4968, 10282, 16603, 27138, 35772, 35775]
+        expected = {
+            "parallel": {"R.1830": early, "R.1831": late},
+            "crossed": {"R.1830": late, "R.1831": early},
+        }[assignment][regest]
+        actual = [
+            app["bindings"]["i"]
+            for f in outcome["findings"]
+            for witness in f["witnesses"]
+            for app in witness["applications"]
+        ]
+        require(
+            sorted(actual) == sorted(f"I.{n}" for n in expected),
+            f"Wrong surviving occurrences for {assignment} assignment at {regest}",
         )
 
 
@@ -165,83 +263,102 @@ def check_register(
     rows: dict[str, dict[str, str]],
     pairs: list[tuple[str, str]],
     positions: dict[str, int],
+    dropped: list[tuple[str, str]],
+    *,
+    assignment: str | None = None,
 ) -> int:
-    """Compare locality and date reports for every row after a disputed link changes."""
-    targets: dict[str, list[str]] = defaultdict(list)
+    """Compare one direction of the register links before and after a revision."""
+    reverse = assignment is not None
+    targets: dict[str, dict[str, str]] = defaultdict(dict)
     for i, r in pairs:
-        targets[i].append(r)
-    dropped = [(i, r) for i, r in pairs if rows[r]["uid"] == "134544"]
-    ambiguous = {i for i, _ in dropped}
-    require(len(ambiguous) == len(dropped) == 12, "Unexpected reference paths")
+        anchor, target = (r, i) if reverse else (i, r)
+        targets[anchor][target] = f"Link.{i}.{r}"
+    withdrawn = {f"Link.{i}.{r}": pos for pos, (i, r) in enumerate(dropped)}
+    affected = {"R.1830", "R.1831"} if reverse else {i for i, _ in dropped}
+    fields = ("id",) if reverse else ("locality_string", "date_string")
     questions = {
-        f"{i}.{field}": (i, field)
-        for i in rows
-        if i.startswith("I.")
-        for field in ("locality_string", "date_string")
+        f"{key}.{field}": (key, field)
+        for key in rows
+        if key.startswith("R." if reverse else "I.")
+        for field in fields
     }
-    expected = sorted(name for name, (i, _) in questions.items() if i in ambiguous)
+    expected = sorted(name for name, (key, _) in questions.items() if key in affected)
+    reason = "Test one occurrence per target" if reverse else "Compare two questions"
     script = ["on 2026-12-30"]
     script.extend(
-        f'withdraw Link.{i}.{r} by CsvReader because "Compare two questions"'
-        for i, r in dropped
+        f'withdraw Link.{i}.{r} by CsvReader because "{reason}"' for i, r in dropped
     )
     script.append('commit "Compare answers across the register"')
 
-    def check_fields(report: dict, i: str, field: str, at: int) -> None:
+    def check_fields(report: dict, anchor: str, field: str, at: int) -> None:
         # A withdrawn link remains part of the history of the question.
-        traces = {i, *targets[i]}
+        links = targets[anchor]
+        traces = {anchor, *links} if links else set()
         sections = {
-            "agents": {"CsvReader"},
-            "sources": {"I", "R"},
+            "agents": {"CsvReader"} if links else set(),
+            "sources": {"I", "R"} if links else set(),
             "traces": traces,
-            "interpretations": {f"Read.{key}" for key in traces}
-            | {f"Link.{i}.{r}" for r in targets[i]},
+            "interpretations": {f"Read.{key}" for key in traces} | set(links.values()),
         }
         for section, keys in sections.items():
             require(
                 report[section].keys() == keys,
-                f"Wrong {section} for {i} {field} at {at}",
+                f"Wrong {section} for {anchor} {field} at {at}",
             )
             for key, record in report[section].items():
                 require(
                     record["recorded_at"]
                     == {"revision": 1, "position": positions[key]},
-                    f"Wrong location for {key} in {i} {field} at {at}",
+                    f"Wrong location for {key} in {anchor} {field} at {at}",
                 )
+        if assignment is not None:
+            check_reverse(report, rows, links, anchor, assignment, at)
         decisions = [
             {
-                "about": f"Link.{i}.{r}",
+                "about": link,
                 "agent": "CsvReader",
                 "verdict": "withdraw",
                 "decided_on": "2026-12-30",
-                "grounds": "Compare two questions",
+                "grounds": reason,
                 "recorded_at": {"revision": 2, "position": pos},
             }
-            for pos, (index, r) in enumerate(dropped)
-            if at == 2 and index == i
+            for link, pos in withdrawn.items()
+            if at == 2 and link in links.values()
         ]
-        require(report["decisions"] == decisions, f"Wrong withdrawals for {i} at {at}")
+        require(
+            report["decisions"] == decisions, f"Wrong withdrawals for {anchor} at {at}"
+        )
         wanted = defaultdict(list)
-        for r in targets[i]:
-            value = rows[r][field]
-            if value.strip() and (at == 1 or (i, r) not in dropped):
+        for target, link in links.items():
+            value = rows[target][field]
+            if value.strip() and (at == 1 or link not in withdrawn):
                 wanted[json.dumps(value, ensure_ascii=False)].append(
-                    sorted([f"Link.{i}.{r}", f"Read.{i}", f"Read.{r}"])
+                    sorted([link, f"Read.{anchor}", f"Read.{target}"])
                 )
         [outcome] = report["outcomes"]
         findings = outcome["findings"]
+        if reverse:
+            require(
+                not report["contradictions"]
+                and not outcome["gaps"]
+                and {json.loads(value) for value in wanted}
+                == {rows[i]["id"] for i in links},
+                f"Unexpected register ID coverage for {anchor} at {at}",
+            )
         for finding in findings:
             require(
-                finding["holds"] == "certain" and finding["denied"] is False,
-                f"Expected a positive assertion for {i} {field} at {at}",
+                finding["holds"] == "certain"
+                and finding["denied"] is False
+                and finding["values"].keys() == {"x"},
+                f"Expected a positive assertion for {anchor} {field} at {at}",
             )
-            check_witnesses(finding, rows, i, field)
+            check_witnesses(finding, rows, anchor, field)
         actual = {v["values"]["x"]: sorted(v["grounds"]) for v in findings}
         require(
             len(actual) == len(findings)
             and actual == wanted
             and not any(v["grounds_truncated"] for v in findings),
-            f"Wrong {field} or grounds for {i}",
+            f"Wrong {field} or grounds for {anchor}",
         )
 
     # Stream the reports. Holding both revisions in memory duplicates the source
@@ -254,11 +371,13 @@ def check_register(
         def send(**command: object) -> None:
             requests.write((json.dumps(command) + "\n").encode())
 
-        for name, (i, field) in questions.items():
+        for name, (key, field) in questions.items():
             send(
                 op="watch",
                 name=name,
-                question=f"find ?x where {i} candidate ?r, ?r field_{field} ?x",
+                question=f"find ?x where ?i candidate {key}, ?i field_id ?x"
+                if reverse
+                else f"find ?x where {key} candidate ?r, ?r field_{field} ?x",
             )
         for revision in (1, 2):
             if revision == 2:
@@ -302,14 +421,14 @@ def check_register(
                         not event["uncertain_grounds"] and not event["rechecked"],
                         "Incomplete register impact",
                     )
-                for name, (i, field) in questions.items():
+                for name, (key, field) in questions.items():
                     reply = receive(revision)
                     require(reply["name"] == name, f"Wrong reply for {name}")
                     report = reply["report"]
                     require(
                         report.pop("revision") == revision, f"Stale report for {name}"
                     )
-                    check_fields(report, i, field, revision)
+                    check_fields(report, key, field, revision)
                     digest = hashlib.sha256(
                         json.dumps(report, ensure_ascii=False, sort_keys=True).encode()
                     ).digest()
@@ -638,12 +757,32 @@ def run(args: argparse.Namespace, work: Path) -> dict:
     # Keep the original revision for the separate citation experiment.
     register = work / "register.db"
     shutil.copyfile(db, register)
-    register_questions = check_register(program, register, rows, pairs, positions)
+    dropped = [pair for pair in pairs if rows[pair[1]]["uid"] == "134544"]
+    require(
+        len({i for i, _ in dropped}) == len(dropped) == 12, "Unexpected reference paths"
+    )
+    register_questions = check_register(
+        program, register, rows, pairs, positions, dropped
+    )
     print(
         f"[OK] {register_questions} register questions checked live and after restart",
         file=sys.stderr,
         flush=True,
     )
+    reverse_questions = {}
+    parallel, crossed = split_links(rows, pairs)
+    for name, removed in (("parallel", crossed), ("crossed", parallel)):
+        trial = work / f"{name}.db"
+        shutil.copyfile(db, trial)
+        reverse_questions[name] = check_register(
+            program, trial, rows, pairs, positions, removed, assignment=name
+        )
+        print(
+            f"[OK] {reverse_questions[name]} reverse questions checked for {name} assignment and restart",
+            file=sys.stderr,
+            flush=True,
+        )
+    require(reverse_questions.keys() == {"parallel", "crossed"}, "Missing assignment")
     revision.write_text(
         """on 2026-12-30
 agent Experiment machine "Hypothetical reference test"
@@ -662,9 +801,7 @@ commit "Compare the citation paths"
         json.loads(saved.read_bytes())["requested_by"] == "Experiment",
         "Missing requester",
     )
-    dropped = [pair for pair in pairs if rows[pair[1]]["uid"] == "134544"]
     kept = [pair for pair in pairs if rows[pair[1]]["uid"] != "134544"]
-    require(len(dropped) == 12, "Unexpected ambiguous references")
     # Preview the opposite choice and the loss of both targets without writing.
     for label, omissions in (
         ("other_target", {"134545"}),
@@ -807,6 +944,7 @@ commit "Compare the citation paths"
         "pairs_after_first_withdrawal": len(kept),
         "watched_questions": len(watches),
         "register_questions": register_questions,
+        "reverse_questions": reverse_questions,
         "challenged_links": challenges,
         "pairs_after_final_withdrawal": 0,
         "initial_database_bytes": size,

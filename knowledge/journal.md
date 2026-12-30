@@ -43,6 +43,18 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Register IDs and their supporting occurrences
+
+The [reverse lookup](testing.md#complete-delivery) asks which register IDs cite each regest under a match of citation strings. The earlier witness check assumed a fixed register row and failed to locate the ID when the question fixed the regest instead. A second reader independently computed the expected counts from the complete exports. The reader had received earlier coordination messages about the project. I checked the counts against the two files.
+
+The 37,778 candidate links yield 37,766 distinct pairs of regest row and register ID. Twelve pairs have two grounds each. There are 37 regesta with no matching citation and 168 with more than 32 IDs. The largest list has 250. The limit on displayed grounds applies to each finding separately. Three of the six pairs of identical rows are adjacent. The others are 2, 31 and 82 rows apart.
+
+A separate temporary program read both exports and submitted all 4,096 assignments of the twelve ambiguous occurrences to exactly one of the two targets on the complete native database. It checked the two affected questions in each view, including 49,152 witnesses. Exactly 64 assignments preserve both sets of IDs. Each of the six pairs then has two ways to place one row on each side. In the other 4,032 assignments at least one ID disappears from one list. The [model example](interpretation-result.md#occurrence-identity) explains why this cannot decide historical reference.
+
+The [delivery test](../scripts/check_regesta.py) asks the reverse question for each of the 3,582 regesta in two separate copies. In each copy twelve withdrawals changed just the two expected reports. The six IDs per target remained the same and their surviving witnesses changed sides between the two experiments. The earlier 75,532 register questions, challenge checks, citation replay and file checks also passed. All previously reported totals matched the run at `acfa903`. The two copies test one assignment each. The complete enumeration above is a separate check on the two affected questions.
+
+A second review, also informed by earlier coordination messages, identified an error in the test. The requested withdrawals determined the expected surviving rows. Repeating an assignment under another name and omitting one withdrawal both went undetected. A modified claim and an extra branch also escaped the initial checks. An altered question on an empty result was detected through the change between revisions alone. I checked the row numbers against all fields of the equal occurrences. The strengthened check uses those positions independently, resolves the claim references and verifies the question even on an empty result. The first attempt expected no combinations where [one empty combination](../src/answer.rs) represents an unconditional result. Both full reverse scans and their checkpoint replays passed with the corrected expectation. The five altered cases were detected, including a wrong question repeated at both revisions. The unchanged control passed. Separate checks noticed 72 faults in witnesses and 12 changes to paired source rows.
+
 ### 2026-12-30 Applications and the identity of a conflict
 
 Two readings omitted opposite names. Both proved the same statement with the same claims. The [binding tests](../tests/bindings.rs) first failed to distinguish the remaining names. Report version 8 gives the [applications](notation.md#inspect-a-rule-application) in each retained witness. The revision comparison detects a change of binding even with unchanged claims, findings and grounds. This leaves the native file and checkpoint formats unchanged.

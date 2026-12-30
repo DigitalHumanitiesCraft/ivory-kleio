@@ -174,6 +174,8 @@ Every pair of exactly repeated register rows in this delivery points to the same
 | Which regest does the row refer to? | Both candidates remain. Two rows and two targets do not imply a one-to-one assignment. |
 | How many independent historical attestations exist? | The export alone cannot settle this. Repetition may arise in transmission, editorial work or export. |
 
+The [reverse question](journal.md#2026-12-30-register-ids-and-their-supporting-occurrences) asks which register IDs cite each regest. Suppose each occurrence refers to exactly one candidate. Assign one occurrence of a repeated pair to each regest. Exchanging the assignments preserves both lists of IDs and changes the source row supporting each inclusion. Assign both occurrences to the same regest and the other loses that ID. Thus even complete agreement on the lists leaves open which occurrence refers to which regest. The premise that each occurrence has exactly one target belongs to the experiment.
+
 ### Proposed representation of reference
 
 Apply [ADR-08](specification.md#adr-08-occurrence-content-and-reference) to a fixed source version. Let Ω = Bₒ ⊔ U, where Bₒ ⊆ B addresses the source occurrences distinguished for this inquiry and U contains recorded result occurrences. Include Ω in the comparison domain V. Let Tᵣ be the possible targets. An identification i ∈ U expresses a typed claim refers(o,t) with o ∈ Ω and t ∈ Tᵣ. Separate claims about the same target can have different grounds and histories.
