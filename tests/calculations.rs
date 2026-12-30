@@ -157,7 +157,7 @@ commit "Reading""#,
         serde_json::from_str(include_str!("fixtures/calculation-v2.json")).unwrap();
     reproduce(&store, &old).unwrap();
     let mut answer = ask(&store, 1, "find ?n where e worth ?n, ?n + 1 > 0");
-    assert_eq!(answer["version"], 7);
+    assert_eq!(answer["version"], 8);
     assert_eq!(
         steps(&answer),
         &json!([
@@ -278,6 +278,13 @@ commit "Range""#,
     let w = &result["outcomes"][0]["findings"][0]["witnesses"][0];
     assert_eq!(w["claims"], json!([["List", 0]]));
     assert!(w.get("calculations").is_none());
+    assert!(w.get("applications").is_none());
+    assert_eq!(
+        w["qualified_by"]["applications"],
+        json!([{"at":["Rate",0],
+        "bindings":{"n":"1..3"},"within":[],"holds":"certain","subject":"a",
+        "property":"worth","value":"2..6","denied":false}])
+    );
     assert_eq!(
         w["qualified_by"]["calculations"],
         json!([{"at":["Rate",0],"operation":"multiply","operands":["1..3","2"],"result":"2..6"}])

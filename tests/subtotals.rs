@@ -72,7 +72,7 @@ fn the_missing_entry_belongs_to_the_list_but_supplies_no_amount() {
         proof["witnesses"][0]["calculations"],
         json!([{"at":"question","operation":"subtotal","items":["a"],"operands":["5"],"result":"5"}])
     );
-    assert_eq!(saved["version"], 7);
+    assert_eq!(saved["version"], 8);
     assert_eq!(saved["interpretations"]["List"]["agent"], "M");
     assert_eq!(saved["traces"]["t"]["content"], "a 5, b");
     let mut wrong = saved.clone();
@@ -121,6 +121,8 @@ commit "Read""#,
         .enumerate()
     {
         let w = &o["subtotals"][i][0]["witnesses"][0];
+        assert_eq!(w["applications"][0]["bindings"], json!({"n":operands[0]}));
+        assert_eq!(w["applications"][0]["at"], json!([rule, 1]));
         assert_eq!(
             w["calculations"][0],
             json!({"at":[rule,1],"operation":"multiply","operands":operands,"result":"36"})
@@ -430,6 +432,7 @@ fn a_rule_can_explain_a_gap_without_establishing_its_conclusion() {
         json!(["Compute", 0])
     );
     assert_eq!(proof["grounds"], json!([["Amount", "Compute", "List"]]));
+    assert!(proof["witnesses"][0].get("applications").is_none());
     let replacement = "on 2026-12-30\nclaim Other by A from t replaces Amount because \"Reread\"\n  a cost 5\ncommit \"New claim\"";
     s.append(replacement, 1).unwrap();
     let changes = &revision::compare(s.store(), 1, 2, &Perspective::Open, q).unwrap()["changes"];

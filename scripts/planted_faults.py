@@ -37,6 +37,55 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "a named conclusion delays a settled conflict",
+        "src/evaluate.rs",
+        "used && calculated(value)",
+        "calculated(value)",
+        "bindings",
+    ),
+    Fault(
+        "a scan that fits exactly is refused",
+        "src/evaluate.rs",
+        " > MAX_STEPS.saturating_sub(used)",
+        " >= MAX_STEPS.saturating_sub(used)",
+        "lib",
+    ),
+    Fault(
+        "the same rule can change subject during reduction",
+        "src/evaluate.rs",
+        "app.covers(old)",
+        "old.conclusion.as_ref().unwrap().at == app.conclusion.as_ref().unwrap().at",
+        "bindings",
+    ),
+    Fault(
+        "an unfinished round can decide a contradiction",
+        "src/evaluate.rs",
+        "round == 0 || !model.uses_calculated_filter(&conflict.witness)",
+        "true",
+        "bindings",
+    ),
+    Fault(
+        "an earlier refusal is grouped by newer fields",
+        "src/answer.rs",
+        "reasons.omit_applications();",
+        "let _ = reasons;",
+        "bindings",
+    ),
+    Fault(
+        "the question loses its unselected bindings",
+        "src/answer.rs",
+        "row.record_application(None);",
+        "",
+        "bindings",
+    ),
+    Fault(
+        "qualifying applications enter the direct proof",
+        "src/evaluate.rs",
+        "include(&mut w.qualifying_applications, &source.applications);",
+        "include(&mut w.applications, &source.applications);",
+        "calculations",
+    ),
+    Fault(
         "historical records are assigned to the first revision",
         "src/store.rs",
         "RecordLocation { revision, position }",
@@ -67,7 +116,7 @@ FAULTS = [
     Fault(
         "a reduction permits a previously blocked rule",
         "src/answer.rs",
-        "&& original.permits_reduction(&model, reduced)",
+        "&& original.permits_reduction(reduced)",
         "",
         "contradictions",
     ),

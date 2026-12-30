@@ -33,7 +33,7 @@ commit "Readings""#
         .unwrap()
     };
     let result = ask(false);
-    assert_eq!(result["version"], 7);
+    assert_eq!(result["version"], 8);
     assert_eq!(result["outcomes"], ask(true)["outcomes"]);
     reproduce(&store, &result).unwrap();
     let mut changed = result.clone();
@@ -82,7 +82,9 @@ claim Rule by A assumed because "Two possible routes to membership"
     assert_eq!(finding["grounds"], json!([["Link", "Reading", "Rule"]]));
     assert_eq!(
         finding["witnesses"],
-        json!([{"claims":[["Link",0],["Link",1],["Rule",1]],"reported":[]}])
+        json!([{"claims":[["Link",0],["Link",1],["Rule",1]],"reported":[],
+        "applications":[{"at":["Rule",1],"subject":"entry","property":"member","value":"guild",
+          "denied":false,"bindings":{"x":"entry"},"within":[],"holds":"certain"}]}])
     );
     assert_eq!(result["interpretations"]["Rule"]["assumed"], true);
     assert_eq!(result["interpretations"]["Link"]["agent"], "A");

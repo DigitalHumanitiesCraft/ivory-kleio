@@ -1,0 +1,203 @@
+{
+  "agents": {
+    "A": {
+      "kind": "person",
+      "name": "Editor",
+      "recorded_at": {
+        "position": 0,
+        "revision": 1
+      }
+    },
+    "M": {
+      "kind": "machine",
+      "name": "Reader",
+      "recorded_at": {
+        "position": 1,
+        "revision": 1
+      }
+    }
+  },
+  "alternatives": {},
+  "contexts": {},
+  "contradiction_evidence": [
+    {
+      "combination": [],
+      "grounds": [
+        "Check",
+        "Read"
+      ],
+      "kind": "denial",
+      "witness": {
+        "calculations": [
+          {
+            "at": [
+              "Read",
+              1
+            ],
+            "operands": [
+              "5",
+              "2"
+            ],
+            "operation": "multiply",
+            "result": "10"
+          }
+        ],
+        "claims": [
+          [
+            "Check",
+            1
+          ],
+          [
+            "Read",
+            1
+          ]
+        ],
+        "reported": [
+          "Q2"
+        ]
+      }
+    }
+  ],
+  "contradictions": [
+    [
+      "Check",
+      "Read"
+    ]
+  ],
+  "decisions": [],
+  "effort": {
+    "combinations": 1,
+    "search": 68,
+    "selected": 2,
+    "steps": 12
+  },
+  "engine": {
+    "name": "ivory-kleio",
+    "version": "0.1.0"
+  },
+  "evaluation": "selection",
+  "interpretations": {
+    "Check": {
+      "agent": "A",
+      "assumed": false,
+      "claims": [
+        {
+          "kind": "statement",
+          "text": "a marked yes"
+        },
+        {
+          "kind": "statement",
+          "text": "not a cost 10"
+        }
+      ],
+      "exclusion": null,
+      "grounds": "Exclude one valuation",
+      "made_on": "2026-12-30",
+      "premises": [],
+      "recorded_at": {
+        "position": 6,
+        "revision": 1
+      },
+      "supersedes": null,
+      "traces": [
+        "t"
+      ]
+    },
+    "Read": {
+      "agent": "M",
+      "assumed": false,
+      "claims": [
+        {
+          "kind": "statement",
+          "text": "a listed yes"
+        },
+        {
+          "kind": "rule",
+          "operations": [
+            "statement",
+            "statement",
+            "multiply"
+          ],
+          "text": "a cost ?n * 2 if ?q reports_subject a, ?q reports_value ?n"
+        }
+      ],
+      "exclusion": null,
+      "grounds": "Extract the price",
+      "made_on": "2026-12-30",
+      "premises": [],
+      "recorded_at": {
+        "position": 5,
+        "revision": 1
+      },
+      "supersedes": null,
+      "traces": [
+        "t"
+      ]
+    }
+  },
+  "operations": [
+    "statement"
+  ],
+  "outcomes": [],
+  "question": "find ?n where a cost ?n",
+  "releases": [],
+  "relevant": [
+    "Check",
+    "Read"
+  ],
+  "reported": {
+    "Q2": {
+      "recorded_at": {
+        "position": 4,
+        "revision": 1
+      },
+      "text": "a price 5"
+    }
+  },
+  "requested_by": null,
+  "revision": 1,
+  "search": {
+    "candidate_rules": [
+      "Read"
+    ],
+    "candidates_truncated": false,
+    "excluded_candidates": [],
+    "limit_reached": false,
+    "relevance": {
+      "question": [
+        "Check",
+        "Read"
+      ],
+      "steps": []
+    }
+  },
+  "sources": {
+    "S": {
+      "origin": "synthetic",
+      "recorded_at": {
+        "position": 2,
+        "revision": 1
+      },
+      "title": "Register"
+    }
+  },
+  "text": "contradiction: Check Read\n",
+  "traces": {
+    "t": {
+      "content": "cost 5",
+      "kind": "wording",
+      "locator": "entry",
+      "recorded_at": {
+        "position": 3,
+        "revision": 1
+      },
+      "source": "S"
+    }
+  },
+  "version": 7,
+  "view": {
+    "agent": null,
+    "kind": "open",
+    "without": []
+  }
+}

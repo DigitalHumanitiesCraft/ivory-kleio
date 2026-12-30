@@ -83,7 +83,7 @@ The [session](notation.md#keep-questions-open) keeps answers with the places sea
 
 Exit condition. After every step of random changes, kept answers equal new ones, and counters show that unaffected answers were not computed again.
 
-The [revision and scope checks](journal.md#2026-12-30-counts-and-conflict-proofs-after-revision) distinguish the loss of a visible proof from an unknown change behind the display limit. The comparison covers registered questions. The delivery experiment measures reuse for a specific edit. Other changes can trigger conservative recomputation. The [search path](journal.md#2026-12-30-why-a-dispute-enters-a-question) explains which interpretations connect a dispute to a question. The exact proof can cite a different reading.
+The [revision and scope checks](journal.md#2026-12-30-counts-and-conflict-proofs-after-revision) distinguish the loss of a visible proof from an unknown change behind the display limit. The comparison covers registered questions. The delivery experiment measures reuse for a specific edit. Other changes can trigger conservative recomputation. The [search path](journal.md#2026-12-30-why-a-dispute-enters-a-question) explains which interpretations connect a dispute to a question. The exact proof can cite a different reading. The [application record](notation.md#inspect-a-rule-application) also distinguishes two derivations with the same claims and answer when the rule or question binds a different entry.
 
 ### M5 Agents
 

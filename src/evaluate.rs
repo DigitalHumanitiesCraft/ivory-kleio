@@ -46,6 +46,19 @@ const MAX_STEPS: usize = 1_000_000;
 /// itself does not depend on them.
 const MAX_REASONS: usize = 32;
 
+fn scan_exceeds_budget(used: usize, rows: usize, facts: usize) -> bool {
+    rows.saturating_mul(1 + facts) > MAX_STEPS.saturating_sub(used)
+}
+
+#[test]
+fn rule_scan_respects_the_remaining_step_budget() {
+    // Two rows, each visiting three facts and the index.
+    assert!(!scan_exceeds_budget(MAX_STEPS - 8, 2, 3));
+    assert!(scan_exceeds_budget(MAX_STEPS - 7, 2, 3));
+    assert!(!scan_exceeds_budget(MAX_STEPS, 0, 3));
+    assert!(scan_exceeds_budget(0, usize::MAX, 1));
+}
+
 /// Interpretations that together lead to a fact, with all their premises.
 pub type Support = BTreeSet<Id>;
 
@@ -70,9 +83,47 @@ pub(crate) struct Step {
     pub calculation: Calculation,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Conclusion {
+    pub at: (Id, usize),
+    pub subject: Id,
+    pub property: String,
+    pub value: Value,
+    pub denied: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Application {
+    pub conclusion: Option<Conclusion>,
+    pub bindings: BTreeMap<String, Value>,
+    pub within: BTreeSet<Id>,
+    pub holds: Holds,
+}
+
+impl Application {
+    // Dropping a constraint may widen a range. Both the inputs and the
+    // conclusion must still cover the original application.
+    fn covers(&self, original: &Self) -> bool {
+        let (Some(a), Some(b)) = (&self.conclusion, &original.conclusion) else {
+            return false;
+        };
+        let covers = |wide: &Value, narrow: &Value| wide == narrow || narrow.lies_in(wide);
+        a.at == b.at
+            && a.subject == b.subject
+            && self.within == original.within
+            && self.holds == original.holds
+            && covers(&a.value, &b.value)
+            && self.bindings.len() == original.bindings.len()
+            && self
+                .bindings
+                .iter()
+                .all(|(k, v)| original.bindings.get(k).is_some_and(|old| covers(v, old)))
+    }
+}
+
 // A value can be used both to select an item and to add it. Retain the
 // distinct computations of the witness in first-use order.
-fn include(steps: &mut Vec<Arc<Step>>, added: &[Arc<Step>]) {
+fn include<T: PartialEq>(steps: &mut Vec<Arc<T>>, added: &[Arc<T>]) {
     if steps.is_empty() {
         steps.extend_from_slice(added);
         return;
@@ -92,6 +143,8 @@ pub(crate) struct Witness {
     pub qualified_by: BTreeSet<Input>,
     pub calculations: Vec<Arc<Step>>,
     pub qualifications: Vec<Arc<Step>>,
+    pub applications: Vec<Arc<Application>>,
+    pub qualifying_applications: Vec<Arc<Application>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,6 +185,13 @@ pub struct Reasons {
 }
 
 impl Reasons {
+    pub(crate) fn omit_applications(&mut self) {
+        for w in Arc::make_mut(&mut self.witnesses) {
+            w.applications.clear();
+            w.qualifying_applications.clear();
+        }
+    }
+
     fn one(support: Support) -> Self {
         Self {
             ways: Arc::new(vec![support.clone()]),
@@ -162,6 +222,11 @@ impl Reasons {
             w.qualified_by.extend(source.qualified_by.iter().cloned());
             include(&mut w.qualifications, &source.calculations);
             include(&mut w.qualifications, &source.qualifications);
+            include(&mut w.qualifying_applications, &source.applications);
+            include(
+                &mut w.qualifying_applications,
+                &source.qualifying_applications,
+            );
         }
     }
 
@@ -266,6 +331,11 @@ impl Reasons {
                 witness.inputs.extend(right.inputs.iter().cloned());
                 include(&mut witness.calculations, &right.calculations);
                 include(&mut witness.qualifications, &right.qualifications);
+                include(&mut witness.applications, &right.applications);
+                include(
+                    &mut witness.qualifying_applications,
+                    &right.qualifying_applications,
+                );
                 witness
                     .qualified_by
                     .extend(right.qualified_by.iter().cloned());
@@ -418,6 +488,7 @@ pub enum Endless {
 #[derive(Clone, Copy)]
 pub(crate) enum WitnessOrder {
     First,
+    BeforeBindings,
     Version2,
 }
 
@@ -654,7 +725,12 @@ impl<'a> Evaluator<'a> {
         for level in 0..=self.levels {
             let mut derived: Vec<Fact> = Vec::new();
             for round in 0.. {
-                if !model.conflicts.is_empty() && self.exact {
+                // A calculated filter may stop matching when another rule
+                // narrows its operand. Let those rules settle. An unconditional
+                // clash can already stop a cycle of conflicting date bounds.
+                if let Some(conflict) = &model.first_conflict
+                    && (round == 0 || !model.uses_calculated_filter(&conflict.witness))
+                {
                     return Ok(model);
                 }
                 let mut open = Diagnostics::default();
@@ -666,7 +742,9 @@ impl<'a> Evaluator<'a> {
                         && derived[at].holds == fact.holds
                     {
                         fact.reasons = match order {
-                            WitnessOrder::First => derived[at].reasons.or(&fact.reasons),
+                            WitnessOrder::First | WitnessOrder::BeforeBindings => {
+                                derived[at].reasons.or(&fact.reasons)
+                            }
                             WitnessOrder::Version2 => fact.reasons.or(&derived[at].reasons),
                         };
                     }
@@ -733,6 +811,17 @@ impl<'a> Evaluator<'a> {
                 ) else {
                     continue;
                 };
+                if self.exact
+                    && let Some(at) = row.rule.clone()
+                {
+                    row.record_application(Some(Conclusion {
+                        at,
+                        subject: subject.clone(),
+                        property: rule.property.clone(),
+                        value: value.clone(),
+                        denied: rule.denied,
+                    }));
+                }
                 found.push(Fact {
                     subject,
                     property: rule.property.clone(),
@@ -1106,45 +1195,88 @@ impl<'a> Evaluator<'a> {
 }
 
 impl Model<'_> {
-    // The full evaluation stops on a contradiction. A different rule may
-    // already be applicable there, even though its conclusion was never
-    // materialised. Check the bindings and conclusion before citing it.
-    pub(crate) fn permits_reduction(&self, trial: &Self, smaller: &Conflict) -> bool {
+    fn uses_calculated_filter(&self, witness: &Witness) -> bool {
+        fn calculated(expr: &Expression) -> bool {
+            match expr {
+                Expression::Term(_) => false,
+                Expression::InUnit(value, _) => calculated(value),
+                Expression::Apply(..) => true,
+            }
+        }
+        witness
+            .applications
+            .iter()
+            .chain(&witness.qualifying_applications)
+            .any(|app| {
+                let (id, index) = &app.conclusion.as_ref().expect("rule in a conflict").at;
+                let Claim::Rule(rule) = &self.state.interpretation(id).unwrap().claims[*index]
+                else {
+                    unreachable!("rule position")
+                };
+                rule.conditions.iter().enumerate().any(|(i, c)| match c {
+                    Condition::Stated { value, .. } => calculated(value),
+                    Condition::Named(name, value) => {
+                        // A named result used only in the head is not a filter.
+                        let mut used = false;
+                        terms_of(&rule.conditions[i + 1..], &mut |t| {
+                            used |= matches!(t,Term::Variable(v) if v==name);
+                        });
+                        used && calculated(value)
+                    }
+                    Condition::Compared(a, _, b) => calculated(a) || calculated(b),
+                    Condition::Count { .. } | Condition::Sum { .. } => false,
+                })
+            })
+    }
+
+    // The full evaluation can stop before it materialises another proof.
+    // Recheck just the applications cited in that proof. A rule position
+    // alone does not tell us which subject or range the trial used.
+    pub(crate) fn permits_reduction(&self, smaller: &Conflict) -> bool {
         let before = &self
             .first_conflict
             .as_ref()
             .expect("original conflict")
             .witness;
-        let bindings = |model: &Self, rule: &Rule| {
+        let used = &smaller.witness;
+        for app in used
+            .applications
+            .iter()
+            .chain(&used.qualifying_applications)
+        {
+            if before
+                .applications
+                .iter()
+                .chain(&before.qualifying_applications)
+                .any(|old| app.covers(old))
+            {
+                continue;
+            }
+            let conclusion = app.conclusion.as_ref().expect("rule in a conflict");
+            let (id, at) = &conclusion.at;
+            let Claim::Rule(rule) = &self.state.interpretation(id).unwrap().claims[*at] else {
+                unreachable!("rule position")
+            };
             let mut start = Row::showing(&[]);
             start.within.clone_from(&rule.within);
             let mut gaps = Diagnostics::default();
-            model
+            let available = self
                 .solve_with(&rule.conditions, start, &mut gaps)
                 .into_iter()
-                .filter_map(|mut row| {
-                    let expression = model.settle(&rule.value, &mut row);
-                    let value = model.computed(&expression, &mut row, &mut gaps)?;
-                    Some((row.values, row.within, row.holds, value))
-                })
-                .collect::<BTreeSet<_>>()
-        };
-        let used = &smaller.witness;
-        for input in used.inputs.iter().chain(&used.qualified_by) {
-            if before.inputs.contains(input) || before.qualified_by.contains(input) {
-                continue;
-            }
-            if let Input::Claim(id, at) = input
-                && let Claim::Rule(rule) = &self.state.interpretation(id).unwrap().claims[*at]
-            {
-                let expected = bindings(trial, rule);
-                if expected.is_empty()
-                    || !expected.is_subset(&bindings(self, rule))
-                    || self.exhausted()
-                    || trial.exhausted()
-                {
-                    return false;
-                }
+                .any(|mut row| {
+                    if row.values != app.bindings
+                        || row.within != app.within
+                        || row.holds != app.holds
+                    {
+                        return false;
+                    }
+                    let expression = self.settle(&rule.value, &mut row);
+                    self.term(&rule.subject, &row) == Some(Value::Thing(conclusion.subject.clone()))
+                        && self.computed(&expression, &mut row, &mut gaps).as_ref()
+                            == Some(&conclusion.value)
+                });
+            if !available || self.exhausted() {
+                return false;
             }
         }
         true
@@ -1340,11 +1472,28 @@ impl Model<'_> {
         gaps: &mut Diagnostics,
     ) -> Vec<Row> {
         let keep_failed = undecided.is_some();
+        let rule = self.exact && start.rule.is_some();
         let mut rows = vec![start];
         // In a reach evaluation, rows for which the search may end here. What they
         // rest on decides whether anyone can say that nothing was found.
         let mut ended = Vec::new();
         for condition in conditions {
+            // Every row visits at least this subject's own facts in about().
+            // Avoid materialising a product already certain to exceed the limit.
+            if rule
+                && let Condition::Stated {
+                    subject: Term::Fixed(Value::Thing(id)),
+                    property,
+                    denied,
+                    ..
+                } = condition
+                && let Some(entries) = self.index.get(property)
+                && let Some(facts) = entries[usize::from(*denied)].get(id)
+                && scan_exceeds_budget(self.effort(), rows.len(), facts.len())
+            {
+                self.steps.set(MAX_STEPS + 1);
+                return Vec::new();
+            }
             let mut next = Vec::new();
             for row in &rows {
                 let before = next.len();
@@ -2796,6 +2945,18 @@ impl Model<'_> {
 }
 
 impl Row {
+    pub(crate) fn record_application(&mut self, conclusion: Option<Conclusion>) {
+        let application = Arc::new(Application {
+            conclusion,
+            bindings: self.values.clone(),
+            within: self.within.clone(),
+            holds: self.holds,
+        });
+        for w in Arc::make_mut(&mut self.reasons.witnesses) {
+            include(&mut w.applications, std::slice::from_ref(&application));
+        }
+    }
+
     fn record(&mut self, calculation: Calculation) {
         let step = Arc::new(Step {
             rule: self.rule.clone(),

@@ -135,10 +135,26 @@ def check_witnesses(
         r = link.removeprefix(f"Link.{i}.")
         columns = [key for key, value in rows[r].items() if value.strip()]
         claims = [[link, 0], [f"Read.{r}", 1 + columns.index(field)]]
+        value = json.dumps(rows[r][field], ensure_ascii=False)
+        application = {
+            "at": "question",
+            "bindings": {"r": r, "x": value},
+            "within": [],
+            "holds": "certain",
+        }
         if field == "identifier":
             claims.insert(1, ["Match", 0])
+            application.update(
+                at=["Match", 0],
+                bindings={"r": r, "n": value},
+                subject=i,
+                property="matched_citation",
+                value=value,
+                denied=False,
+            )
         require(
-            witness == {"claims": claims, "reported": []},
+            witness
+            == {"claims": claims, "reported": [], "applications": [application]},
             f"Wrong witness for {i}, {field}",
         )
 
@@ -470,7 +486,22 @@ def check_contradictions(
                 "combination": [],
                 "kind": "denial",
                 "grounds": grounds,
-                "witness": {"claims": claims, "reported": []},
+                "witness": {
+                    "claims": claims,
+                    "reported": [],
+                    "applications": [
+                        {
+                            "at": [denial, 0],
+                            "bindings": {},
+                            "subject": i,
+                            "property": "candidate",
+                            "value": r,
+                            "denied": True,
+                            "within": [],
+                            "holds": "certain",
+                        }
+                    ],
+                },
             }
             and report["interpretations"][denial]["assumed"]
             and report["interpretations"][denial]["agent"] == "Experiment"

@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use crate::answer::{Answer, Outcome, Pick, Question, Trigger, ask_in};
 use crate::evaluate::{
-    Calculation, ConflictKind, Gap, Input, Reasons, Step, Subtotal, SumCause, Witness, WitnessOrder,
+    Application, Calculation, ConflictKind, Gap, Input, Reasons, Step, Subtotal, SumCause, Witness,
+    WitnessOrder,
 };
 use crate::extent::Holds;
 use crate::index::Use;
@@ -138,8 +139,25 @@ fn witnesses(reasons: &Reasons) -> Vec<Value> {
     reasons.witnesses().iter().map(witness).collect()
 }
 
+fn application(a: &Application) -> Value {
+    let bindings: BTreeMap<_, _> = a.bindings.iter().map(|(k, v)| (k, show(v))).collect();
+    let mut entry = match &a.conclusion {
+        None => json!({"at":"question"}),
+        Some(c) => json!({"at":[c.at.0.as_str(),c.at.1], "subject":c.subject.as_str(),
+                    "property":c.property, "value":show(&c.value), "denied":c.denied}),
+    };
+    entry["bindings"] = json!(bindings);
+    entry["within"] = json!(ids(&a.within));
+    entry["holds"] = json!(certainty(a.holds));
+    entry
+}
+
 fn witness(w: &Witness) -> Value {
     let mut result = inputs(&w.inputs);
+    if !w.applications.is_empty() {
+        result["applications"] =
+            Value::Array(w.applications.iter().map(|a| application(a)).collect());
+    }
     if !w.calculations.is_empty() {
         result["calculations"] = json!(
             w.calculations
@@ -148,8 +166,19 @@ fn witness(w: &Witness) -> Value {
                 .collect::<Vec<_>>()
         );
     }
-    if !w.qualified_by.is_empty() || !w.qualifications.is_empty() {
+    if !w.qualified_by.is_empty()
+        || !w.qualifications.is_empty()
+        || !w.qualifying_applications.is_empty()
+    {
         result["qualified_by"] = inputs(&w.qualified_by);
+        if !w.qualifying_applications.is_empty() {
+            result["qualified_by"]["applications"] = Value::Array(
+                w.qualifying_applications
+                    .iter()
+                    .map(|a| application(a))
+                    .collect(),
+            );
+        }
         if !w.qualifications.is_empty() {
             result["qualified_by"]["calculations"] = json!(
                 w.qualifications
@@ -333,7 +362,7 @@ fn claim(one: &Claim, contexts: &mut BTreeSet<Id>) -> Value {
     json!({"kind":kind,"text":show_claim(one)})
 }
 
-const REPORT_VERSION: u64 = 7;
+const REPORT_VERSION: u64 = 8;
 
 fn agent_details(state: &State, agent: &Agent) -> Value {
     let kind = match agent.kind {
@@ -394,12 +423,14 @@ fn query_in(
         Ok(parsed) => {
             let order = if legacy == Some(2) {
                 WitnessOrder::Version2
+            } else if legacy.is_some() {
+                WitnessOrder::BeforeBindings
             } else {
                 WitnessOrder::First
             };
             let mut result = ask_in(&view, &parsed, whole, order);
             // Project before resolving any records used only by newer proofs.
-            if let Some(version) = legacy
+            if let Some(version @ 1..=4) = legacy
                 && let Ok(answer) = &mut result
             {
                 answer.contradiction_evidence.clear();
@@ -493,7 +524,7 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         .iter()
         .map(|v| v.as_str().map(Id::from).ok_or(invalid))
         .collect::<Result<BTreeSet<_>, _>>()?;
-    let legacy = saved["version"].as_u64().filter(|v| matches!(v, 1..=4));
+    let legacy = saved["version"].as_u64().filter(|v| matches!(v, 1..=7));
     let mut current = query_in(
         store,
         revision,
@@ -506,11 +537,10 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
     // Project the fresh result only. Extra or altered fields in a saved
     // file still fail. Version 1 predates reference-checked sums.
     let original = saved["version"] == 1 && current.get("once_per").is_none();
-    if original || matches!(saved["version"].as_u64(), Some(2..=6)) {
-        if let Some(search) = current.get_mut("search") {
-            search.as_object_mut().unwrap().remove("relevance");
-        }
-        current["version"] = saved["version"].clone();
+    if (original || matches!(saved["version"].as_u64(), Some(2..=6)))
+        && let Some(search) = current.get_mut("search")
+    {
+        search.as_object_mut().unwrap().remove("relevance");
     }
     if original || matches!(saved["version"].as_u64(), Some(2..=5)) {
         for section in [
@@ -537,16 +567,32 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
             }
         }
     }
-    if original || saved["version"] == 2 {
+    if original || matches!(saved["version"].as_u64(), Some(2..=7)) {
+        current["version"] = saved["version"].clone();
+        let project_witness = |w: &mut Value| {
+            let strip = |entry: &mut Value| {
+                let fields = entry.as_object_mut().unwrap();
+                fields.remove("applications");
+                if saved["version"] == 2 {
+                    fields.remove("calculations");
+                }
+            };
+            strip(w);
+            if let Some(q) = w.get_mut("qualified_by") {
+                strip(q);
+            }
+        };
+        if let Some(proofs) = current.get_mut("contradiction_evidence") {
+            for proof in proofs.as_array_mut().unwrap() {
+                project_witness(&mut proof["witness"]);
+            }
+        }
         let project = |part: &mut Value| {
             if original {
                 part.as_object_mut().unwrap().remove("witnesses");
             } else {
                 for witness in part["witnesses"].as_array_mut().unwrap() {
-                    witness.as_object_mut().unwrap().remove("calculations");
-                    if let Some(q) = witness.get_mut("qualified_by") {
-                        q.as_object_mut().unwrap().remove("calculations");
-                    }
+                    project_witness(witness);
                 }
             }
         };
@@ -560,6 +606,13 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
                 project(finding);
                 for branch in finding["by_combination"].as_array_mut().unwrap() {
                     project(branch);
+                }
+            }
+            if let Some(branches) = outcome.get_mut("subtotals") {
+                for branch in branches.as_array_mut().unwrap() {
+                    for part in branch.as_array_mut().unwrap() {
+                        project(part);
+                    }
                 }
             }
             if let Some(refusal) = outcome.get_mut("refusal") {

@@ -253,6 +253,11 @@ fn same_contradiction_can_rest_on_a_different_statement() {
         serde_json::from_str(include_str!("fixtures/contradiction-v5.json")).unwrap();
     let mut v6: Value =
         serde_json::from_str(include_str!("fixtures/contradiction-v6.json")).unwrap();
+    let mut v7: Value =
+        serde_json::from_str(include_str!("fixtures/contradiction-v7.json")).unwrap();
+    reproduce(s.store(), &v7).unwrap();
+    v7["contradiction_evidence"][0]["witness"]["applications"] = json!([]);
+    assert!(reproduce(s.store(), &v7).is_err());
     reproduce(s.store(), &v6).unwrap();
     v6["interpretations"]["Read"]["recorded_at"]["position"] = json!(0);
     assert!(reproduce(s.store(), &v6).is_err());
@@ -265,7 +270,7 @@ fn same_contradiction_can_rest_on_a_different_statement() {
     s.watch("q", QUESTION, Perspective::Open, Default::default(), None)
         .unwrap();
     let first = ask(&s, QUESTION);
-    assert_eq!(first["version"], 7);
+    assert_eq!(first["version"], 8);
     assert_eq!(first["outcomes"], json!([]));
     let event = s
         .append("reported Q1 a price 5\ncommit \"Other statement\"", 1)
@@ -284,6 +289,8 @@ fn same_contradiction_can_rest_on_a_different_statement() {
             json!([{
                 "combination":[],"grounds":["Check","Read"],"kind":"denial",
                 "witness":{"claims":[["Check",1],["Read",1]],"reported":[id],
+                  "applications":[{"at":["Read",1],"bindings":{"q":id,"n":"5"},"within":[],
+                    "holds":"certain","subject":"a","property":"cost","value":"10","denied":false}],
                   "calculations":[{"at":["Read",1],"operation":"multiply","operands":["5","2"],"result":"10"}]}
             }])
         );

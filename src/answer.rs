@@ -432,6 +432,13 @@ fn evaluate(
     }
     let mut found: BTreeMap<Found, Reasons> = BTreeMap::new();
     for (denied, mut row) in rows {
+        if row
+            .values
+            .keys()
+            .any(|name| !question.select.contains(name))
+        {
+            row.record_application(None);
+        }
         row.values.retain(|name, _| question.select.contains(name));
         for value in row.values.values() {
             model.note_undated(value, &mut gaps);
@@ -463,6 +470,12 @@ fn evaluate(
         };
         key.holds == Holds::Yes || !(settled(true) || settled(false))
     });
+    // Before version 8 these causes were grouped without local bindings.
+    if !matches!(order, WitnessOrder::First) {
+        for reasons in refusal.values_mut() {
+            reasons.omit_applications();
+        }
+    }
     Ok(Ok((found.into_iter().collect(), gaps, refusal)))
 }
 
@@ -714,7 +727,7 @@ fn smallest<'a>(
         // a proof that also held before the trial explains this exclusion.
         let prior = original.effort();
         if let Some(reduced) = &model.first_conflict
-            && original.permits_reduction(&model, reduced)
+            && original.permits_reduction(reduced)
         {
             conflict = reduced.clone();
         }

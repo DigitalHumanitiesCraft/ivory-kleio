@@ -279,6 +279,8 @@ claim Convert by A given Reading because "calculate"
     assert_eq!(
         f["witnesses"],
         json!([{"claims":[["Convert",1],["Reading",0]],"reported":[],
+        "applications":[{"at":["Convert",1],"subject":"entry","property":"valued","value":"36",
+          "denied":false,"bindings":{"x":"entry","a":"3"},"within":[],"holds":"certain"}],
         "calculations":[{"at":["Convert",1],"operation":"multiply","operands":["3","12"],"result":"36"}]}])
     );
 }
@@ -369,6 +371,31 @@ fn check_witnesses(report: &Value, finding: &Value, at: &str) {
     assert_eq!(grounds.len(), witnesses.len(), "{at}");
     for (support, witness) in grounds.iter().zip(witnesses) {
         for inputs in std::iter::once(witness).chain(witness.get("qualified_by")) {
+            for app in inputs["applications"].as_array().into_iter().flatten() {
+                assert!(
+                    app["bindings"].is_object() && app["within"].is_array(),
+                    "{at}"
+                );
+                let pos = &app["at"];
+                if pos == "question" {
+                    assert!(app.get("subject").is_none(), "{at}");
+                } else {
+                    assert!(
+                        inputs["claims"].as_array().unwrap().contains(pos),
+                        "{at} {app}"
+                    );
+                    let record = &report["interpretations"][pos[0].as_str().unwrap()];
+                    assert_eq!(
+                        record["claims"][pos[1].as_u64().unwrap() as usize]["kind"],
+                        "rule",
+                        "{at}"
+                    );
+                    assert!(
+                        app["subject"].is_string() && app["value"].is_string(),
+                        "{at}"
+                    );
+                }
+            }
             for position in inputs["claims"].as_array().unwrap() {
                 let id = position[0].as_str().unwrap();
                 let index = position[1].as_u64().unwrap() as usize;

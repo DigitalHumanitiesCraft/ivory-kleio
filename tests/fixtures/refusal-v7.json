@@ -1,0 +1,244 @@
+{
+  "agents": {
+    "Editor": {
+      "kind": "person",
+      "name": "Editor",
+      "recorded_at": {
+        "position": 0,
+        "revision": 1
+      }
+    }
+  },
+  "alternatives": {
+    "Options": {
+      "agent": "Editor",
+      "binds": true,
+      "exhaustive": true,
+      "grounds": "Alternatives",
+      "members": [
+        "X",
+        "Y"
+      ],
+      "recorded_at": {
+        "position": 4,
+        "revision": 1
+      }
+    }
+  },
+  "contexts": {},
+  "contradictions": [],
+  "decisions": [],
+  "effort": {
+    "combinations": 2,
+    "search": 234,
+    "selected": 3,
+    "steps": 102
+  },
+  "engine": {
+    "name": "ivory-kleio",
+    "version": "0.1.0"
+  },
+  "evaluation": "selection",
+  "interpretations": {
+    "R": {
+      "agent": "Editor",
+      "assumed": true,
+      "claims": [
+        {
+          "kind": "distinct",
+          "text": "distinct a, b"
+        },
+        {
+          "kind": "complete",
+          "text": "complete root skip ?v"
+        },
+        {
+          "kind": "statement",
+          "text": "i in page"
+        },
+        {
+          "kind": "statement",
+          "text": "j in page"
+        },
+        {
+          "kind": "distinct",
+          "text": "distinct i, j"
+        },
+        {
+          "kind": "statement",
+          "text": "i cost 1"
+        },
+        {
+          "kind": "statement",
+          "text": "j cost 2"
+        },
+        {
+          "kind": "rule",
+          "operations": [
+            "statement",
+            "statement"
+          ],
+          "text": "i denotes p if not ?x is ?y, not root skip ?x"
+        },
+        {
+          "kind": "statement",
+          "text": "j denotes p"
+        }
+      ],
+      "exclusion": null,
+      "grounds": "Two names",
+      "made_on": "2026-12-30",
+      "premises": [],
+      "recorded_at": {
+        "position": 1,
+        "revision": 1
+      },
+      "supersedes": null,
+      "traces": []
+    },
+    "X": {
+      "agent": "Editor",
+      "assumed": true,
+      "claims": [
+        {
+          "kind": "statement",
+          "text": "root skip a"
+        }
+      ],
+      "exclusion": null,
+      "grounds": "Omit the first",
+      "made_on": "2026-12-30",
+      "premises": [],
+      "recorded_at": {
+        "position": 2,
+        "revision": 1
+      },
+      "supersedes": null,
+      "traces": []
+    },
+    "Y": {
+      "agent": "Editor",
+      "assumed": true,
+      "claims": [
+        {
+          "kind": "statement",
+          "text": "root skip b"
+        }
+      ],
+      "exclusion": null,
+      "grounds": "Omit the second",
+      "made_on": "2026-12-30",
+      "premises": [],
+      "recorded_at": {
+        "position": 3,
+        "revision": 1
+      },
+      "supersedes": null,
+      "traces": []
+    }
+  },
+  "once_per": "denotes",
+  "operations": [
+    "sum",
+    "statement",
+    "once_per"
+  ],
+  "outcomes": [
+    {
+      "combinations": [
+        [
+          {
+            "member": "X"
+          }
+        ],
+        [
+          {
+            "member": "Y"
+          }
+        ]
+      ],
+      "findings": [],
+      "gaps": [],
+      "refusal": {
+        "causes": [
+          {
+            "grounds": [
+              [
+                "R"
+              ]
+            ],
+            "grounds_truncated": false,
+            "items": [
+              "i",
+              "j"
+            ],
+            "kind": "repeated_target",
+            "target": "p",
+            "witnesses": [
+              {
+                "claims": [
+                  [
+                    "R",
+                    0
+                  ],
+                  [
+                    "R",
+                    1
+                  ],
+                  [
+                    "R",
+                    2
+                  ],
+                  [
+                    "R",
+                    3
+                  ],
+                  [
+                    "R",
+                    7
+                  ],
+                  [
+                    "R",
+                    8
+                  ]
+                ],
+                "reported": []
+              }
+            ]
+          }
+        ],
+        "kind": "unsafe_sum"
+      },
+      "under": [
+        []
+      ]
+    }
+  ],
+  "question": "find ?n where ?n := sum ?i cost of (?i in page) once per denotes",
+  "releases": [],
+  "relevant": [
+    "R",
+    "X",
+    "Y"
+  ],
+  "reported": {},
+  "requested_by": null,
+  "revision": 1,
+  "search": {
+    "candidate_rules": [
+      "R"
+    ],
+    "candidates_truncated": false,
+    "excluded_candidates": [],
+    "limit_reached": false
+  },
+  "sources": {},
+  "text": "always: sum refused (i and j both refer to p)\n  i and j both refer to p because R\n",
+  "traces": {},
+  "version": 7,
+  "view": {
+    "agent": null,
+    "kind": "open",
+    "without": []
+  }
+}
