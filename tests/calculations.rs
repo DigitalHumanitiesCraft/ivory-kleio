@@ -157,7 +157,7 @@ commit "Reading""#,
         serde_json::from_str(include_str!("fixtures/calculation-v2.json")).unwrap();
     reproduce(&store, &old).unwrap();
     let mut answer = ask(&store, 1, "find ?n where e worth ?n, ?n + 1 > 0");
-    assert_eq!(answer["version"], 5);
+    assert_eq!(answer["version"], 6);
     assert_eq!(
         steps(&answer),
         &json!([

@@ -110,6 +110,8 @@ A checksum notices accidental damage. Someone who changes a file on purpose can 
 
 All indexes are derived from the log. They live in memory and grow while the log is read or a commit is added. If a commit is refused, state and indexes are built anew from the commits before it.
 
+The [state](../src/state.rs) maps each named record to its revision and position. Decisions and releases have no IDs. Each retains its position under its own event index, so two identical decisions remain distinguishable. The [store](../src/store.rs) numbers all records in a commit before any selection for a question. Replaying a revision or resuming a session uses the same numbering. The database and checkpoint formats are unchanged.
+
 | Search in [index.rs](../src/index.rs) | Finds | By |
 |---|---|---|
 | `statements` | claims and denials | property, subject and value, each of which can be left open |

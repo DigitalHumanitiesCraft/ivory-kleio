@@ -13,6 +13,7 @@ use crate::extent::Holds;
 use crate::index::Use;
 use crate::record::*;
 use crate::select::Selection;
+use crate::state::State;
 use crate::store::Store;
 use crate::text::{
     parse_question, show, show_answer, show_claim, show_found, show_gap, show_statement,
@@ -332,12 +333,14 @@ fn claim(one: &Claim, contexts: &mut BTreeSet<Id>) -> Value {
     json!({"kind":kind,"text":show_claim(one)})
 }
 
-fn agent_details(agent: &Agent) -> Value {
+const REPORT_VERSION: u64 = 6;
+
+fn agent_details(state: &State, agent: &Agent) -> Value {
     let kind = match agent.kind {
         AgentKind::Person => "person",
         AgentKind::Machine => "machine",
     };
-    json!({"kind":kind,"name":agent.name})
+    json!({"kind":kind,"name":agent.name,"recorded_at":state.recorded_at(&agent.id)})
 }
 
 /// Keep declared responsibility distinct from the perspective used for evaluation.
@@ -444,7 +447,7 @@ pub(crate) fn render(
             Perspective::AdoptedBy(id) => Some(id.as_str()),
         };
         json!({
-            "version":5,"question":question,"revision":revision,"agents":{},
+            "version":REPORT_VERSION,"question":question,"revision":revision,"agents":{},
             "view":{"agent":agent,"kind":if agent.is_some() {"adopted_by"} else {"open"},
                 "without":ids(view.set_aside())},
             "refusal":{"kind":kind,"text":message},
@@ -458,7 +461,7 @@ pub(crate) fn render(
     result["engine"] = json!({"name":env!("CARGO_PKG_NAME"),"version":env!("CARGO_PKG_VERSION")});
     result["requested_by"] = json!(requested_by.map(Id::as_str));
     if let Some(agent) = requester {
-        result["agents"][agent.id.as_str()] = agent_details(agent);
+        result["agents"][agent.id.as_str()] = agent_details(view.state(), agent);
     }
     Ok(result)
 }
@@ -503,11 +506,33 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
     // Project the fresh result only. Extra or altered fields in a saved
     // file still fail. Version 1 predates reference-checked sums.
     let original = saved["version"] == 1 && current.get("once_per").is_none();
-    if let Some(version @ 3..=4) = legacy {
-        current["version"] = json!(version);
+    if original || matches!(saved["version"].as_u64(), Some(2..=5)) {
+        for section in [
+            "agents",
+            "sources",
+            "traces",
+            "contexts",
+            "reported",
+            "interpretations",
+            "alternatives",
+            "decisions",
+            "releases",
+        ] {
+            let Some(records) = current.get_mut(section) else {
+                continue;
+            };
+            let strip = |record: &mut Value| {
+                record.as_object_mut().unwrap().remove("recorded_at");
+            };
+            match records {
+                Value::Object(records) => records.values_mut().for_each(strip),
+                Value::Array(events) => events.iter_mut().for_each(strip),
+                _ => unreachable!("record section"),
+            }
+        }
+        current["version"] = saved["version"].clone();
     }
     if original || saved["version"] == 2 {
-        current["version"] = saved["version"].clone();
         let project = |part: &mut Value| {
             if original {
                 part.as_object_mut().unwrap().remove("witnesses");
@@ -562,7 +587,7 @@ pub(crate) fn report(
     };
     let mut agents: BTreeSet<Id> = viewer.into_iter().cloned().collect();
     let invalid = |message: String| {
-        json!({"version":5,"revision":revision,"question":question,
+        json!({"version":REPORT_VERSION,"revision":revision,"question":question,
         "error":{"kind":"invalid_question","text":message}})
     };
     let mut contexts = BTreeSet::new();
@@ -667,6 +692,7 @@ pub(crate) fn report(
             pending.insert(by.clone());
         }
         interpretations[id.as_str()] = json!({
+            "recorded_at":state.recorded_at(&id),
             "agent":item.agent.as_str(), "made_on":item.made_on, "grounds":item.grounds,
             "traces":ids(&item.traces), "premises":ids(&item.premises), "assumed":item.assumed,
             "supersedes":item.supersedes.as_ref().map(Id::as_str),
@@ -683,6 +709,7 @@ pub(crate) fn report(
                     pending.extend(choice.members.iter().cloned());
                     agents.insert(choice.agent.clone());
                     alternatives[key.as_str()] = json!({
+                        "recorded_at":state.recorded_at(key),
                         "members":ids(&choice.members),"exhaustive":choice.exhaustive,
                         "agent":choice.agent.as_str(),"grounds":choice.grounds,
                         "binds":state.binds(choice,viewer),
@@ -715,6 +742,7 @@ pub(crate) fn report(
             };
             json!({
                 "about":event.about.as_str(), "agent":event.agent.as_str(), "verdict":verdict,
+                "recorded_at":state.decision_location(at),
                 "decided_on":event.decided_on, "grounds":event.grounds,
             })
         })
@@ -726,13 +754,14 @@ pub(crate) fn report(
             agents.insert(event.agent.clone());
             json!({
                 "alternatives":event.alternatives.as_str(),"agent":event.agent.as_str(),
+                "recorded_at":state.release_location(at),
                 "grounds":event.grounds,
             })
         })
         .collect();
     let effort = answer.effort;
     let mut result = json!({
-        "version":5,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
+        "version":REPORT_VERSION,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
         "view":{
             "kind":if viewer.is_some() {"adopted_by"} else {"open"},
             "agent":viewer.map(Id::as_str),"without":ids(view.set_aside()),
@@ -773,7 +802,7 @@ pub(crate) fn report(
         let Some(agent) = state.agent(&id) else {
             return invalid(format!("no agent {id} in this revision"));
         };
-        result["agents"][id.as_str()] = agent_details(agent);
+        result["agents"][id.as_str()] = agent_details(state, agent);
     }
     for id in traces {
         let trace = state.trace(&id).expect("validated trace");
@@ -782,6 +811,7 @@ pub(crate) fn report(
             TraceKind::Wording => "wording",
         };
         result["traces"][id.as_str()] = json!({
+            "recorded_at":state.recorded_at(&id),
             "source":trace.source.as_str(),"locator":trace.locator,"kind":kind,"content":trace.content,
         });
         let source = state.source(&trace.source).expect("validated source");
@@ -789,7 +819,7 @@ pub(crate) fn report(
             Origin::Historical => "historical",
             Origin::Synthetic => "synthetic",
         };
-        result["sources"][trace.source.as_str()] = json!({"origin":origin,"title":source.title});
+        result["sources"][trace.source.as_str()] = json!({"origin":origin,"title":source.title,"recorded_at":state.recorded_at(&trace.source)});
     }
     // A report may itself quote another report. Resolve even cyclic references
     // once, without implying that anyone vouched for their content.
@@ -802,7 +832,8 @@ pub(crate) fn report(
             if let Datum::Thing(id) = &statement.value {
                 mention(id, &mut reports);
             }
-            result["reported"][id.as_str()] = json!({"text":show_statement(statement)});
+            result["reported"][id.as_str()] =
+                json!({"text":show_statement(statement),"recorded_at":state.recorded_at(&id)});
             contexts.extend(statement.within.iter().cloned());
             contexts.extend(statement.value.context().cloned());
         }
@@ -815,6 +846,7 @@ pub(crate) fn report(
                 contexts.insert(parent.clone());
             }
             result["contexts"][id.as_str()] = json!({
+                "recorded_at":state.recorded_at(&id),
                 "label":context.label,"part_of":context.part_of.as_ref().map(Id::as_str)
             });
         }

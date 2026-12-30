@@ -111,7 +111,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                 .ok_or("there is no such revision")?;
             let mut out = io::BufWriter::new(io::stdout().lock());
             for commit in commits {
-                for record in &commit.records {
+                for (position, record) in commit.records.iter().enumerate() {
                     if let Record::Trace(trace) = record {
                         let source = store
                             .state()
@@ -126,7 +126,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                             Origin::Synthetic => "synthetic",
                         };
                         let row = json!({
-                            "revision":commit.revision, "id":trace.id.as_str(),
+                            "revision":commit.revision, "position":position, "id":trace.id.as_str(),
                             "source":source.id.as_str(), "title":source.title, "origin":origin,
                             "locator":trace.locator, "kind":kind, "content":trace.content
                         });

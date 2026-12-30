@@ -249,13 +249,18 @@ fn same_contradiction_can_rest_on_a_different_statement() {
     let mut s = session(PRICE);
     let mut v4: Value =
         serde_json::from_str(include_str!("fixtures/contradiction-v4.json")).unwrap();
+    let mut v5: Value =
+        serde_json::from_str(include_str!("fixtures/contradiction-v5.json")).unwrap();
+    reproduce(s.store(), &v5).unwrap();
+    v5["contradiction_evidence"][0]["witness"]["reported"] = json!([]);
+    assert!(reproduce(s.store(), &v5).is_err());
     reproduce(s.store(), &v4).unwrap();
     v4["contradictions"][0] = json!(["Read"]);
     assert!(reproduce(s.store(), &v4).is_err());
     s.watch("q", QUESTION, Perspective::Open, Default::default(), None)
         .unwrap();
     let first = ask(&s, QUESTION);
-    assert_eq!(first["version"], 5);
+    assert_eq!(first["version"], 6);
     assert_eq!(first["outcomes"], json!([]));
     let event = s
         .append("reported Q1 a price 5\ncommit \"Other statement\"", 1)

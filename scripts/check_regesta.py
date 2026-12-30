@@ -68,7 +68,27 @@ def reference(
     return rows, sorted(pairs)
 
 
-def check_traces(lines: bytes, rows: dict[str, dict[str, str]]) -> None:
+def import_positions(
+    rows: dict[str, dict[str, str]], pairs: list[tuple[str, str]]
+) -> dict[str, int]:
+    """Derive the record order independently from CSV row numbers."""
+    positions = {"CsvReader": 0}
+    for key in rows:
+        source, n = key.split(".")
+        if n == "2":
+            positions[source] = len(positions)
+        positions[key] = len(positions)
+        positions[f"Read.{key}"] = len(positions)
+    for i, r in sorted(
+        pairs, key=lambda pair: (positions[pair[0]], positions[pair[1]])
+    ):
+        positions[f"Link.{i}.{r}"] = len(positions)
+    return positions
+
+
+def check_traces(
+    lines: bytes, rows: dict[str, dict[str, str]], positions: dict[str, int]
+) -> None:
     for key, line in zip(rows, lines.splitlines(), strict=True):
         trace = json.loads(line)
         source, n = key.split(".")
@@ -84,6 +104,7 @@ def check_traces(lines: bytes, rows: dict[str, dict[str, str]]) -> None:
                 "origin": "historical",
                 "kind": "wording",
                 "revision": 1,
+                "position": positions[key],
             },
             f"Changed trace {key}",
         )
@@ -127,6 +148,7 @@ def check_register(
     db: Path,
     rows: dict[str, dict[str, str]],
     pairs: list[tuple[str, str]],
+    positions: dict[str, int],
 ) -> int:
     """Compare locality and date reports for every row after a disputed link changes."""
     targets: dict[str, list[str]] = defaultdict(list)
@@ -150,6 +172,39 @@ def check_register(
     script.append('commit "Compare answers across the register"')
 
     def check_fields(report: dict, i: str, field: str, at: int) -> None:
+        # A withdrawn link remains part of the history of the question.
+        traces = {i, *targets[i]}
+        sections = {
+            "agents": {"CsvReader"},
+            "sources": {"I", "R"},
+            "traces": traces,
+            "interpretations": {f"Read.{key}" for key in traces}
+            | {f"Link.{i}.{r}" for r in targets[i]},
+        }
+        for section, keys in sections.items():
+            require(
+                report[section].keys() == keys,
+                f"Wrong {section} for {i} {field} at {at}",
+            )
+            for key, record in report[section].items():
+                require(
+                    record["recorded_at"]
+                    == {"revision": 1, "position": positions[key]},
+                    f"Wrong location for {key} in {i} {field} at {at}",
+                )
+        decisions = [
+            {
+                "about": f"Link.{i}.{r}",
+                "agent": "CsvReader",
+                "verdict": "withdraw",
+                "decided_on": "2026-12-30",
+                "grounds": "Compare two questions",
+                "recorded_at": {"revision": 2, "position": pos},
+            }
+            for pos, (index, r) in enumerate(dropped)
+            if at == 2 and index == i
+        ]
+        require(report["decisions"] == decisions, f"Wrong withdrawals for {i} at {at}")
         wanted = defaultdict(list)
         for r in targets[i]:
             value = rows[r][field]
@@ -369,6 +424,13 @@ def check_contradictions(
             }
             and report["interpretations"][denial]["assumed"]
             and report["interpretations"][denial]["agent"] == "Experiment"
+            and report["agents"]["Experiment"]["recorded_at"]
+            == {"revision": 2, "position": 0}
+            and report["interpretations"][denial]["recorded_at"]
+            == {
+                "revision": revision,
+                "position": ambiguous.index(i) + int(revision == 2),
+            }
             and report["interpretations"][link]["agent"] == "CsvReader"
             and all(
                 json.loads(report["traces"][k]["content"]) == rows[k] for k in (i, r)
@@ -478,7 +540,8 @@ def run(args: argparse.Namespace, work: Path) -> dict:
     measure("load", program, "load", data, db)
     size = db.stat().st_size
     traces = measure("traces", program, "traces", db)
-    check_traces(traces, rows)
+    positions = import_positions(rows, pairs)
+    check_traces(traces, rows, positions)
     original = measure("pairs", program, "ask", db, PAIRS)
     check_pairs(original, pairs)
     require(
@@ -494,7 +557,7 @@ def run(args: argparse.Namespace, work: Path) -> dict:
     # Keep the original revision for the separate citation experiment.
     register = work / "register.db"
     shutil.copyfile(db, register)
-    register_questions = check_register(program, register, rows, pairs)
+    register_questions = check_register(program, register, rows, pairs, positions)
     print(
         f"[OK] {register_questions} register questions checked live and after restart",
         file=sys.stderr,

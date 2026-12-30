@@ -145,7 +145,7 @@ Exit condition. The measurement and the decision are in the journal.
 | Milestone | Status | Notes |
 |---|---|---|
 | M0 to M3 | completed | 2026-12-27, [recorded checks](journal.md#2026-12-27-indexes-and-selection) and [M3 evidence limit](engine-architecture.md#what-is-known-and-what-may-differ) |
-| M4 | implemented and tested | [Random edits, case catalogue and complete delivery](journal.md#2026-12-30-questions-across-revisions). Selectivity is measured for the specified changes. |
+| M4 | implemented and tested | [Random edits, case catalogue and complete delivery](journal.md#2026-12-30-questions-across-revisions). [Recording order](journal.md#2026-12-30-recording-order-in-the-native-history) survives reopening. Selectivity is measured for the specified changes. |
 | M5 | pending | [Interface choices](agent-interface-specification.md#open-decisions) remain open |
 | M6 | partially tested | [Q2 refusals](journal.md#2026-12-30-sums-by-reference) and [separate revisions](journal.md#2026-12-30-stagville-revisions) have executable checks. The [readings and questions](#proposed-review-of-the-stagville-page) await human review. |
 | M7 and M8 | pending | Proposed on 2026-12-27 |

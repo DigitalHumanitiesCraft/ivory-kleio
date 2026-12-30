@@ -37,6 +37,34 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "historical records are assigned to the first revision",
+        "src/store.rs",
+        "RecordLocation { revision, position }",
+        "RecordLocation { revision: 1, position }",
+        "recording",
+    ),
+    Fault(
+        "the first decision is cited again after another adoption",
+        "src/evidence.rs",
+        "state.decision_location(at)",
+        "state.decision_location(0)",
+        "recording",
+    ),
+    Fault(
+        "a filtered release is located by its event index",
+        "src/evidence.rs",
+        "state.release_location(at)",
+        'json!({"revision":revision, "position":at})',
+        "recording",
+    ),
+    Fault(
+        "trace position counts only occurrences",
+        "src/bin/ivory.rs",
+        '"position":position, "id":trace.id.as_str()',
+        '"position":0, "id":trace.id.as_str()',
+        "program",
+    ),
+    Fault(
         "a reduction permits a previously blocked rule",
         "src/answer.rs",
         "&& original.permits_reduction(&model, reduced)",

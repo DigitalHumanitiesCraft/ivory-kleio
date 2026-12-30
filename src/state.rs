@@ -79,9 +79,16 @@ impl fmt::Display for Invalid {
 
 impl std::error::Error for Invalid {}
 
+/// Place in the confirmed history, independent of any date supplied by an author.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct RecordLocation {
+    pub revision: usize,
+    pub position: usize,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
-    ids: BTreeSet<Id>,
+    locations: BTreeMap<Id, RecordLocation>,
     sources: BTreeMap<Id, Source>,
     traces: BTreeMap<Id, Trace>,
     agents: BTreeMap<Id, Agent>,
@@ -95,6 +102,9 @@ pub struct State {
     alternatives: BTreeMap<Id, Alternatives>,
     releases: Vec<Release>,
     decisions: Vec<Decision>,
+    // Events have no IDs. The indexes used by Use distinguish even identical events.
+    release_locations: Vec<RecordLocation>,
+    decision_locations: Vec<RecordLocation>,
     index: Index,
 }
 
@@ -138,25 +148,29 @@ fn known<T>(map: &BTreeMap<Id, T>, id: &Id, kind: &'static str) -> Result<(), In
 
 impl State {
     /// Checks one record against everything recorded before it and adds it.
-    pub(crate) fn apply(&mut self, record: Record) -> Result<(), Invalid> {
+    pub(crate) fn apply(
+        &mut self,
+        record: Record,
+        location: RecordLocation,
+    ) -> Result<(), Invalid> {
         match record {
             Record::Source(source) => {
                 text(&source.title, "title")?;
-                self.claim_id(&source.id)?;
+                self.claim_id(&source.id, location)?;
                 self.sources.insert(source.id.clone(), source);
             }
             Record::Trace(trace) => {
                 known(&self.sources, &trace.source, "source")?;
                 text(&trace.locator, "locator")?;
                 text(&trace.content, "content")?;
-                self.claim_id(&trace.id)?;
+                self.claim_id(&trace.id, location)?;
                 self.index
                     .used_by(&trace.source, Use::Trace(trace.id.clone()));
                 self.traces.insert(trace.id.clone(), trace);
             }
             Record::Agent(agent) => {
                 text(&agent.name, "name")?;
-                self.claim_id(&agent.id)?;
+                self.claim_id(&agent.id, location)?;
                 self.agents.insert(agent.id.clone(), agent);
             }
             Record::Context(context) => {
@@ -164,18 +178,18 @@ impl State {
                 if let Some(wider) = &context.part_of {
                     known(&self.contexts, wider, "context")?;
                 }
-                self.claim_id(&context.id)?;
+                self.claim_id(&context.id, location)?;
                 self.contexts.insert(context.id.clone(), context);
             }
             Record::Reported { id, statement } => {
                 self.check_statement(&statement)?;
-                self.claim_id(&id)?;
+                self.claim_id(&id, location)?;
                 self.index.add_reported(&id, &statement);
                 self.reported.insert(id, statement);
             }
             Record::Interpretation(new) => {
                 self.check_interpretation(&new)?;
-                self.claim_id(&new.id)?;
+                self.claim_id(&new.id, location)?;
                 self.index.add(&new);
                 self.positions
                     .insert(new.id.clone(), self.interpretations.len());
@@ -190,7 +204,7 @@ impl State {
                 if new.members.len() < 2 {
                     return Err(Invalid::TooFewMembers(new.id));
                 }
-                self.claim_id(&new.id)?;
+                self.claim_id(&new.id, location)?;
                 for member in &new.members {
                     self.index
                         .used_by(member, Use::Alternatives(new.id.clone()));
@@ -210,20 +224,23 @@ impl State {
                 let place = Use::Release(self.releases.len());
                 self.index.used_by(&release.alternatives, place);
                 self.releases.push(release);
+                self.release_locations.push(location);
             }
             Record::Decision(decision) => {
                 self.check_decision(&decision)?;
                 let place = Use::Decision(self.decisions.len());
                 self.index.used_by(&decision.about, place);
                 self.decisions.push(decision);
+                self.decision_locations.push(location);
             }
         }
         Ok(())
     }
 
-    fn claim_id(&mut self, id: &Id) -> Result<(), Invalid> {
+    fn claim_id(&mut self, id: &Id, location: RecordLocation) -> Result<(), Invalid> {
         text(id.as_str(), "id")?;
-        if self.ids.insert(id.clone()) {
+        if let std::collections::btree_map::Entry::Vacant(slot) = self.locations.entry(id.clone()) {
+            slot.insert(location);
             Ok(())
         } else {
             Err(Invalid::Duplicate(id.clone()))
@@ -512,7 +529,19 @@ impl State {
 
     /// Whether a record with this id exists.
     pub fn contains(&self, id: &Id) -> bool {
-        self.ids.contains(id)
+        self.locations.contains_key(id)
+    }
+
+    pub(crate) fn recorded_at(&self, id: &Id) -> RecordLocation {
+        self.locations[id]
+    }
+
+    pub(crate) fn decision_location(&self, index: usize) -> RecordLocation {
+        self.decision_locations[index]
+    }
+
+    pub(crate) fn release_location(&self, index: usize) -> RecordLocation {
+        self.release_locations[index]
     }
 
     pub fn has_context(&self, id: &Id) -> bool {

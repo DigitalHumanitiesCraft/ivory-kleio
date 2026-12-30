@@ -389,9 +389,7 @@ impl Session {
                 let current = if commit.revision == self.revision() {
                     self.store.state()
                 } else {
-                    for record in &commit.records {
-                        state.apply(record.clone()).expect("confirmed record");
-                    }
+                    commit.replay(&mut state);
                     &state
                 };
                 events.push(Self::update(

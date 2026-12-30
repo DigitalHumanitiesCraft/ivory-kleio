@@ -8,7 +8,7 @@ use crate::codec::Names;
 use crate::log::{self, Disk, Frame, Log};
 use crate::record::Record;
 use crate::script;
-use crate::state::{Invalid, State};
+use crate::state::{Invalid, RecordLocation, State};
 
 /// Records added together. Revisions count from 1; revision 0 is empty.
 #[derive(Clone, Debug, PartialEq)]
@@ -132,10 +132,11 @@ impl Store {
         let decoded = self.names.decode(frame.body, frame.names, frame.records);
         let (note, records, names) = decoded?;
         // If a record is refused, the whole store is given up, so no copy is needed.
-        apply(&mut self.state, &records).map_err(|error| error.to_string())?;
+        let revision = self.revision() + 1;
+        apply(&mut self.state, revision, &records).map_err(|error| error.to_string())?;
         self.names.add(names);
         self.commits.push(Commit {
-            revision: self.revision() + 1,
+            revision,
             note,
             records,
         });
@@ -160,9 +161,9 @@ impl Store {
     }
 
     fn store(&mut self, note: &str, records: &[Record]) -> Result<usize, StoreError> {
-        apply(&mut self.state, records)?;
-        script::check_notation(note, records)?;
         let revision = self.revision() + 1;
+        apply(&mut self.state, revision, records)?;
+        script::check_notation(note, records)?;
         if let Some(log) = &mut self.log {
             let body = self.names.encode(note, records);
             log.append(Frame {
@@ -201,21 +202,25 @@ impl Store {
 
 fn built(commits: &[Commit]) -> State {
     let mut state = State::default();
-    for record in commits.iter().flat_map(|commit| &commit.records) {
-        state
-            .apply(record.clone())
-            .expect("committed records were checked");
+    for commit in commits {
+        commit.replay(&mut state);
     }
     state
 }
 
-fn apply(state: &mut State, records: &[Record]) -> Result<(), StoreError> {
+impl Commit {
+    pub(crate) fn replay(&self, state: &mut State) {
+        apply(state, self.revision, &self.records).expect("committed records were checked");
+    }
+}
+
+fn apply(state: &mut State, revision: usize, records: &[Record]) -> Result<(), StoreError> {
     if records.is_empty() {
         return Err(StoreError::EmptyCommit);
     }
     for (position, record) in records.iter().enumerate() {
         state
-            .apply(record.clone())
+            .apply(record.clone(), RecordLocation { revision, position })
             .map_err(|reason| StoreError::Rejected { position, reason })?;
     }
     Ok(())

@@ -33,7 +33,7 @@ The machine interpretation `Read.NAME.2` asserts membership and exposes each non
 
 | Command | Meaning |
 |---|---|
-| `ivory traces DB [--at N]` | One JSON line per source occurrence in commit order, even after every identification has been withdrawn. |
+| `ivory traces DB [--at N]` | One JSON line per source occurrence with its `revision` and zero-based `position` in commit order, even after every identification has been withdrawn. |
 | `ivory ask DB QUESTION --json [--by AGENT]` | A report under the same options as a text query. The declared requester must exist at the revision. Omit it for an unknown requester. The perspective selected by `--as` is independent. |
 | `ivory reproduce DB REPORT` | Read a saved JSON answer or query refusal, repeat its request and check every field. A different version, changed evidence or different effort can fail this strict check. |
 | `ivory append DB SCRIPT --at N` | Add one commit to the current revision N. Refuse stale input, questions or multiple commits. |
@@ -76,7 +76,9 @@ In the workshop example below, the first answer uses claims 0 and 1 of `Calendar
 
 Version 5 records `contradiction_evidence` whenever an evaluated combination is excluded by a contradiction. Each entry gives the `combination`, its `grounds`, the `kind` of conflict and a `witness`. An empty combination means that no choice was needed. Follow the claim positions and any `qualified_by` entries as for a finding. The kinds are `denial`, `not_applicable`, `single_value` and `identity`. A single set in `contradictions` can occur in several entries. For example, two [alternative calculations](../tests/contradictions.rs) yield 6 by adding 3 to 3 or multiplying 3 by 2. A claim denying 6 excludes both combinations.
 
-In a revision comparison, `changes.witnesses` includes the evidence for subtotals and excluded combinations. A change of derivation can leave the sets in `contradictions` unchanged. A different reported statement can support the same amount under the same interpretation. Reproduction checks every original field. Version 1 predates witnesses. Version 2 uses its original choice of claim positions across rule rounds and omits calculations. Since version 3 the first witness for unchanged grounds survives. Versions 1 to 3 omit the separate subtotal evidence. Versions 1 to 4 omit the separate evidence for contradictions. A corrected answer can still cause an older report to fail reproduction.
+Version 6 adds `recorded_at` to each record in the evidence. In the [correction example](../tests/recording.rs), the question at revision 4 cites `Correction` at revision 3, position 2. Open the third commit and count records from zero. The first claim of that interpretation is `["Correction", 0]`. The claim index counts within the interpretation. The record position counts within the commit, including records omitted from the answer.
+
+In a revision comparison, `changes.witnesses` includes the evidence for subtotals and excluded combinations. A change of derivation can leave the sets in `contradictions` unchanged. A different reported statement can support the same amount under the same interpretation. Reproduction checks every original field. Version 1 predates witnesses. Version 2 uses its original choice of claim positions across rule rounds and omits calculations. Since version 3 the first witness for unchanged grounds survives. Versions 1 to 3 omit the separate subtotal evidence. Versions 1 to 4 omit the separate evidence for contradictions. For versions 1 to 5 the program removes recording locations from the fresh result before comparison. The saved report stays intact. A corrected answer can still cause an older report to fail reproduction.
 
 ## Keep questions open
 

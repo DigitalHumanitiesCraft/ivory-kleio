@@ -188,6 +188,8 @@ commit "readings"
         .collect();
     assert_eq!(rows.len(), 2);
     assert_ne!(rows[0]["id"], rows[1]["id"]);
+    assert_eq!(rows[0]["position"], 3);
+    assert_eq!(rows[1]["position"], 4);
     assert_eq!(rows[0]["content"], "1520a");
     assert_eq!(rows[0]["content"], rows[1]["content"]);
     let question = "find ?r where I.1 candidate ?r";
@@ -195,6 +197,10 @@ commit "readings"
     let answer: serde_json::Value = serde_json::from_str(&before).unwrap();
     assert_eq!(answer["revision"], 1);
     assert_eq!(answer["traces"]["I.1"]["content"], "1520a");
+    assert_eq!(
+        answer["traces"]["I.1"]["recorded_at"]["position"],
+        rows[0]["position"]
+    );
     assert_eq!(
         answer["outcomes"][0]["findings"].as_array().unwrap().len(),
         2

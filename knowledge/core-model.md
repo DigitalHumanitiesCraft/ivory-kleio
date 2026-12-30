@@ -39,6 +39,8 @@ The [register comparison](interpretation-result.md#occurrence-identity) illustra
 
 The [record definitions](../src/record.rs) give a trace a source, locator, kind and content. Two interpretations can cite that trace under separate identifiers with their own agents and grounds. A trace has no separate field for the act that produced its wording. Each interpretation groups claims that stand or fall together. The [native check](journal.md#2026-12-30-native-revision-and-evidence) separates the machine reading of a row from each candidate link. Withdrawal of a link leaves the row and its reading available. The program can compare findings for a particular question. Judging which distinctions are historically significant remains a scholarly task.
 
+The [test](../tests/recording.rs) applies the [hypothetical correction](interpretation-result.md#correction-without-retrospective-adoption) to a synthetic entry for 1705. A machine reads 4. An editor adopts that reading. A correction dated earlier enters the database later and cites both the same region and a wider image. The open view now gives 14. The editor's view still gives 4 until the editor adopts the correction. The order of these acts in the [recorded history](specification.md#recording-order-in-the-evidence) can be checked independently of the dates supplied by their authors.
+
 ### Proposed mapping
 
 The following mapping applies the principle to the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).

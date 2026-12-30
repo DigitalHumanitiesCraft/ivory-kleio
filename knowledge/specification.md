@@ -45,15 +45,15 @@ The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rul
 
 | ID | State | What the prototype does and lacks |
 |---|---|---|
-| H01 | Met | Source, trace and interpretation are separate records. The [ledger case](core-model.md#what-can-be-disputed-independently) still puts the proposed transcription in the trace. It does not test independent revision of image location and transcription. |
+| H01 | Met | Source, trace and interpretation are separate records. In the [correction test](../tests/recording.rs) both readings cite the same digit region. The [ledger case](core-model.md#what-can-be-disputed-independently) still puts the proposed transcription in the trace. |
 | H02 | Partly | Ranges, alternatives, denial and reasons for absence are distinct. Vagueness and grades of certainty are not covered. |
 | H03 | Met for recorded contexts | Units, styles of dating and standpoints limit statements and conversions. The validity of a statement has no time span of its own. |
 | H04 | Met | Several interpretations cite one trace and are evaluated separately |
 | H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
 | H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
 | H07 | Partly | A [session](notation.md#keep-questions-open) lists changes to registered questions. A [checkpoint](notation.md#resume-questions-after-closing-the-database) restores these questions and follows each intervening revision. Questions outside the saved set are beyond this check. |
-| H08 | Partly | Repeat a saved question at its revision with its perspective and exclusions. [Derivation witnesses](notation.md#follow-a-derivation) identify claims, operands, intermediate results, sums, subtotals and reasons for excluding contradictory combinations. Some intermediate variable bindings remain implicit. The package version cannot distinguish every build. |
-| H09 | Partly | Machine and human authorship, declared requester, grounds and decisions are distinct. Model invocation details are missing. |
+| H08 | Partly | Repeat a saved question at its revision with its perspective and exclusions. [Derivation witnesses](notation.md#follow-a-derivation) identify claims, operands, intermediate results, sums, subtotals and reasons for excluding contradictory combinations. Each cited record has a [location in the confirmed history](#recording-order-in-the-evidence). Some intermediate variable bindings remain implicit. The package version cannot distinguish every build. |
+| H09 | Partly | Machine and human authorship, declared requester, grounds and decisions are distinct. An earlier annotation can enter the database after a later decision. Recording order gives neither a timestamp nor model invocation details. |
 | H10 | Open | Doubts are recorded as alternatives, ranges or grounds. Nothing says whether they come from an extraction or from the source. |
 | H11 | Partly | The [commands](notation.md#inspect-and-revise-a-result) support JSON questions, refusals and comparisons. Cross-harness evaluation and restricted writes remain open under [M5](agent-interface-specification.md). |
 
@@ -94,6 +94,12 @@ When a completeness claim supports a denial and a recorded range makes the oppos
 For each combination excluded by a contradiction, identify the combination, the reported set of interpretations, the kind of conflict and one derivation. Include the actual claim positions, reported inputs, calculations and qualifications. If removing an interpretation leaves a smaller contradiction, retain the witness for the surviving contradiction. A shared set of interpretations can exclude several combinations. Compare their witnesses independently of enumeration order, including a change of input under the same interpretation IDs. Include an interpretation that makes two scopes meet when the contradiction depends on that overlap. Without it the two separate values may both stand. Replay earlier reports against their original fields. A corrected set of conflicting interpretations must fail equality with a report that omitted a prerequisite.
 
 Keep the disjointness constraints of the evaluated combination in force when reducing its explanation. A denial that becomes derivable only by dropping such a constraint cannot explain the original exclusion. For a single-valued property, check all named values in a shared narrower scope for established differences even when the name in the narrower claim remains unidentified. A count requiring a joint scope cannot combine entries from disjoint scopes. Its failure supplies no number for a rule or contradiction.
+
+### Recording order in the evidence
+
+Locate every record shown in an answer at its original commit and position within that commit. Count revisions from one and positions from zero. Keep the revision of the question, the time described, the stated date of an interpretation or decision and its recording order distinct. Repeated decisions and releases remain separate even if their contents coincide. A later correction can cite the same source location without inheriting adoption of the earlier reading.
+
+Use only the confirmed history. Check the same locations after rejection of an edit, reopening, recovery of registered questions, historical replay and reloading the export. A report that names an incorrect location must fail strict reproduction. A report issued before these locations were available can establish only the fields it recorded.
 
 ### Questions kept across revisions
 

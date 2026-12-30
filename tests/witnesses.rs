@@ -33,7 +33,7 @@ commit "Readings""#
         .unwrap()
     };
     let result = ask(false);
-    assert_eq!(result["version"], 5);
+    assert_eq!(result["version"], 6);
     assert_eq!(result["outcomes"], ask(true)["outcomes"]);
     reproduce(&store, &result).unwrap();
     let mut changed = result.clone();
@@ -54,24 +54,13 @@ claim Second by A assumed because "Two"
 choice Two by A one of First, Second because "Exclusive"
 commit "readings""#;
     script::parse(source).unwrap().store(&mut store).unwrap();
-    let mut saved = query(
-        &store,
-        1,
-        &Perspective::Open,
-        &BTreeSet::new(),
-        "whether a p b",
-        false,
-        None,
-    )
-    .unwrap();
-    saved["version"] = json!(1);
-    assert!(reproduce(&store, &saved).is_err());
-    let f = &mut saved["outcomes"][0]["findings"][0];
-    f.as_object_mut().unwrap().remove("witnesses");
-    for branch in f["by_combination"].as_array_mut().unwrap() {
-        branch.as_object_mut().unwrap().remove("witnesses");
-    }
+    let mut saved: Value =
+        serde_json::from_str(include_str!("fixtures/alternatives-v1.json")).unwrap();
+    assert_eq!(saved["version"], 1);
     reproduce(&store, &saved).unwrap();
+    let mut changed = saved.clone();
+    changed["outcomes"][0]["findings"][0]["witnesses"] = json!([]);
+    assert!(reproduce(&store, &changed).is_err());
     saved["outcomes"][0]["findings"][0]["by_combination"][0]["grounds"] = json!([["Second"]]);
     assert!(reproduce(&store, &saved).is_err());
 }
