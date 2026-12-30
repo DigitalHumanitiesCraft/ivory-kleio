@@ -46,6 +46,35 @@ pub(crate) struct Selection {
 }
 
 impl Selection {
+    /// Repeat only the indexed search for an evidence report. Candidates include
+    /// records that were inspected but did not contribute to any finding.
+    pub(crate) fn candidates(
+        view: &View,
+        question: &Question,
+    ) -> (Standing, BTreeSet<Id>, BTreeSet<Id>, bool) {
+        let limit = worthwhile(view.state().interpretations().count());
+        let mut search = Search::new(view, limit);
+        search.ask(&question.conditions);
+        let rules = search
+            .accepted
+            .iter()
+            .filter(|id| {
+                search
+                    .interpretation(id)
+                    .claims
+                    .iter()
+                    .any(|claim| matches!(claim, Claim::Rule(_)))
+            })
+            .cloned()
+            .collect();
+        (
+            search.standing,
+            search.reported,
+            rules,
+            search.steps > limit,
+        )
+    }
+
     pub fn everything(view: &View) -> Self {
         let whole = view.whole();
         Self {

@@ -37,7 +37,7 @@ The [register comparison](interpretation-result.md#occurrence-identity) illustra
 
 ### Present prototype
 
-The [record definitions](../src/record.rs) give a trace a source, locator, kind and content. Two interpretations can cite that trace under separate identifiers with their own agents and grounds. A trace has no separate field for the act that produced its wording. Each interpretation groups claims that stand or fall together. The [corpus check](journal.md#2026-12-30-reference-revision-check) exercised a separate representation in memory. It leaves end-to-end verification in the native kernel open.
+The [record definitions](../src/record.rs) give a trace a source, locator, kind and content. Two interpretations can cite that trace under separate identifiers with their own agents and grounds. A trace has no separate field for the act that produced its wording. Each interpretation groups claims that stand or fall together. The [native check](journal.md#2026-12-30-native-revision-and-evidence) separates the machine reading of a row from each candidate link. Withdrawal of a link leaves the row and its reading available. The program can compare findings for a particular question. Judging which distinctions are historically significant remains a scholarly task.
 
 ### Proposed mapping
 
@@ -112,7 +112,7 @@ A dispute affects an answer if what the answer rests on leads to a disputed fact
 |---|---|
 | Finding | A value with every separate set of interpretations that leads to it, up to a limit. Certain, possible or denied under the named alternatives. |
 | Relevant interpretations | Everything that can influence the answer, including what might contradict its grounds. The command line does not list them. |
-| Outcome | Findings that follow under the same alternatives. Alternatives that make no difference are not named. |
+| Outcome | Findings that follow under the same alternatives. The text abbreviates agreement. The [report](notation.md#inspect-and-revise-a-result) distinguishes the grounds under each combination. |
 | Contradiction | Interpretations that cannot hold together and thereby exclude a combination |
 | Gap | Why a comparison, a calculation or a denial could not be made: an unknown style of dating, different units, a missing value, two names that might belong to one thing |
 | Nothing | The database holds no answer. This says nothing about the past. |

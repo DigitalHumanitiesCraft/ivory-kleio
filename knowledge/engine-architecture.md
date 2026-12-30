@@ -129,7 +129,7 @@ On the command line, `claims` finds statements by name, property and value, and 
 
 ## Selection
 
-Before evaluation the engine collects every interpretation that can affect the question. The evaluation then runs on them as it would on the whole collection. The Rust function returns the interpretations that mattered with the answer, while the command line only shows their number with `--effort`. The search in [select.rs](../src/select.rs) follows the rules backwards from the question and knows things, texts and units only. It takes every number for any other one of the same unit, ignores contexts, and lets every comparison hold or fail.
+Before evaluation the engine collects every interpretation that can affect the question. The evaluation then runs on them as it would on the whole collection. The Rust function and the [JSON report](notation.md#inspect-and-revise-a-result) return the interpretations that mattered. The text option `--effort` counts them. The search in [select.rs](../src/select.rs) follows the rules backwards from the question and knows things, texts and units only. It takes every number for any other one of the same unit, ignores contexts, and lets every comparison hold or fail.
 
 It distinguishes two ways of taking an interpretation in.
 

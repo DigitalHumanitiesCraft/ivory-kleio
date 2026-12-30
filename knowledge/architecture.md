@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-27
+updated: 2026-12-30
 related: [engine-architecture, agent-interface-specification, specification, temporal-specification, research-methodology, testing]
 ---
 
@@ -31,7 +31,8 @@ This document describes the code as it is. The Rust library contains a prototype
 | Query notation | Records and questions as text | Prototype |
 | Indexes and selection | Finding records and collecting what can affect a question | Prototype |
 | Changes and one pass | Keeping answers valid after a commit, and evaluating all readings at once | Proposed in [Engine architecture](engine-architecture.md) |
-| Agent interface | JSON, a guide and a protected mode for harnesses that already exist | Proposed in [Agent interface](agent-interface-specification.md) |
+| Evidence and revision | Inspect a saved answer, repeat a question or compare revisions | [Native commands](notation.md#inspect-and-revise-a-result) |
+| Agent interface | Guide, protected mode and evaluation with existing harnesses | Proposed in [Agent interface](agent-interface-specification.md) |
 | Agent harness of the project | Context selection, workflow state and recorded feedback beyond what existing harnesses offer | Idea, decided after experience with the interface |
 | LLM | Candidate interpretations, query plans and explanations | Proposed integration |
 | Research interface | Source inspection, alternatives and scholarly decisions | Proposed |
@@ -61,6 +62,8 @@ Invalid input, unsupported or undefined operations, absent evidence and valid re
 | `evaluate` | What follows from interpretations taken to hold, with reasons and contradictions |
 | `select` | Collects what can affect a question with the help of the indexes |
 | `answer` | What matters for a question, the combinations of alternatives, and their summary |
+| `evidence` | Resolve reported grounds to their records, preserve the request and compare a saved report with a fresh evaluation |
+| `revision` | Check an append against the open revision and compare two answers in the same perspective |
 | `extent`, `calendar`, `value` | Sets of possible numbers, day numbers and values |
 | `text`, `script` | The notation, and files with records, questions and expected answers |
 
@@ -109,6 +112,8 @@ Shared Astro components and a custom stylesheet implement the specification layo
 | `src/` | Rust kernel prototype and temporal reference model |
 | `src/bin/ivory.rs` | Command line of the prototype |
 | `examples/measure.rs` | Large invented collections, how long they take and how much of them is selected |
+| `scripts/csv_to_ivory.py` | Prepare one delivery for the native loader using Python's standard library |
+| `scripts/check_csv_reader.py`, `scripts/check_regesta.py` | Check the converter on synthetic boundary cases and both complete local exports |
 | `scripts/planted_faults.py` | Puts faults into copies of the code and checks that a test notices them |
 | `cases/` | Records, questions and expected answers in the notation |
 | `src/bin/ivory-temporal.rs` | File-based save, reopen and query program |

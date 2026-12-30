@@ -71,6 +71,14 @@ impl<'a> View<'a> {
         self.state
     }
 
+    pub(crate) fn perspective(&self) -> &Perspective {
+        &self.perspective
+    }
+
+    pub(crate) fn set_aside(&self) -> &BTreeSet<Id> {
+        &self.set_aside
+    }
+
     fn viewer(&self) -> Option<&Id> {
         match &self.perspective {
             Perspective::Open => None,
@@ -128,6 +136,10 @@ impl<'a> View<'a> {
 }
 
 impl Standing {
+    pub(crate) fn exclusions(&self) -> &BTreeMap<Id, Unusable> {
+        &self.unusable
+    }
+
     /// Decides about these interpretations and about all on which that depends.
     /// Returns those that are new.
     pub(crate) fn decide<'b>(

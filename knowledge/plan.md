@@ -38,6 +38,10 @@ Use the full historical corpus for each comparison. State which records the ques
 
 ## Target state
 
+The owner commissioned implementation, tests and evaluation on 2026-12-30. The product goal is an independent native database in which historians can describe a complete collection, reconstruct relationships under competing interpretations, test hypotheses and revise their consequences. The model, storage, processing and questions must preserve the evidence needed to retrace each result to sources, readings, assumptions, operations and responsible agents.
+
+Assess this goal through the [complete delivery](testing.md#complete-delivery), the [kernel tests](testing.md#prototype-acceptance) and a separate scholarly assessment. A repeatable computation can still answer the wrong historical question. For each research task, reviewers should identify the intended source units, specify which conclusions and grounds may change, inspect the reported evidence and explain any divergence. Record missing evidence and silent errors separately from explicit refusals. [Agent evaluation](agent-interface-specification.md#evaluation) measures translation independently.
+
 The first native prototype is finished when
 
 1. SQLite is gone, and every simulated crash and every changed byte leads to all confirmed commits or to a clear message,
@@ -141,6 +145,8 @@ Exit condition. The measurement and the decision are in the journal.
 |---|---|---|
 | M0 to M3 | completed | 2026-12-27, [recorded checks](journal.md#2026-12-27-indexes-and-selection) and [M3 evidence limit](engine-architecture.md#what-is-known-and-what-may-differ) |
 | M4 to M8 | pending | Proposed on 2026-12-27 |
+
+The [native delivery run](journal.md#2026-12-30-native-revision-and-evidence) tests revision by reevaluating a given question. M4 additionally requires selective reuse of earlier work. The CLI reports cover parts of M5. The harness comparison and human review in M6 remain outstanding.
 
 ## Work beside the engine
 

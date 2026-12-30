@@ -23,12 +23,12 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- The [core principle](specification.md#adr-08-occurrence-content-and-reference) is settled. Its [proposed representation](interpretation-result.md#proposed-representation-of-reference) and *AI Agency* remain proposals. The [corpus check](#2026-12-30-reference-revision-check) leaves verification of revision behaviour in the native kernel open.
+- The [core principle](specification.md#adr-08-occurrence-content-and-reference) is settled. Its [proposed representation](interpretation-result.md#proposed-representation-of-reference) and *AI Agency* remain proposals. The [native check](#2026-12-30-native-revision-and-evidence) leaves the historical reference of the ambiguous entries open.
 - The [human review](plan.md#proposed-review-of-the-stagville-page) is prepared for M6. When work begins, mark the [Q2 and Q5 limits](../research-artefacts/cases/stagville-currency.md#executable-case) in the case file.
 - The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - Complete the [inventory](../research-artefacts/corpus.csv) for works cited only in the [December review](../research-artefacts/reading-notes/initial-source-record.md#model-review). Check the 2020 Appendix II formulae against images and read the separate 1993 tutorial.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
-- Both conditions for giving up the selection need the owner's judgement, as the entry on indexes and selection explains. A realistic collection to judge the first one by is missing until M6.
+- The criteria for giving up selection need the owner's judgement. The register comparison includes a broad query over a complete delivery. Typical research tasks and evidence about repeated use are still missing.
 - Whoever has released alternatives for their own view cannot be bound by them again. The owner decides whether a later adoption should do that.
 - The evaluation itself is slow where very many claims meet, and the selection does not help there. Examples are a count over thousands of things, a rule that identifies everyone of the same surname, and thousands of alternatives that overlap in a chain. This belongs to M8.
 - `log` receives an error type of its own when `script` is divided in M5.
@@ -42,6 +42,27 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [core model](core-model.md) and cases still await scholarly review.
 
 ## Entries
+
+### 2026-12-30 Native revision and evidence
+
+The owner commissioned implementation, testing and evaluation against the [product goal](plan.md#target-state). The [commands](notation.md#inspect-and-revise-a-result) now expose the original occurrences, append one checked revision, compare questions and reproduce saved reports. The CSV reader prepares a native script. The Rust kernel stores the records and evaluates the questions.
+
+The [complete delivery check](testing.md#complete-delivery) used the same two [pinned exports](#2026-12-30-regesta-and-register) as the earlier in-memory comparison. The first revision occupied 61,534,208 bytes. All 41,348 decoded rows and their addresses matched. Both evaluation paths returned the expected 37,778 pairs and their displayed grounds. All 37 regesta without an incoming candidate remained present. The [counterfactual views](#2026-12-30-reference-revision-check) gave the expected surviving pairs. Withdrawing all links removed the target-derived citation for I.4966 while the register reading remained. The trace output was byte-identical. Revision 1 reproduced the original list. File verification and reloading the export preserved all records.
+
+In a separate copy of the complete database the editor withdrew just `Link.I.4966.R.1830`. The two questions below illustrate [question-relative content](specification.md#adr-07-occurrences-and-new-content).
+
+| Question | Before | After |
+|---|---|---|
+| `find ?x where I.4966 candidate ?r, ?r field_locality_string ?x` | Città di Castello via both regesta | Same answer via R.1831 alone |
+| `find ?x where I.4966 candidate ?r, ?r field_date_string ?x` | `1165 November` and `1165 November -` | Only `1165 November -` |
+
+These are strings in an editorial export. The result establishes neither two historical dates nor a place of action. The two paths share the same register occurrence. A surviving path need not be an independent witness.
+
+On the initial database the locality query selected 5 of 79,126 interpretations. Both JSON reports reproduced and agreed on every field except evaluation mode and effort. Separate invocations took 3.33 seconds with selection and 7.34 seconds over the whole collection. For all candidate pairs the respective observations were 27.89 and 10.98 seconds. These single runs include reopening, index construction and output, with other checks running at the same time. They justify measuring narrow and broad queries separately. They do not establish a general speed ratio.
+
+The report tests exposed lost grounds on agreement, omitted calculations in rule heads, incomplete references to reported speech and comparisons of truncated lists. The revised tests check these cases and distinguish a change of choice records from a change of combinations. The [M3 limit](engine-architecture.md#what-is-known-and-what-may-differ) remains open. The reported operations describe expressions. A full history of model calls and authenticated attribution remain outside this check.
+
+Rust 1.98.1 on Ubuntu under WSL passed formatting, Clippy, 172 tests, documentation tests and the temporal round trip. The catalogue reproduced 467 answers and two refusals after JSON serialisation. The planted fault run detected 51 of 51 faults. The four additions also failed as expected after binding report creation to a stored revision. Python 3.12.3 ran the local checks. The converter kept distinct copies with identical bytes and refused malformed replacements without changing the prior output. Ruff and the website checks passed. The hosted workflow and native Windows execution of the Rust program were not observed.
 
 ### 2026-12-30 Reference revision check
 

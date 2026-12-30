@@ -73,6 +73,10 @@ impl Reasons {
         &self.ways
     }
 
+    pub(crate) fn truncated(&self) -> bool {
+        self.cut
+    }
+
     fn first(&self) -> &Support {
         &self.ways[0]
     }

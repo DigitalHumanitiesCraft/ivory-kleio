@@ -154,6 +154,182 @@ fn a_wrong_answer_fails_the_check() {
 }
 
 #[test]
+fn rejected_targets_leave_the_original_occurrences_and_earlier_answers() {
+    // Synthetic edge case based on the ambiguous register citation. Positions, not
+    // the repeated citation or its present targets, distinguish the occurrences.
+    let dir = tempdir().unwrap();
+    let db = dir.path().join("corpus");
+    let db = db.to_str().unwrap();
+    let input = dir.path().join("records");
+    let input = input.to_str().unwrap();
+    std::fs::write(
+        input,
+        r#"on 2026-12-30
+agent reader machine "Register reader"
+agent editor person "Test editor"
+source I synthetic "Index"
+  I.1 "row 1" wording "1520a"
+  I.2 "row 2" wording "1520a"
+claim reading by reader from I.1 because "Transcribed number"
+  I.1 citation "1520a"
+claim first by reader given reading because "First possible match"
+  I.1 candidate R1
+claim second by reader given reading because "Second possible match"
+  I.1 candidate R2
+commit "readings"
+"#,
+    )
+    .unwrap();
+    text(&["load", input, db]);
+    let traces = text(&["traces", db]);
+    let rows: Vec<serde_json::Value> = traces
+        .lines()
+        .map(|s| serde_json::from_str(s).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 2);
+    assert_ne!(rows[0]["id"], rows[1]["id"]);
+    assert_eq!(rows[0]["content"], "1520a");
+    assert_eq!(rows[0]["content"], rows[1]["content"]);
+    let question = "find ?r where I.1 candidate ?r";
+    let before = text(&["ask", db, question, "--json"]);
+    let answer: serde_json::Value = serde_json::from_str(&before).unwrap();
+    assert_eq!(answer["revision"], 1);
+    assert_eq!(answer["traces"]["I.1"]["content"], "1520a");
+    assert_eq!(
+        answer["outcomes"][0]["findings"].as_array().unwrap().len(),
+        2
+    );
+    std::fs::write(
+        input,
+        r#"on 2026-12-30
+withdraw first by editor because "Unresolved"
+withdraw second by editor because "Unresolved"
+commit "No accepted assignment"
+"#,
+    )
+    .unwrap();
+    let append = ["append", db, input, "--at", "1"];
+    text(&append);
+    assert!(!run(&append).status.success());
+    assert_eq!(text(&["traces", db]), traces);
+    assert_eq!(text(&["ask", db, question, "--at", "1", "--json"]), before);
+    assert!(text(&["ask", db, question]).contains("nothing"));
+    let diff: serde_json::Value =
+        serde_json::from_str(&text(&["compare", db, "1", "2", question])).unwrap();
+    assert_eq!(diff["changes"]["findings"], true);
+    assert!(text(&["ask", db, "find ?n where I.1 citation ?n"]).contains("1520a"));
+    assert!(text(&["verify", db]).contains("intact"));
+}
+
+#[test]
+fn agreement_retains_the_grounds_of_each_exclusive_reading() {
+    let dir = tempdir().unwrap();
+    let db = dir.path().join("corpus");
+    let db = db.to_str().unwrap();
+    let input = dir.path().join("script");
+    std::fs::write(
+        &input,
+        r#"on 2026-12-30
+agent reader person "Editor"
+source I synthetic "Index"
+  t "entry" wording "ambiguous citation"
+claim First by reader from t because "Candidate one"
+  x points_to r1
+  x mentioned yes
+claim Second by reader from t because "Candidate two"
+  x points_to r2
+  x mentioned yes
+choice Target by reader one of First, Second because "One target"
+commit "readings"
+"#,
+    )
+    .unwrap();
+    text(&["load", input.to_str().unwrap(), db]);
+    let answer: serde_json::Value =
+        serde_json::from_str(&text(&["ask", db, "whether x mentioned yes", "--json"])).unwrap();
+    let outcome = &answer["outcomes"][0];
+    assert_eq!(outcome["combinations"].as_array().unwrap().len(), 2);
+    for (index, id) in ["First", "Second"].iter().enumerate() {
+        assert_eq!(outcome["combinations"][index][0]["member"], *id);
+        assert_eq!(
+            outcome["findings"][0]["by_combination"][index]["grounds"],
+            serde_json::json!([[id]])
+        );
+    }
+}
+
+#[test]
+fn json_refusal_preserves_the_request_and_is_not_an_empty_answer() {
+    let folder = tempdir().unwrap();
+    let file = folder.path().join("db");
+    let file = file.to_str().unwrap();
+    text(&["load", &case(), file]);
+    for (question, kind) in [
+        ("whether nobody died ?x", "unknown_name"),
+        ("find ?x", "syntax"),
+    ] {
+        let output = run(&["ask", file, question, "--json", "--at", "1"]);
+        assert_eq!(output.status.code(), Some(2));
+        let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["question"], question);
+        assert_eq!(report["revision"], 1);
+        assert_eq!(report["refusal"]["kind"], kind);
+        assert!(report.get("outcomes").is_none());
+    }
+}
+
+#[test]
+fn repeats_the_actual_question_view_and_grounds_after_later_changes() {
+    let dir = tempdir().unwrap();
+    let file = dir.path().join("db");
+    let db = file.to_str().unwrap();
+    text(&["load", &case(), db]);
+    let path = dir.path().join("answer.json");
+    let repeat = ["reproduce", db, path.to_str().unwrap()];
+    let q = "find ?when where johann_meier died ?when";
+    let response = text(&[
+        "ask",
+        db,
+        q,
+        "--at",
+        "1",
+        "--json",
+        "--by",
+        "ScholarA",
+        "--everything",
+    ]);
+    let mut report: serde_json::Value = serde_json::from_str(&response).unwrap();
+    assert_eq!(report["requested_by"], "ScholarA");
+    assert_eq!(report["agents"]["ScholarA"]["kind"], "person");
+    assert_eq!(report["view"]["kind"], "open");
+    assert_eq!(report["engine"]["version"], env!("CARGO_PKG_VERSION"));
+    std::fs::write(&path, &response).unwrap();
+    assert!(text(&repeat).contains("reproduced"));
+    report["interpretations"]["Death1702"]["grounds"] = "Other".into();
+    std::fs::write(&path, report.to_string()).unwrap();
+    assert!(!run(&repeat).status.success());
+    assert!(
+        !run(&["ask", db, q, "--by", "unknown", "--json"])
+            .status
+            .success()
+    );
+    for query in [q, "whether nobody died ?x"] {
+        let output = run(&[
+            "ask",
+            db,
+            query,
+            "--json",
+            "--as",
+            "ScholarB",
+            "--without",
+            "Death1702",
+        ]);
+        std::fs::write(&path, output.stdout).unwrap();
+        assert!(text(&repeat).contains("reproduced"));
+    }
+}
+
+#[test]
 fn wrong_calls_fail_with_a_message() {
     let folder = tempdir().unwrap();
     let file = folder.path().join("db");

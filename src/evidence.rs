@@ -1,0 +1,531 @@
+//! Machine-readable evidence for an answer. Each grouped finding retains
+//! the grounds of each combination and their summary across combinations.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde_json::{Value, json};
+
+use crate::answer::{Answer, Outcome, Pick, Question, ask, ask_everything};
+use crate::evaluate::Gap;
+use crate::extent::Holds;
+use crate::index::Use;
+use crate::record::*;
+use crate::select::Selection;
+use crate::store::Store;
+use crate::text::{
+    parse_question, show, show_answer, show_claim, show_found, show_gap, show_statement,
+};
+use crate::value::Value as Datum;
+use crate::view::{Perspective, Unusable, View};
+
+// Broad searches can inspect a whole register. Bound only supplementary search
+// context, never the evaluator's findings, grounds or named interpretations.
+const MAX_CANDIDATES: usize = 64;
+
+fn ids(set: &BTreeSet<Id>) -> Vec<&str> {
+    set.iter().map(Id::as_str).collect()
+}
+
+fn combinations(choices: &[BTreeSet<Pick>]) -> Vec<Vec<Value>> {
+    choices
+        .iter()
+        .map(|picks| {
+            picks
+                .iter()
+                .map(|pick| match pick {
+                    Pick::Member(id) => json!({"member":id.as_str()}),
+                    Pick::Neither(set) => json!({"neither":ids(set)}),
+                })
+                .collect()
+        })
+        .collect()
+}
+
+fn gap(reason: &Gap) -> Value {
+    let mut details = match reason {
+        Gap::StyleOfDating(style) => json!({"kind":"style_of_dating","style":style.as_str()}),
+        Gap::NoSuchDate(date) => json!({"kind":"no_such_date","date":show(date)}),
+        Gap::Incomparable(a, b) => json!({"kind":"incomparable","values":[show(a),show(b)]}),
+        Gap::Incalculable(a, b) => json!({"kind":"incalculable","values":[show(a),show(b)]}),
+        Gap::IncompatibleUnits(units) => json!({
+            "kind":"incompatible_units",
+            "units":units.iter().map(|id| id.as_ref().map(Id::as_str)).collect::<Vec<_>>(),
+        }),
+        Gap::NothingFound => json!({"kind":"nothing_found"}),
+        Gap::PossiblySame(a, b) => json!({"kind":"possibly_same","items":[a.as_str(),b.as_str()]}),
+        Gap::PossiblyIncluded(id) => json!({"kind":"possibly_included","item":id.as_str()}),
+        Gap::Incomplete { sum, missing } => json!({
+            "kind":"incomplete","sum":sum.as_ref().map(show),"missing":ids(missing),
+        }),
+    };
+    details["text"] = json!(show_gap(reason));
+    details
+}
+
+fn outcome(part: &Outcome) -> Value {
+    let findings: Vec<Value> = part
+        .found
+        .iter()
+        .enumerate()
+        .map(|(index, (found, reasons))| {
+            let branches: Vec<_> = part
+                .by_combination
+                .iter()
+                .map(|row| {
+                    let reasons = &row[index];
+                    json!({"grounds":reasons.supports().iter().map(ids).collect::<Vec<_>>(),
+                       "grounds_truncated":reasons.truncated()})
+                })
+                .collect();
+            let holds = match found.holds {
+                Holds::Yes => "certain",
+                Holds::Possibly => "possible",
+                Holds::No => "no",
+            };
+            let values: BTreeMap<_, _> = found
+                .values
+                .iter()
+                .map(|(key, value)| (key, show(value)))
+                .collect();
+            json!({
+                "values":values,"holds":holds,"denied":found.denied,"within":ids(&found.within),
+                "grounds":reasons.supports().iter().map(ids).collect::<Vec<_>>(),
+                "by_combination":branches,
+                "grounds_truncated":reasons.truncated(), "text":show_found(found),
+            })
+        })
+        .collect();
+    json!({
+        "under":combinations(&part.under), "combinations":combinations(&part.combinations),
+        "findings":findings, "gaps":part.gaps.iter().map(gap).collect::<Vec<_>>(),
+    })
+}
+
+fn exclusion(why: &Unusable) -> Value {
+    match why {
+        Unusable::SetAside => json!({"kind":"set_aside"}),
+        Unusable::Withdrawn => json!({"kind":"withdrawn"}),
+        Unusable::NotAdopted => json!({"kind":"not_adopted"}),
+        Unusable::SupersededBy(id) => json!({"kind":"superseded","by":id.as_str()}),
+        Unusable::PremiseUnusable(id) => json!({"kind":"premise_unusable","premise":id.as_str()}),
+    }
+}
+
+/// Operations written in the question or rule. Inclusion does not imply
+/// that each operation succeeded or that each rule fired.
+fn operations(conditions: &[Condition], contexts: &mut BTreeSet<Id>) -> Vec<&'static str> {
+    let mut names = Vec::new();
+    for condition in conditions {
+        match condition {
+            Condition::Stated { within, value, .. } => {
+                names.push("statement");
+                contexts.extend(within.iter().cloned());
+                expression(value, contexts, &mut names);
+            }
+            Condition::Compared(left, _, right) => {
+                names.push("comparison");
+                expression(left, contexts, &mut names);
+                expression(right, contexts, &mut names);
+            }
+            Condition::Named(_, value) => {
+                names.push("calculation");
+                expression(value, contexts, &mut names);
+            }
+            Condition::Count { of, .. } => {
+                names.push("count");
+                names.extend(operations(of, contexts));
+            }
+            Condition::Sum { of, within, .. } => {
+                names.push("sum");
+                contexts.extend(within.iter().cloned());
+                names.extend(operations(of, contexts));
+            }
+        }
+    }
+    names
+}
+
+fn expression(value: &Expression, contexts: &mut BTreeSet<Id>, names: &mut Vec<&'static str>) {
+    match value {
+        Expression::Term(Term::Fixed(value)) => contexts.extend(value.context().cloned()),
+        Expression::Term(Term::Variable(_)) => {}
+        Expression::Apply(function, arguments) => {
+            names.push(match function {
+                Function::Add => "add",
+                Function::Subtract => "subtract",
+                Function::Multiply => "multiply",
+                Function::Divide => "divide",
+                Function::Span => "span",
+                Function::From => "from",
+                Function::Until => "until",
+                Function::Or => "or",
+            });
+            for argument in arguments {
+                expression(argument, contexts, names);
+            }
+        }
+        Expression::InUnit(number, unit) => {
+            if let Term::Fixed(Datum::Thing(id)) = unit {
+                contexts.insert(id.clone());
+            }
+            names.push("in_unit");
+            expression(number, contexts, names);
+        }
+    }
+}
+
+fn claim(one: &Claim, contexts: &mut BTreeSet<Id>) -> Value {
+    let kind = match one {
+        Claim::Rule(rule) => {
+            contexts.extend(rule.within.iter().cloned());
+            let mut names = operations(&rule.conditions, contexts);
+            expression(&rule.value, contexts, &mut names);
+            return json!({
+                "kind":"rule","text":show_claim(one),"operations":names,
+            });
+        }
+        Claim::Statement(statement) => {
+            contexts.extend(statement.within.iter().cloned());
+            contexts.extend(statement.value.context().cloned());
+            "statement"
+        }
+        Claim::Single(_) => "single",
+        Claim::Distinct(_) => "distinct",
+        Claim::Disjoint(set) => {
+            contexts.extend(set.iter().cloned());
+            "disjoint"
+        }
+        Claim::Complete { .. } => "complete",
+    };
+    json!({"kind":kind,"text":show_claim(one)})
+}
+
+fn agent_details(agent: &Agent) -> Value {
+    let kind = match agent.kind {
+        AgentKind::Person => "person",
+        AgentKind::Machine => "machine",
+    };
+    json!({"kind":kind,"name":agent.name})
+}
+
+/// Keep declared responsibility distinct from the perspective used for evaluation.
+/// A refusal is itself reproducible. File or invocation errors remain errors.
+pub fn query(
+    store: &Store,
+    revision: usize,
+    perspective: &Perspective,
+    without: &BTreeSet<Id>,
+    question: &str,
+    whole: bool,
+    requested_by: Option<&Id>,
+) -> Result<Value, String> {
+    let earlier;
+    let state = if revision == store.revision() {
+        store.state()
+    } else {
+        earlier = store.at(revision).ok_or("no such revision")?;
+        &earlier
+    };
+    let view = View::without(state, perspective, without);
+    let requester = requested_by
+        .map(|id| {
+            view.state()
+                .agent(id)
+                .ok_or_else(|| format!("no requesting agent {id} at revision {revision}"))
+        })
+        .transpose()?;
+    let refuse = |kind: &str, message: String| {
+        let agent = match view.perspective() {
+            Perspective::Open => None,
+            Perspective::AdoptedBy(id) => Some(id.as_str()),
+        };
+        json!({
+            "version":1,"question":question,"revision":revision,"agents":{},
+            "view":{"agent":agent,"kind":if agent.is_some() {"adopted_by"} else {"open"},
+                "without":ids(view.set_aside())},
+            "refusal":{"kind":kind,"text":message},
+        })
+    };
+    let evaluate = if whole { ask_everything } else { ask };
+    let mut result = match parse_question(question) {
+        Err(message) => refuse("syntax", message),
+        Ok(parsed) => match evaluate(&view, &parsed) {
+            Ok(answer) => report(&view, revision, question, &parsed, &answer),
+            Err(error) => refuse(error.kind(), error.to_string()),
+        },
+    };
+    result["evaluation"] = json!(if whole { "whole" } else { "selection" });
+    result["engine"] = json!({"name":env!("CARGO_PKG_NAME"),"version":env!("CARGO_PKG_VERSION")});
+    result["requested_by"] = json!(requested_by.map(Id::as_str));
+    if let Some(agent) = requester {
+        result["agents"][agent.id.as_str()] = agent_details(agent);
+    }
+    Ok(result)
+}
+
+/// Recompute the request inside the supplied database. Treat the saved answer as
+/// data only. It cannot supply records, a database path or a command to execute.
+pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
+    let invalid = "expected an ask report";
+    let revision: usize = saved["revision"]
+        .as_u64()
+        .ok_or(invalid)?
+        .try_into()
+        .map_err(|_| invalid)?;
+    let question = saved["question"].as_str().ok_or(invalid)?;
+    let whole = match saved["evaluation"].as_str() {
+        Some("selection") => false,
+        Some("whole") => true,
+        _ => return Err(invalid.into()),
+    };
+    let by = saved["requested_by"].as_str().map(Id::from);
+    let perspective = saved["view"]["agent"]
+        .as_str()
+        .map_or(Perspective::Open, |name| {
+            Perspective::AdoptedBy(name.into())
+        });
+    let without = saved["view"]["without"]
+        .as_array()
+        .ok_or(invalid)?
+        .iter()
+        .map(|v| v.as_str().map(Id::from).ok_or(invalid))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    if query(
+        store,
+        revision,
+        &perspective,
+        &without,
+        question,
+        whole,
+        by.as_ref(),
+    )? != *saved
+    {
+        return Err("the report differs from the recomputed result".into());
+    }
+    Ok(())
+}
+
+/// Report a successful ask. The caller supplies its original question string
+/// and the view at the same revision. Only a finding's grounds are evidence for
+/// it. Search candidates, alternatives and decisions describe its context.
+pub(crate) fn report(
+    view: &View,
+    revision: usize,
+    question: &str,
+    parsed: &Question,
+    answer: &Answer,
+) -> Value {
+    let state = view.state();
+    let viewer = match view.perspective() {
+        Perspective::Open => None,
+        Perspective::AdoptedBy(id) => Some(id),
+    };
+    let mut agents: BTreeSet<Id> = viewer.into_iter().cloned().collect();
+    let invalid = |message: String| {
+        json!({"version":1,"revision":revision,"question":question,
+        "error":{"kind":"invalid_question","text":message}})
+    };
+    let mut contexts = BTreeSet::new();
+    let (mut standing, mut reports, rules, limited) = Selection::candidates(view, parsed);
+    if limited {
+        reports.extend(state.reported().keys().cloned());
+    }
+    let exclusions = standing.exclusions();
+    let truncated = exclusions.len() > MAX_CANDIDATES || rules.len() > MAX_CANDIDATES;
+    let mention = |id: &Id, reports: &mut BTreeSet<Id>| {
+        if state.reported().contains_key(id) {
+            reports.insert(id.clone());
+        }
+    };
+    let candidates: BTreeSet<_> = exclusions.keys().take(MAX_CANDIDATES).cloned().collect();
+    let rules: BTreeSet<_> = rules.into_iter().take(MAX_CANDIDATES).collect();
+    let mut pending = &answer.relevant | view.set_aside();
+    pending.extend(candidates.iter().cloned());
+    pending.extend(rules.iter().cloned());
+    // Include explicit references even when a search fell back to the whole collection.
+    for part in &answer.outcomes {
+        for reasons in part.by_combination.iter().flatten() {
+            pending.extend(reasons.supports().iter().flatten().cloned());
+        }
+        for (found, reasons) in &part.found {
+            pending.extend(reasons.supports().iter().flatten().cloned());
+            contexts.extend(found.within.iter().cloned());
+            for value in found.values.values() {
+                if let Datum::Thing(id) = value {
+                    mention(id, &mut reports);
+                }
+            }
+            contexts.extend(
+                found
+                    .values
+                    .values()
+                    .filter_map(|value| value.context().cloned()),
+            );
+        }
+    }
+    pending.extend(answer.conflicts.iter().flatten().cloned());
+    standing.decide(view, &pending);
+    let mut interpretations = json!({});
+    let mut alternatives = json!({});
+    let mut decisions = BTreeSet::new();
+    let mut releases = BTreeSet::new();
+    let mut traces = BTreeSet::new();
+    while let Some(id) = pending.pop_first() {
+        if interpretations.get(id.as_str()).is_some() {
+            continue;
+        }
+        let Some(item) = state.interpretation(&id) else {
+            return invalid(format!("no interpretation {id} in this revision"));
+        };
+        let excluded = standing.exclusions().get(&id);
+        agents.insert(item.agent.clone());
+        for claim in &item.claims {
+            if let Claim::Statement(statement) = claim {
+                mention(&statement.subject, &mut reports);
+                if let Datum::Thing(id) = &statement.value {
+                    mention(id, &mut reports);
+                }
+            }
+        }
+        traces.extend(item.traces.iter().cloned());
+        pending.extend(item.premises.iter().chain(&item.supersedes).cloned());
+        if let Some(Unusable::SupersededBy(by)) = excluded {
+            pending.insert(by.clone());
+        }
+        interpretations[id.as_str()] = json!({
+            "agent":item.agent.as_str(), "made_on":item.made_on, "grounds":item.grounds,
+            "traces":ids(&item.traces), "premises":ids(&item.premises), "assumed":item.assumed,
+            "supersedes":item.supersedes.as_ref().map(Id::as_str),
+            "claims":item.claims.iter().map(|one|claim(one,&mut contexts)).collect::<Vec<_>>(),
+            "exclusion":excluded.map(exclusion),
+        });
+        for usage in state.uses(&id) {
+            match usage {
+                Use::Decision(at) => {
+                    decisions.insert(*at);
+                }
+                Use::Alternatives(key) if alternatives.get(key.as_str()).is_none() => {
+                    let choice = state.choice(key).expect("indexed choice");
+                    pending.extend(choice.members.iter().cloned());
+                    agents.insert(choice.agent.clone());
+                    alternatives[key.as_str()] = json!({
+                        "members":ids(&choice.members),"exhaustive":choice.exhaustive,
+                        "agent":choice.agent.as_str(),"grounds":choice.grounds,
+                        "binds":state.binds(choice,viewer),
+                    });
+                    for event in state.uses(key) {
+                        match event {
+                            Use::Decision(at) => {
+                                decisions.insert(*at);
+                            }
+                            Use::Release(at) => {
+                                releases.insert(*at);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let decisions: Vec<Value> = decisions
+        .into_iter()
+        .map(|at| {
+            let event = &state.decisions()[at];
+            agents.insert(event.agent.clone());
+            let verdict = match event.verdict {
+                Verdict::Adopt => "adopt",
+                Verdict::Reject => "reject",
+                Verdict::Withdraw => "withdraw",
+            };
+            json!({
+                "about":event.about.as_str(), "agent":event.agent.as_str(), "verdict":verdict,
+                "decided_on":event.decided_on, "grounds":event.grounds,
+            })
+        })
+        .collect();
+    let releases: Vec<Value> = releases
+        .into_iter()
+        .map(|at| {
+            let event = &state.releases()[at];
+            agents.insert(event.agent.clone());
+            json!({
+                "alternatives":event.alternatives.as_str(),"agent":event.agent.as_str(),
+                "grounds":event.grounds,
+            })
+        })
+        .collect();
+    let effort = answer.effort;
+    let mut result = json!({
+        "version":1,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
+        "view":{
+            "kind":if viewer.is_some() {"adopted_by"} else {"open"},
+            "agent":viewer.map(Id::as_str),"without":ids(view.set_aside()),
+        },
+        "outcomes":answer.outcomes.iter().map(outcome).collect::<Vec<_>>(),
+        "contradictions":answer.conflicts.iter().map(ids).collect::<Vec<_>>(),
+        "relevant":ids(&answer.relevant),
+        "search":{"excluded_candidates":ids(&candidates),"candidate_rules":ids(&rules),
+                  "limit_reached":limited,"candidates_truncated":truncated},
+        "effort":{"selected":effort.selected,"combinations":effort.combinations,
+                  "search":effort.search,"steps":effort.steps},
+        "text":show_answer(answer,true),
+        "agents":{},"sources":{},"traces":{},"reported":{},"contexts":{},
+    });
+    result["interpretations"] = interpretations;
+    result["alternatives"] = alternatives;
+    result["decisions"] = Value::Array(decisions);
+    result["releases"] = Value::Array(releases);
+    for id in agents {
+        let Some(agent) = state.agent(&id) else {
+            return invalid(format!("no agent {id} in this revision"));
+        };
+        result["agents"][id.as_str()] = agent_details(agent);
+    }
+    for id in traces {
+        let trace = state.trace(&id).expect("validated trace");
+        let kind = match trace.kind {
+            TraceKind::Feature => "feature",
+            TraceKind::Wording => "wording",
+        };
+        result["traces"][id.as_str()] = json!({
+            "source":trace.source.as_str(),"locator":trace.locator,"kind":kind,"content":trace.content,
+        });
+        let source = state.source(&trace.source).expect("validated source");
+        let origin = match source.origin {
+            Origin::Historical => "historical",
+            Origin::Synthetic => "synthetic",
+        };
+        result["sources"][trace.source.as_str()] = json!({"origin":origin,"title":source.title});
+    }
+    // A report may itself quote another report. Resolve even cyclic references
+    // once, without implying that anyone vouched for their content.
+    while let Some(id) = reports.pop_first() {
+        if result["reported"].get(id.as_str()).is_some() {
+            continue;
+        }
+        if let Some(statement) = state.reported().get(&id) {
+            mention(&statement.subject, &mut reports);
+            if let Datum::Thing(id) = &statement.value {
+                mention(id, &mut reports);
+            }
+            result["reported"][id.as_str()] = json!({"text":show_statement(statement)});
+            contexts.extend(statement.within.iter().cloned());
+            contexts.extend(statement.value.context().cloned());
+        }
+    }
+    while let Some(id) = contexts.pop_first() {
+        if let Some(context) = state.context(&id) {
+            if let Some(parent) = &context.part_of
+                && result["contexts"].get(parent.as_str()).is_none()
+            {
+                contexts.insert(parent.clone());
+            }
+            result["contexts"][id.as_str()] = json!({
+                "label":context.label,"part_of":context.part_of.as_ref().map(Id::as_str)
+            });
+        }
+    }
+    result
+}

@@ -64,6 +64,8 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 | Indexes | A plain pass over all records. Every search is compared with it after every commit and every refused one, for all case files and random collections. | [tests.rs](../src/index/tests.rs) |
 | Selection | The evaluation of the whole collection. Answers, grounds, contradictions, gaps and relevant interpretations have to be equal, unless the whole collection exceeds the limits, for all case files and for [random collections](../tests/mixed/mod.rs) with nearly everything the notation can say. The same questions to a small and a large register have to cost the same. | [selection.rs](../tests/selection.rs) |
 | Process | The built `ivory` program | [program.rs](../tests/program.rs) |
+| Evidence | Resolve grounds, alternatives, exclusions, agents and source addresses. Check agreement under mutually exclusive readings, incomplete evidence, expressions and nested reports. | [evidence.rs](../tests/evidence.rs) |
+| Revision | Refuse stale and malformed changes. Distinguish changed answers, changed grounds, different choice records and an inconclusive comparison. | [revision.rs](../tests/revision.rs) |
 
 The random collections come from a fixed seed. For the evaluation and the selection the variable `IVORY_SEED` gives another one, to search further. The tests also stop if an answer rests on an interpretation that the selection had not accepted, because this shows an oversight even where the answers are equal. If selection and whole collection give different answers, the test leaves out every line that is not needed for the difference and shows the rest.
 
@@ -99,6 +101,25 @@ The program can also end while the power stays on, and creating the file can be 
 The simulated disk assumes that sectors of 512 bytes are written completely or not at all and that a successful synchronisation keeps its promise. After a failed one, programs still see the new content although it is not durable. A power failure on real hardware has not been tested.
 
 These checks give the same result on every run. The checks of crashes, changed bytes and cut files are exhaustive within the stated size, and the random collections are a sample. None of them shows that the program is free of errors. A mathematical proof is conceivable for small parts such as the form of a record and the recovery, and is not planned. Whether a reading is right remains a decision of historians.
+
+### Complete delivery
+
+Run the [delivery check](../scripts/check_regesta.py) with Python 3.11 or later and the two local CSV files identified in the [journal](journal.md#2026-12-30-regesta-and-register). Supply a new report path if keeping the measurements. The source files and generated database stay outside version control.
+
+```sh
+cargo build --locked --offline --bin ivory
+python scripts/check_csv_reader.py --ivory target/debug/ivory
+python scripts/check_regesta.py --ivory target/debug/ivory --sources "$RI_DIRECTORY"
+```
+
+The [synthetic check](../scripts/check_csv_reader.py) covers identical copies, repeated records, blank keys, embedded script syntax and failed replacement of existing output. The delivery check pins both file hashes. It builds expected trace addresses and links directly from the CSVs, independently of the converter and evaluator. Both reads use Python's CSV library. A dialect error shared by both reads may escape detection.
+
+1. Compare every field, source address and occurrence in commit order. Equal rows must retain separate positions. Keep regesta without an incoming reference.
+2. Compare every pair and its grounds with the independently enumerated exact matches. Compare the selected and whole-collection text answers, including the displayed grounds.
+3. Use a hypothetical rule to read the citation of each possible target of one ambiguous row. Preview exclusion of the second target and of both targets across the delivery. Withdraw the first target's links in a new revision. For that row expect the same citation with fewer grounds. Check the surviving pairs across the collection.
+4. Withdraw every remaining link. Expect no target-derived citation, an intact register reading and byte-identical trace output. Reevaluate the original revision, verify the file, reload the export and compare the new export. Reproduce the saved report against the restored revision.
+
+Any mismatch fails the run. Timings cover separate local processes including file opening, index construction and output. A citation match is a candidate. The check cannot settle identity, the historical independence of two mentions or editorial accuracy.
 
 ### Planted faults
 

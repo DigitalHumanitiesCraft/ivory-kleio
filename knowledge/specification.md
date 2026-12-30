@@ -41,7 +41,7 @@ The [corpus inventory](../research-artefacts/corpus.csv) identifies consulted re
 
 ## State of the prototype
 
-This is the reading of an LLM agent of 2026-12-27, taken from the code and its [rule tests](../tests/rules.rs). No scholar has adopted a requirement or its state.
+The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rules.rs). The entries on revision, reproduction and attribution incorporate the [native checks](journal.md#2026-12-30-native-revision-and-evidence) of 2026-12-30. These technical assessments are separate from scholarly acceptance.
 
 | ID | State | What the prototype does and lacks |
 |---|---|---|
@@ -51,11 +51,11 @@ This is the reading of an LLM agent of 2026-12-27, taken from the code and its [
 | H04 | Met | Several interpretations cite one trace and are evaluated separately |
 | H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
 | H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
-| H07 | Partly | Earlier revisions, views and "without" can be asked, and `uses` lists the records that rest on a record. No operation lists the results that a change affects. |
-| H08 | Partly | A reopened file gives the same answers. The evaluation carries no version. |
-| H09 | Partly | Machines and persons are distinct agents, and only persons adopt. The invocation of a machine is not recorded. |
+| H07 | Partly | Compare findings and grounds across revisions for a named question. The engine does not yet list all affected questions. |
+| H08 | Partly | Repeat a saved question report at its revision with its perspective and exclusions. The package version identifies a release series. It cannot distinguish every build. |
+| H09 | Partly | Machine and human authorship, declared requester, grounds and decisions are distinct. Model invocation details are missing. |
 | H10 | Open | Doubts are recorded as alternatives, ranges or grounds. Nothing says whether they come from an extraction or from the source. |
-| H11 | Open | A command line and a Rust function exist, no typed interface for an agent. [Agent interface](agent-interface-specification.md) specifies one for milestone M5. |
+| H11 | Partly | The [commands](notation.md#inspect-and-revise-a-result) support JSON questions, refusals and comparisons. Cross-harness evaluation and restricted writes remain open under [M5](agent-interface-specification.md). |
 
 ## Operation requirements
 

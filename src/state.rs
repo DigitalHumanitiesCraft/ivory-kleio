@@ -519,6 +519,10 @@ impl State {
         self.contexts.contains_key(id)
     }
 
+    pub(crate) fn context(&self, id: &Id) -> Option<&Context> {
+        self.contexts.get(id)
+    }
+
     pub(crate) fn contexts(&self) -> impl Iterator<Item = &Id> {
         self.contexts.keys()
     }

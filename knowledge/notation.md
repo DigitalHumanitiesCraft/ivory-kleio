@@ -19,9 +19,29 @@ related: [core-model, testing, architecture]
 
 # Notation
 
-Records and questions are written as plain text. A script such as [the dating of a fire](../cases/quantities-3-fire.ivory) holds the records of a case, its questions and the answers expected for them. `ivory check SCRIPT` stores the records in memory, asks the questions and compares. `ivory load SCRIPT DATABASE` creates a database file from the records, and `ivory ask DATABASE "find ..."` asks a single question, with `--at` at an earlier revision, with `--as` in the view of an agent, and with `--without` as if an interpretation did not exist. `ivory log DATABASE` lists the revisions. `ivory claims DATABASE --about NAME` finds statements, and also takes a property and a value. `ivory uses DATABASE RECORD` lists what rests on a record, and `ivory why DATABASE INTERPRETATION` on what an interpretation rests. `ivory export DATABASE` writes all records in this notation, and `ivory verify DATABASE` checks the file. With `--effort`, `ask` also shows how much was looked at. With `--everything` it evaluates the whole database without the [selection](engine-architecture.md#selection), which has to give the same answer and takes longer. What the records mean is defined in [the core model](core-model.md).
+Records and questions are written as plain text. A script such as [the dating of a fire](../cases/quantities-3-fire.ivory) holds the records of a case, its questions and the answers expected for them. `ivory check SCRIPT` stores the records in memory, asks the questions and compares. `ivory load SCRIPT DATABASE` creates a database file from the records, and `ivory ask DATABASE "find ..."` asks a single question, with `--at` at an earlier revision, with `--as` in the view of an agent, and with `--without` as if an interpretation did not exist.
+
+`ivory log DATABASE` lists the revisions. `ivory claims DATABASE --about NAME` finds statements, and also takes a property and a value. `ivory uses DATABASE RECORD` lists what rests on a record, and `ivory why DATABASE INTERPRETATION` on what an interpretation rests. `ivory export DATABASE` writes all records in this notation, and `ivory verify DATABASE` checks the file. With `--effort`, `ask` also shows how much was looked at. With `--everything` it evaluates the whole database without the [selection](engine-architecture.md#selection). A query over most records may cost less this way. The [core model](core-model.md) defines what the records mean.
 
 A line at the margin opens an entry. Indented lines belong to it. A line that ends in a comma, an opening bracket, `if` or `where` continues on the next line. `#` begins a comment.
+
+## Inspect and revise a result
+
+The [CSV reader](../scripts/csv_to_ivory.py) prepares one script for a delivery. Pass `--source NAME FILE` for each input and `--on YYYY-MM-DD` for the extraction. Input is UTF-8 CSV with a header of distinct letters, digits or underscores per field name. Use `--escape-backslash` only for that dialect. Within the database, `NAME.2` identifies the first data record. Across deliveries check the source hash and the logical record number together. The header counts as record one. The trace preserves decoded fields including blanks as JSON. Retain the original file for its byte representation.
+
+The machine interpretation `Read.NAME.2` asserts membership and exposes each nonblank value as text under `field_COLUMN`. The optional `--link I column R lookup` produces one separately withdrawable `candidate` per exact match of nonblank values. Both readings are premises. Equal strings alone give no authority to adopt a reference. The [delivery check](testing.md#complete-delivery) exercises this path.
+
+| Command | Meaning |
+|---|---|
+| `ivory traces DB [--at N]` | One JSON line per source occurrence in commit order, even after every identification has been withdrawn. |
+| `ivory ask DB QUESTION --json [--by AGENT]` | A report under the same options as a text query. The declared requester must exist at the revision. Omit it for an unknown requester. The perspective selected by `--as` is independent. |
+| `ivory reproduce DB REPORT` | Read a saved JSON answer or query refusal, repeat its request and check every field. A different version, changed evidence or different effort can fail this strict check. |
+| `ivory append DB SCRIPT --at N` | Add one commit to the current revision N. Refuse stale input, questions or multiple commits. |
+| `ivory compare DB FROM TO QUESTION [--as AGENT]` | Evaluate twice. Return both reports and the differences described below. |
+
+Read each finding's `grounds` as alternatives. All interpretation IDs within one set are needed together. Follow their premises, traces, assumptions and agents. For a merged outcome, `by_combination[i]` records the grounds under `combinations[i]`. A single combination uses the finding's own grounds. `grounds_truncated` flags a shortened list. Reported speech can be queried without anyone endorsing its content. A bare reported statement has no attributed witness in the record. Operations list the expressions in questions and rules. They do not establish that every candidate rule fired.
+
+In a comparison, `findings` tests the union of answers. For findings present on both sides, `supports` compares the displayed grounds and `conditional_supports` their assignment to combinations. A matching truncated prefix gives `null` if no other difference settles the comparison. `alternatives` compares the combinations and their outcomes, `choice_records` the choices and releases shown in the reports. Gaps, conflicts and relevant interpretations have separate fields. A refused side makes substantive comparisons unavailable. A query refusal has exit code 2 and a JSON reason in JSON mode. File and command errors go to standard error.
 
 ## Entries
 

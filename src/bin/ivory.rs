@@ -1,25 +1,33 @@
 //! Command line of the database.
 
 use std::collections::BTreeSet;
+use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
 use ivory_kleio::answer::{ask, ask_everything};
 use ivory_kleio::index::{Pattern, Use};
-use ivory_kleio::record::{Claim, Id, Statement, Verdict};
+use ivory_kleio::record::{Claim, Id, Origin, Record, Statement, TraceKind, Verdict};
 use ivory_kleio::script;
 use ivory_kleio::state::State;
 use ivory_kleio::store::Store;
 use ivory_kleio::text::{parse_claim, parse_question, show_answer, show_claim};
 use ivory_kleio::value::Value;
 use ivory_kleio::view::{Perspective, View};
+use serde_json::json;
 
 const USAGE: &str = "Usage:
   ivory check SCRIPT...                      ask the questions of scripts and compare the answers
   ivory load SCRIPT DATABASE                 create a database from the records of a script
+  ivory append DATABASE SCRIPT --at N        add one commit if the latest revision is N
+  ivory compare DATABASE FROM TO QUESTION [--as AGENT]
+                                             compare findings and their grounds as JSON
+  ivory traces DATABASE [--at N]             list all source occurrences as JSON lines
   ivory log DATABASE                         list the revisions
   ivory ask DATABASE QUESTION [--at N] [--as AGENT] [--without INTERPRETATION] [--effort]
+      --json [--by AGENT]                    include evidence, revision and optional requester
       --everything                           evaluate the whole database, to check an answer
+  ivory reproduce DATABASE REPORT            repeat an ask report and compare every field
   ivory verify DATABASE                      check every byte and every record of a database
   ivory export DATABASE                      write all records in the notation
   ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
@@ -63,6 +71,68 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             script.store(&mut store)?;
             println!("{} revisions", store.revision());
         }
+        ["append", database, file, "--at", revision] => {
+            let expected = revision.parse()?;
+            let input = std::fs::read_to_string(file)?;
+            let mut store = open(database)?;
+            let committed = ivory_kleio::revision::append(&mut store, &input, expected)?;
+            println!("revision {committed}");
+        }
+        ["compare", database, before, after, question, options @ ..] => {
+            let view = match *options {
+                [] => Perspective::Open,
+                ["--as", agent] => Perspective::AdoptedBy(Id::from(agent)),
+                _ => return Err(USAGE.into()),
+            };
+            let report = ivory_kleio::revision::compare(
+                &open(database)?,
+                before.parse()?,
+                after.parse()?,
+                &view,
+                question,
+            )?;
+            write_json(&report)?;
+        }
+        ["traces", database, options @ ..] => {
+            let store = open(database)?;
+            let revision = match *options {
+                [] => store.revision(),
+                ["--at", n] => n.parse()?,
+                _ => return Err(USAGE.into()),
+            };
+            // Read the immutable log even when no interpretation cites a trace.
+            let commits = store
+                .commits()
+                .get(..revision)
+                .ok_or("there is no such revision")?;
+            let mut out = io::BufWriter::new(io::stdout().lock());
+            for commit in commits {
+                for record in &commit.records {
+                    if let Record::Trace(trace) = record {
+                        let source = store
+                            .state()
+                            .source(&trace.source)
+                            .ok_or("missing source")?;
+                        let kind = match trace.kind {
+                            TraceKind::Wording => "wording",
+                            TraceKind::Feature => "feature",
+                        };
+                        let origin = match source.origin {
+                            Origin::Historical => "historical",
+                            Origin::Synthetic => "synthetic",
+                        };
+                        let row = json!({
+                            "revision":commit.revision, "id":trace.id.as_str(),
+                            "source":source.id.as_str(), "title":source.title, "origin":origin,
+                            "locator":trace.locator, "kind":kind, "content":trace.content
+                        });
+                        serde_json::to_writer(&mut out, &row)?;
+                        writeln!(out)?;
+                    }
+                }
+            }
+            out.flush()?;
+        }
         ["log", database] => {
             for commit in open(database)?.commits() {
                 println!(
@@ -89,23 +159,51 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             println!("intact: {} revisions, {records} records", store.revision());
         }
         ["export", database] => print!("{}", script::write(open(database)?.commits())),
+        ["reproduce", database, path] => {
+            let saved = serde_json::from_slice(&std::fs::read(path)?)?;
+            ivory_kleio::evidence::reproduce(&open(database)?, &saved)?;
+            println!("reproduced");
+        }
         ["ask", database, question, options @ ..] => {
             let store = open(database)?;
             let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
             let (mut without, mut effort, mut everything) = (BTreeSet::new(), false, false);
+            let mut json = false;
+            let mut by = None;
             let mut options = options.iter();
             while let Some(option) = options.next() {
                 let mut value = || options.next().ok_or(USAGE);
                 match *option {
                     "--at" => revision = value()?.parse()?,
                     "--as" => perspective = Perspective::AdoptedBy(Id::from(*value()?)),
+                    "--by" => by = Some(Id::from(*value()?)),
                     "--without" => {
                         without.insert(Id::from(*value()?));
                     }
                     "--effort" => effort = true,
+                    "--json" => json = true,
                     "--everything" => everything = true,
                     _ => return Err(USAGE.into()),
                 }
+            }
+            if json {
+                let report = ivory_kleio::evidence::query(
+                    &store,
+                    revision,
+                    &perspective,
+                    &without,
+                    question,
+                    everything,
+                    by.as_ref(),
+                )?;
+                write_json(&report)?;
+                if let Some(text) = report["refusal"]["text"].as_str() {
+                    return Err(text.into());
+                }
+                return Ok(true);
+            }
+            if by.is_some() {
+                return Err("--by requires --json".into());
             }
             let earlier;
             let state = if revision == store.revision() {
@@ -115,12 +213,9 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
                 &earlier
             };
             let view = View::without(state, &perspective, &without);
-            let question = parse_question(question)?;
-            let answer = if everything {
-                ask_everything(&view, &question)?
-            } else {
-                ask(&view, &question)?
-            };
+            let parsed = parse_question(question)?;
+            let evaluate = if everything { ask_everything } else { ask };
+            let answer = evaluate(&view, &parsed)?;
             print!("{}", show_answer(&answer, true));
             if effort {
                 let took = answer.effort;
@@ -171,6 +266,14 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
         _ => return Err(USAGE.into()),
     }
     Ok(true)
+}
+
+fn write_json(value: &serde_json::Value) -> Result<(), Failure> {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    serde_json::to_writer(&mut out, value)?;
+    writeln!(out)?;
+    out.flush()?;
+    Ok(())
 }
 
 fn open(database: &str) -> Result<Store, Failure> {

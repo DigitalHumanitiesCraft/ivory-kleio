@@ -49,6 +49,9 @@ pub struct Outcome {
     pub under: Vec<BTreeSet<Pick>>,
     /// The same combinations with every open choice that bears on the question.
     pub combinations: Vec<BTreeSet<Pick>>,
+    /// For merged outcomes only, the original grounds indexed by combination
+    /// then finding. An unmerged outcome already stores them in `found`.
+    pub by_combination: Vec<Vec<Reasons>>,
     /// What was found, each with its reasons. If nothing was found, the database
     /// has no answer, which says nothing about the past.
     pub found: Vec<(Found, Reasons)>,
@@ -89,6 +92,18 @@ pub enum Refusal {
     TooManyCombinations,
     EndlessRules,
     CircularCount,
+}
+
+impl Refusal {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Invalid(_) => "invalid",
+            Self::UnknownName(_) => "unknown_name",
+            Self::TooManyCombinations => "too_many_combinations",
+            Self::EndlessRules => "evaluation_limit",
+            Self::CircularCount => "circular_count",
+        }
+    }
 }
 
 impl fmt::Display for Refusal {
@@ -498,6 +513,7 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
             None => outcomes.push(Outcome {
                 under: vec![under],
                 combinations: vec![all],
+                by_combination: Vec::new(),
                 found: part.0,
                 gaps: part.1,
             }),
@@ -505,6 +521,15 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
                 if !outcome.under.contains(&under) {
                     outcome.under.push(under);
                 }
+                // Equal values can follow from different premises. Preserve the
+                // association before taking the union for the short text answer.
+                let grounds = |rows: &[(Found, Reasons)]| {
+                    rows.iter().map(|(_, reasons)| reasons.clone()).collect()
+                };
+                if outcome.by_combination.is_empty() {
+                    outcome.by_combination.push(grounds(&outcome.found));
+                }
+                outcome.by_combination.push(grounds(&part.0));
                 outcome.combinations.push(all);
                 for ((_, reasons), (_, more)) in outcome.found.iter_mut().zip(&part.0) {
                     *reasons = reasons.or(more);

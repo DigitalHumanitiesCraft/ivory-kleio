@@ -51,6 +51,10 @@ jobs:
       - run: cargo clippy --locked --offline --all-targets -- -D warnings
       - run: cargo test --locked --offline --all-targets
       - run: cargo test --locked --offline --doc
+      - name: Check CSV occurrences and failed imports
+        run: |
+          cargo build --locked --offline --bin ivory
+          python scripts/check_csv_reader.py --ivory target/debug/ivory${{ runner.os == 'Windows' && '.exe' || '' }}
   faults:
     runs-on: ubuntu-latest
     steps:

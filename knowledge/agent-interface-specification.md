@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-30
 related: [specification, core-model, notation, engine-architecture, architecture, testing, plan]
 ---
 
@@ -39,11 +39,12 @@ The database understands only its [notation](notation.md). A wrong translation c
 
 An agent that can run programs can already use the [command line](notation.md). It can check a file with records, create a database from it, ask, and trace an answer back to the wording of a source. A question that names something no record mentions is refused with that name, so an invented property does not lead to an empty answer. `claims` does not do this and gives an empty list. The program ends with 0 if all went well, with 1 if a checked file gives other answers than expected, and with 2 if it refuses or fails.
 
+The [native commands](notation.md#inspect-and-revise-a-result) expose occurrences, question reports and revision differences. A single commit can be appended at an expected revision. A requester can be named separately from the perspective used. The program accepts this attribution on the caller's word.
+
 The following is missing or gets in the way.
 
-- Answers and refusals are text for people. Some of it still shows names from the code, such as the reason why an interpretation is no longer used.
+- JSON covers questions and their refusals. Several administrative commands and file errors still give text only.
 - `claims` without a name lists all statements, but nothing lists the contexts, agents and rules of a database. An agent has to read the whole `export` for them.
-- Records can only be entered when a database is created. Nothing adds to an existing one.
 - `why` explains interpretations and not choices.
 - While one program has a database open, a second one is refused, even for reading.
 - Nothing prevents an agent from recording a decision in the name of a person.

@@ -37,6 +37,34 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "agreement reuses the first reading's grounds",
+        "src/answer.rs",
+        "outcome.by_combination.push(grounds(&part.0));",
+        "outcome.by_combination.push(grounds(&outcome.found));",
+        "evidence",
+    ),
+    Fault(
+        "a calculation vanishes from the rule head",
+        "src/evidence.rs",
+        "expression(&rule.value, contexts, &mut names);",
+        "",
+        "evidence",
+    ),
+    Fault(
+        "equal prefixes hide a change of grounds",
+        "src/revision.rs",
+        "supports = None;",
+        "supports = Some(false);",
+        "revision",
+    ),
+    Fault(
+        "stale edits are accepted",
+        "src/revision.rs",
+        "if store.revision() != expected_revision {",
+        "if store.revision() < expected_revision {",
+        "revision",
+    ),
+    Fault(
         "selection omits the amounts of a sum",
         "src/select/conditions.rs",
         "let end = End::Look(item, property);",
