@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-30
 related: [plan, agent-interface-specification, core-model, notation, architecture, testing, specification]
 ---
 
@@ -163,10 +163,10 @@ A new form of claim or condition, or a change in [evaluate.rs](../src/evaluate.r
 
 Whether a name, a context or an agent is known is decided by the complete index and never by the selection.
 
-Two differences from an evaluation of the whole collection are known.
+The comparison with the whole collection has one agreed exception and one open question.
 
 - The selection can answer a question for which the evaluation of the whole collection would exceed its limits. The owner agreed to this. The reverse is an error.
-- If more than 32 separate sets of grounds lead to one conclusion, the first pass over the whole collection includes more than the one over the selection. The list of interpretations that matter can then be shorter. It has not been shown that the findings always stay the same, because an interpretation included without need could contradict another one. No random comparison has met such a case, and whether it is acceptable is open.
+- If more than 32 separate sets of grounds lead to one conclusion, the first pass over the whole collection may include interpretations absent from the selection. The lists of relevant interpretations can then differ. An extra interpretation could introduce a contradiction. The recorded random comparisons have shown no such case. Whether the findings always agree remains open. The [comparison](../tests/selection.rs) still requires equal lists when both evaluations answer.
 
 Units recorded exactly are an exception to the unknown numbers, for the reason given in [ADR-04](specification.md#adr-04-a-recorded-unit-survives-the-first-pass).
 

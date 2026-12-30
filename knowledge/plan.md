@@ -49,14 +49,14 @@ The first native prototype is finished when
 | Foundation | M0 Test bench | planted faults are noticed |
 | Foundation | M1 Native file | the log passes its checks and SQLite is removed |
 | Native processing | M2 Indexes | every search equals a plain pass over all records |
-| Native processing | M3 Selection | answers are equal, and a question about one thing costs the same in a larger collection |
+| Native processing | M3 Selection | the [selection checks](testing.md#prototype-acceptance) find equal answers in the tested collections, and the measured work for one item stays the same in the larger test register |
 | Native processing | M4 Changes | only affected answers are computed again |
 | Use | M5 Agents | two harnesses, one after the other, answer the same requests |
 | Use | M6 Stagville | the page is entered, questioned and reviewed |
 | Growth | M7 One pass | open choices that do not affect each other no longer multiply the work |
 | Growth | M8 Size | measured decision about the next step |
 
-The first native prototype consists of M0 to M6. M0 to M3 are finished. [Engine architecture](engine-architecture.md#checks) defines the checks for M4 and M7.
+The first native prototype consists of M0 to M6. M0 to M3 passed their recorded checks. A [later review](engine-architecture.md#what-is-known-and-what-may-differ) identified a limit to the evidence for M3. [Engine architecture](engine-architecture.md#checks) defines the checks for M4 and M7.
 
 ### M0 to M3, finished
 
@@ -65,7 +65,7 @@ The first native prototype consists of M0 to M6. M0 to M3 are finished. [Engine 
 | M0 Test bench | Random collections with all kinds of claims, a second evaluation to compare with, planted faults, measurements that count steps | [Testing](testing.md) names what the second evaluation does not know |
 | M1 Native file | A [log](engine-architecture.md#log) of our own with recovery, `verify` and `export` | none |
 | M2 Indexes | [Searches](engine-architecture.md#indexes) for claims, rules, dates and uses | none |
-| M3 Selection | A question is evaluated on [what can affect it](engine-architecture.md#selection) | Whether little is selected in a real collection is seen in M6 |
+| M3 Selection | The [selection](engine-architecture.md#selection) passed the comparisons recorded in the [journal](journal.md#2026-12-27-indexes-and-selection). | Above 32 sets of grounds for one conclusion, the lists of relevant interpretations may differ. The effect on findings is unresolved. No exception has been agreed for this case. M6 examines how much a real question selects. |
 
 ### M4 Changes
 
@@ -135,7 +135,7 @@ Exit condition. The measurement and the decision are in the journal.
 
 | Milestone | Status | Notes |
 |---|---|---|
-| M0 to M3 | completed | 2026-12-27, evidence in the [journal](journal.md) |
+| M0 to M3 | completed | 2026-12-27, [recorded checks](journal.md#2026-12-27-indexes-and-selection) and [M3 evidence limit](engine-architecture.md#what-is-known-and-what-may-differ) |
 | M4 to M8 | pending | Proposed on 2026-12-27 |
 
 ## Work beside the engine

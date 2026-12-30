@@ -43,6 +43,10 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Scope of the M3 comparison
+
+The [plan](plan.md#m0-to-m3-finished) now distinguishes the completed checks from the [open question](engine-architecture.md#what-is-known-and-what-may-differ) above the limit in [MAX_REASONS](../src/evaluate.rs). The [comparison](../tests/selection.rs) checks outcomes, conflicts and relevant interpretations. The later observation about the lists establishes neither a wrong finding nor an agreed exception.
+
 ### 2026-12-30 Source criterion and limits of the case checks
 
 Project curation and distillation for the model review. The editor and a second reviewer found the older human interpretation requirement still guiding the project overview. [ADR-06](specification.md#adr-06-source-derivation-defines-historical-information) records the owner's existing decision. The [variant](interpretation-result.md) now leads with the alternatives and examples. The [reading record](../research-artefacts/reading-notes/initial-source-record.md#september-2026-record) separates the early search from subsequent readings.
