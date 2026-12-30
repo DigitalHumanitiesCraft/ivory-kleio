@@ -6,7 +6,7 @@ use std::fmt;
 use serde_json::{Value, json};
 
 use crate::answer::{Answer, Found, Pick, ask};
-use crate::evaluate::{Gap, Support, Witness};
+use crate::evaluate::{Gap, SumCause, Support, Witness};
 use crate::evidence::report;
 use crate::record::Id;
 use crate::script::{self, ScriptError};
@@ -164,6 +164,8 @@ struct Membership<'a> {
 
 #[derive(Default, PartialEq, Eq)]
 struct Summary<'a> {
+    refusals: BTreeMap<(&'a BTreeSet<Pick>, &'a SumCause), Reported<'a>>,
+    refusal_witnesses: BTreeSet<(&'a BTreeSet<Pick>, &'a SumCause, &'a [Witness])>,
     findings: BTreeMap<&'a Found, BTreeSet<Reported<'a>>>,
     conditional: BTreeMap<&'a Found, BTreeSet<(&'a BTreeSet<Pick>, Reported<'a>)>>,
     gaps: BTreeSet<GapKey<'a>>,
@@ -174,6 +176,16 @@ struct Summary<'a> {
 fn summary(answer: &Answer) -> Summary<'_> {
     let mut result = Summary::default();
     for outcome in &answer.outcomes {
+        for (cause, reasons) in &outcome.sum_refusal {
+            for picks in &outcome.combinations {
+                result
+                    .refusals
+                    .insert((picks, cause), (reasons.supports(), reasons.truncated()));
+                result
+                    .refusal_witnesses
+                    .insert((picks, cause, reasons.witnesses()));
+            }
+        }
         for (index, (found, reasons)) in outcome.found.iter().enumerate() {
             let ways = result.findings.entry(found).or_default();
             ways.insert((reasons.supports(), reasons.truncated()));
@@ -235,11 +247,27 @@ fn changes(a: &Answer, b: &Answer) -> Value {
             conditional = None;
         }
     }
+    for (key, ways) in &before.refusals {
+        let Some(other) = after.refusals.get(key) else {
+            continue;
+        };
+        let compare = |changed: &mut Option<bool>| {
+            if ways != other {
+                *changed = Some(true);
+            } else if ways.1 && *changed != Some(true) {
+                *changed = None;
+            }
+        };
+        compare(&mut supports);
+        if !key.0.is_empty() {
+            compare(&mut conditional);
+        }
+    }
     json!({
-        "refusal": false,
+        "refusal": !before.refusals.keys().eq(after.refusals.keys()),
         "findings": !before.findings.keys().eq(after.findings.keys()),
         "supports": supports,
-        "witnesses": before.witnesses != after.witnesses,
+        "witnesses": before.witnesses != after.witnesses || before.refusal_witnesses != after.refusal_witnesses,
         "conditional_supports": conditional,
         "alternatives": before.alternatives != after.alternatives,
         "gaps": before.gaps != after.gaps,

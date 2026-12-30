@@ -2,7 +2,7 @@
 # The readings are described in research-artefacts/cases/stagville-currency.md.
 # No person has verified them. Amounts are written in pence, 12 to the shilling
 # and 240 to the pound.
-# Not covered in this file. Q2 reports gaps instead of a formal refusal.
+# Q2 compares ordinary sums with sums checked once per purchase below.
 # Q5 uses a temporary exclusion at the original rate. tests/stagville.rs
 # records each change separately and compares S1 with its written price.
 
@@ -128,3 +128,10 @@ ask "What do the descriptions amount to if the double mark does not repeat the u
   find ?dollars where ?dollars := sum ?x dollars of (?x part_of descriptions)
   -> always: nothing
   -> gap: 10839/64 [dollar] without caldwell_described dunlop_described inglis_described
+
+ask "Can all eight amounts be added once per purchase?" at "readings"
+  find ?n where ?n := sum ?x amount of (?x part_of ?column) once per records
+  -> always: sum refused (caldwell_columns and caldwell_described both refer to purchase4, dunlop_columns and dunlop_described both refer to purchase3, haxall_columns and haxall_described both refer to purchase1, inglis_columns and inglis_described both refer to purchase2, incompatible units in sum: [columns] [vcy])
+ask "Does conversion resolve both objections?" at "readings"
+  find ?n where ?n := sum ?x dollars of (?x part_of ?column) once per records
+  -> always: sum refused (caldwell_columns and caldwell_described both refer to purchase4, dunlop_columns and dunlop_described both refer to purchase3, haxall_columns and haxall_described both refer to purchase1, inglis_columns and inglis_described both refer to purchase2)

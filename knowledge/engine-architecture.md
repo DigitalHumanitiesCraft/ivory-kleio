@@ -138,6 +138,8 @@ It distinguishes two ways of taking an interpretation in.
 
 Without this distinction a search in a parish register would run from each person to all relatives, because every claim about descent could contradict another one.
 
+For a [sum checked against a reference](specification.md#a-sum-checked-against-a-reference), selection and the first pass also follow the named relation and the identities of its targets. [Question::probes](../src/answer.rs) adds a count over these links for that search alone. The first pass collects contexts of amounts and links to find disjointness claims. Exact evaluation starts with the original membership conditions. It then checks the references independently of missing amounts, so an absent link cannot silently remove an entry.
+
 From accepted interpretations the search goes on as follows.
 
 - A name adds every claim that identifies it with another name or separates it from one. A unit left open adds these claims for all contexts, because it can stand for each of them. If two names turn out to belong to one thing, whatever was looked for under one is looked for under both.

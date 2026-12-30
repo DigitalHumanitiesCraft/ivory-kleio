@@ -24,7 +24,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 ## Open
 
 - The [core principle](specification.md#adr-08-occurrence-content-and-reference) is settled. Its [proposed representation](interpretation-result.md#proposed-representation-of-reference) and *AI Agency* remain proposals. The [revision checks](#2026-12-30-questions-across-revisions) leave the historical reference of the ambiguous entries open.
-- M6 awaits [human review](plan.md#proposed-review-of-the-stagville-page). The [separate revisions](#2026-12-30-stagville-revisions) exercise Q5. Q2 still returns gaps for incompatible units and possible double counting. The [contract](../research-artefacts/cases/stagville-currency.md#executable-case) requires a formal refusal.
+- M6 awaits [human review](plan.md#proposed-review-of-the-stagville-page). The [case contract](../research-artefacts/cases/stagville-currency.md#executable-case) distinguishes the tested operations from the proposed readings.
 - The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - Complete the [inventory](../research-artefacts/corpus.csv) for works cited only in the [December review](../research-artefacts/reading-notes/initial-source-record.md#model-review). Check the 2020 Appendix II formulae against images and read the separate 1993 tutorial.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
@@ -42,6 +42,28 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [core model](core-model.md) and cases still await scholarly review.
 
 ## Entries
+
+### 2026-12-30 Sums by reference
+
+The [operation](specification.md#a-sum-checked-against-a-reference) asks whether every selected entry can contribute once per purchase under a particular interpretation. The first [tests](../tests/reference_sums.rs) failed at the question syntax. Under the proposed Stagville readings, the answer now identifies four repeated targets and two incompatible units. After conversion it still identifies the same four pairs. Without the pairings it reports eight unresolved references. The evidence includes the positions of both links for each pair. The historical identifications remain open.
+
+Review exposed three reproducible errors. An outer variable could admit a missing value into the membership test. The first pass overlooked a disjointness claim made separately from the amounts. Repeating a general link in a narrower context could change the result when an entry was renamed. The tests now require the same result after renaming, check redundant evidence for membership, amount and reference, and distinguish incompatible contexts from the result after withdrawing the exclusion.
+
+Two revision tests failed before the comparison separated a refusal from its grounds. Replacing the sole justification now changes the reported evidence while preserving the cause. A matching shortened list leaves the comparison of support undecided. The check with 31, 32 and 33 independent links in both orders preserves the refusal. The display limit applies to listed grounds. Aggregates still choose one derivation per contributing part. These checks do not establish exhaustive provenance for every possible reading.
+
+Both questions ran on the three revisions of the [page](../cases/basic-money.ivory) through the CLI. All six reports reproduced. The hypothetical exchange rate changed the relevant readings of the converted sum and left the four causes intact. Withdrawing the repeated unit added a gap to both reports. All 469 version 2 reports generated with `a83dda2` for the earlier catalogue reproduced, including two refusals.
+
+For the [dispute check](#2026-12-30-disputes-beyond-the-displayed-grounds), a local enumeration extended the binary assignments to four through eight conditions. In both search modes the 496 complete cases gave a contradiction. Removing the middle condition from the support of the question gave a positive answer with the expected relevant readings in all 496 controls. With the new question in the generator, 960 sequences at seed `0x3030_2026` compared five session reports with fresh queries after each of 16,638 accepted and 1,599 refused edits. All 91,185 reports matched. The comparison used the same evaluator on separate stores.
+
+An extra [evaluation](../tests/evaluation.rs) at `IVORY_SEED=30122026` failed its coverage check. All 69,768 comparisons agreed but only 490 combinations were excluded. The test now samples 5,000 collections instead of 2,500. The threshold remains above 500 exclusions. The evaluation and selection suites passed with the same seed.
+
+Increasing the sample exposed a weakness in the [fault audit](../scripts/planted_faults.py). When the first pass skipped disputes, the old test failed only because it counted 426 exclusions. The larger sample met the coverage threshold even with that fault. The audit now assigns this fault to the [dispute tests](../tests/disputes.rs). All seven failed on the faulty code because the answers or conflicts differed from their independent expectations.
+
+The final Rust run in Ubuntu under WSL passed 222 tests, formatting, Clippy, doc tests and the temporal round trip. The audit detected all 74 faults across the unchanged 69 checks and a repeat of all five affected checks after the sample change. The independent currency calculation and CSV reader check passed. The native Windows binary was not tested. No human assessment of the Stagville page follows from these runs.
+
+The [complete delivery check](testing.md#complete-delivery) repeated the register experiment with this executable. All 41,348 source occurrences and 37,778 candidate pairs matched the CSV reference. Removing one candidate for each of the 12 ambiguous entries changed exactly 24 of 75,532 locality and date reports. The separate citation test for I.4966 retained its value on one ground, then lost the derived result after withdrawal of the remaining links. Its recorded wording and machine attribution remained accessible. The full trace stream was byte-identical. The register tests assess reference and revision. The monetary examples supply the separate evidence for addition.
+
+Replaying the first revision, verifying the file and reproducing the saved report after reload all passed. A second export matched the first byte for byte.
 
 ### 2026-12-30 Stagville revisions
 

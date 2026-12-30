@@ -43,6 +43,21 @@ Read each finding's `grounds` as alternatives. All interpretation IDs within one
 
 In a comparison, `findings` tests the union of answers. For findings present on both sides, `supports` compares the displayed grounds and `conditional_supports` their assignment to combinations. A matching truncated prefix gives `null` if no other difference settles the comparison. `alternatives` compares the combinations and their outcomes, `choice_records` the choices and releases shown in the reports. Gaps, conflicts and relevant interpretations have separate fields. A refused side makes substantive comparisons unavailable. A query refusal has exit code 2 and a JSON reason in JSON mode. File and command errors go to standard error.
 
+### One amount per reference
+
+The [Stagville case](../cases/basic-money.ivory) asks whether the amounts in the descriptions and the columns can all enter one total. The researcher specifies what each entry records.
+
+```
+find ?n where ?n := sum ?x amount of (?x part_of ?column) once per records
+find ?n where ?n := sum ?x dollars of (?x part_of ?column) once per records
+```
+
+Use `once per` after a single sum in a question. The conditions in parentheses determine membership. The named relation links each entry to a thing. A missing or ambiguous link leaves the entry in the question with an `unresolved_reference` gap. If two targets may be the same, the sum remains open. Two entries referring to the same purchase require a choice of valuation. The engine cannot silently pick one.
+
+An outcome with `refusal.kind` equal to `unsafe_sum` gives the reasons for that reading. Each cause names the pair and its target or the incompatible units and their operands, with grounds and witnesses. Other readings can still yield a value. The command succeeds even when every reading refuses the sum. A misspelled relation unknown to the database refuses the entire question.
+
+The comparison reports a change of causes under their respective combinations in `refusal`. For a retained cause, compare `supports`, `conditional_supports` and `witnesses` separately. Equal shortened lists can leave support changes undecided. In a case file, `because` after a refused sum requires the named set of grounds for every cause.
+
 ### Follow a derivation
 
 Version 2 of the answer report pairs each `grounds[i]` with `witnesses[i]`. The latter records one derivation for that set of grounds. Open the corresponding branch in `by_combination` to check a particular reading.

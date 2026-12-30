@@ -1,9 +1,12 @@
 //! Answers a question for every combination of alternatives that can hold together.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::evaluate::{CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, Support, opposite};
+use crate::evaluate::{
+    CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, SumCauses, Support, opposite,
+};
 use crate::extent::Holds;
 use crate::index::{self, Pattern};
 use crate::record::*;
@@ -20,6 +23,38 @@ pub struct Question {
     /// conditions are met.
     pub select: Vec<String>,
     pub conditions: Vec<Condition>,
+    /// Optional relation defining the counting unit of a single sum.
+    pub once_per: Option<String>,
+}
+
+impl Question {
+    /// Look up the targets and their identities as for a count, independently
+    /// of the amount. An inner join here would lose entries without a target.
+    pub(crate) fn probes(&self) -> Cow<'_, [Condition]> {
+        let (Some(property), [Condition::Sum { item, of, .. }]) =
+            (&self.once_per, self.conditions.as_slice())
+        else {
+            return Cow::Borrowed(&self.conditions);
+        };
+        // These private variable names cannot occur in the notation.
+        let counted = Term::Variable("\0target".into());
+        let mut linked = of.clone();
+        linked.push(Condition::Stated {
+            subject: item.clone(),
+            property: property.clone(),
+            value: Expression::Term(counted.clone()),
+            denied: false,
+            within: None,
+        });
+        // The output name of the sum can also be a local variable inside it.
+        // Resolve links before that name is bound to the total.
+        let links = Condition::Count {
+            result: "\0count".into(),
+            counted,
+            of: linked,
+        };
+        Cow::Owned(vec![links, self.conditions[0].clone()])
+    }
 }
 
 /// One decision of an open choice.
@@ -56,6 +91,8 @@ pub struct Outcome {
     /// has no answer, which says nothing about the past.
     pub found: Vec<(Found, Reasons)>,
     pub gaps: BTreeSet<Gap>,
+    /// A refusal to add these operands under this combination of readings.
+    pub sum_refusal: SumCauses,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +129,7 @@ pub enum Refusal {
     TooManyCombinations,
     EndlessRules,
     CircularCount,
+    InvalidCountingUnit,
 }
 
 impl Refusal {
@@ -102,6 +140,7 @@ impl Refusal {
             Self::TooManyCombinations => "too_many_combinations",
             Self::EndlessRules => "evaluation_limit",
             Self::CircularCount => "circular_count",
+            Self::InvalidCountingUnit => "invalid_counting_unit",
         }
     }
 }
@@ -114,6 +153,7 @@ impl fmt::Display for Refusal {
             Self::TooManyCombinations => write!(f, "too many open choices bear on this question"),
             Self::EndlessRules => write!(f, "the rules lead to ever new values or to too many"),
             Self::CircularCount => write!(f, "a rule counts what depends on its own result"),
+            Self::InvalidCountingUnit => write!(f, "once per requires a single sum"),
         }
     }
 }
@@ -154,7 +194,12 @@ pub(crate) fn check(view: &View, question: &Question) -> Result<(), Refusal> {
     if let Some(name) = question.select.iter().find(|name| !bound.contains(*name)) {
         return Err(Refusal::Invalid(Invalid::Unbound(name.clone())));
     }
-    check_names(state, &question.conditions)
+    if question.once_per.is_some()
+        && !matches!(question.conditions.as_slice(), [Condition::Sum { .. }])
+    {
+        return Err(Refusal::InvalidCountingUnit);
+    }
+    check_names(state, &question.probes())
 }
 
 fn answer(view: &View, question: &Question, selection: &Selection) -> Result<Answer, Refusal> {
@@ -262,7 +307,7 @@ pub(crate) fn exact(
     })
 }
 
-type Part = (Vec<(Found, Reasons)>, BTreeSet<Gap>);
+type Part = (Vec<(Found, Reasons)>, BTreeSet<Gap>, SumCauses);
 
 /// Everything that follows if exactly these interpretations hold, or the
 /// interpretations behind a contradiction.
@@ -292,6 +337,7 @@ fn evaluate(
         return Ok(Err(conflict.clone()));
     }
     let start = Row::showing(&question.select);
+    let mut refusal = SumCauses::new();
     let mut rows: Vec<(bool, Row)> = Vec::new();
     // Denials of a single statement are found as such.
     let keep_failed = !matches!(
@@ -299,7 +345,12 @@ fn evaluate(
         [Condition::Stated { denied: false, .. }]
     );
     for (denied, conditions) in both_sides(question) {
-        let found = if keep_failed {
+        let found = if let Some(key) = &question.once_per {
+            model
+                .sum(&conditions[0], &start, &mut gaps, Some((key, &mut refusal)))
+                .into_iter()
+                .collect()
+        } else if keep_failed {
             let (mut rows, undecided) = model.decide(&conditions, start.clone(), &mut gaps);
             rows.retain(|row| row.holds != Holds::No || !undecided);
             rows
@@ -348,7 +399,7 @@ fn evaluate(
         };
         key.holds == Holds::Yes || !(settled(true) || settled(false))
     });
-    Ok(Ok((found.into_iter().collect(), gaps)))
+    Ok(Ok((found.into_iter().collect(), gaps, refusal)))
 }
 
 /// Whoever asks for a statement also wants to know if someone denies it.
@@ -372,9 +423,19 @@ fn relevant(
     let model = Evaluator::new(state, &selection.usable, reported, false)?.derive(&mut ignored)?;
     let mut found = BTreeSet::new();
     let start = Row::showing(&question.select);
-    for (_, conditions) in both_sides(question) {
+    let probes = if question.once_per.is_some() {
+        vec![(false, question.probes().into_owned())]
+    } else {
+        both_sides(question)
+    };
+    for (_, conditions) in probes {
         for row in model.decide(&conditions, start.clone(), &mut ignored).0 {
             found.extend(row.reasons.everything().iter().cloned());
+            if question.once_per.is_some()
+                && let Some(apart) = model.never_together(&row.within, &row.within)
+            {
+                found.extend(apart.everything().iter().cloned());
+            }
         }
     }
     if model.exhausted() {
@@ -550,7 +611,10 @@ fn smallest(
 /// difference.
 fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> Vec<Outcome> {
     let same = |a: &Part, b: &Part| {
-        a.1 == b.1 && a.0.len() == b.0.len() && a.0.iter().zip(&b.0).all(|(x, y)| x.0 == y.0)
+        a.2 == b.2
+            && a.1 == b.1
+            && a.0.len() == b.0.len()
+            && a.0.iter().zip(&b.0).all(|(x, y)| x.0 == y.0)
     };
     let mut kept: Vec<usize> = (0..choices.len()).collect();
     for at in 0..choices.len() {
@@ -576,7 +640,8 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
         let under: BTreeSet<Pick> = kept.iter().map(|at| named(&picks, *at)).collect();
         let all: BTreeSet<Pick> = (0..choices.len()).map(|at| named(&picks, at)).collect();
         let known = outcomes.iter_mut().find(|outcome| {
-            outcome.gaps == part.1
+            outcome.sum_refusal == part.2
+                && outcome.gaps == part.1
                 && outcome.found.len() == part.0.len()
                 && outcome.found.iter().zip(&part.0).all(|(x, y)| x.0 == y.0)
         });
@@ -587,6 +652,7 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
                 by_combination: Vec::new(),
                 found: part.0,
                 gaps: part.1,
+                sum_refusal: part.2,
             }),
             Some(outcome) => {
                 if !outcome.under.contains(&under) {

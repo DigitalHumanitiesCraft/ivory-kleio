@@ -111,7 +111,7 @@ fn check(reports: &Reports, changed_rate: bool, withdrawn: bool) {
             &["Conversion", "Described", "Ditto", "Entries", rate],
         );
     }
-    // Q2 currently reports gaps. A formal refusal remains open.
+    // Ordinary sums report gaps. See reference_sums.rs for the purchase check.
     for name in ["raw", "converted"] {
         assert_eq!(outcome(name)["findings"], json!([]));
         let gaps = outcome(name)["gaps"].as_array().unwrap();

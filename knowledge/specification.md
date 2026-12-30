@@ -59,6 +59,14 @@ The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rul
 
 ## Operation requirements
 
+### A sum checked against a reference
+
+For [Stagville Q2](../research-artefacts/cases/stagville-currency.md#q2-what-do-all-pound-amounts-in-s1-to-s4-add-up-to), a researcher can require one contribution per purchase. Name the relation in the question. Select the entries before looking up that relation or their values. Multiple proofs or proven aliases of one entry leave one operand. Equal amounts for demonstrably different purchases both contribute.
+
+Test each combination of interpretations separately. Refuse the sum for two selected operands referring to the same target or for incompatible units. Report both causes when both apply, with the entries, the target or units and the grounds and claim positions used. Conversion can remove only the unit objection. Keep admissible alternatives and distinguish an operation refusal from a refusal to evaluate the entire question.
+
+Missing or ambiguous references and uncertain identity leave gaps. They cannot establish a repeated target or justify a total. A missing amount must remain visible. A proven zero remains a value. Withdrawing a pairing must remove its use from the current answer and preserve the earlier report. Ordinary sums retain their contract. The explicit check applies to a single sum in a question and leaves stored rules and earlier reports unchanged.
+
 ### Relevance of a dispute
 
 During the [first pass](engine-architecture.md#selection), a dispute outside the open choices requires at least one complete path to a side through interpretations already in scope. Sharing a premise alone is insufficient. A complete path still counts when it falls beyond the displayed grounds. Apply the same test again when another dispute expands the relevant interpretations. For a choice already in scope, keep every dispute involving one of its members, since it can rule that member out.

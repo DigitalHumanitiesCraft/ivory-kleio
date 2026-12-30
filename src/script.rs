@@ -696,6 +696,13 @@ fn differences(answer: &Answer, expected: &[String]) -> Vec<String> {
         let outcome = open.remove(at);
         if let Some(reasons) = reasons {
             let wanted: BTreeSet<Id> = reasons.split_whitespace().map(Id::from).collect();
+            if outcome
+                .sum_refusal
+                .values()
+                .any(|given| !given.supports().contains(&wanted))
+            {
+                found.push(format!("missing     {findings} because {reasons}"));
+            }
             for (one, given) in &outcome.found {
                 if !given.supports().contains(&wanted) {
                     found.push(format!("missing     {} because {reasons}", show_found(one)));

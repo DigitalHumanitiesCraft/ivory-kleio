@@ -145,7 +145,7 @@ Exit condition. The measurement and the decision are in the journal.
 | M0 to M3 | completed | 2026-12-27, [recorded checks](journal.md#2026-12-27-indexes-and-selection) and [M3 evidence limit](engine-architecture.md#what-is-known-and-what-may-differ) |
 | M4 | implemented and tested | [Random edits, case catalogue and complete delivery](journal.md#2026-12-30-questions-across-revisions). Selectivity is measured for the specified changes. |
 | M5 | pending | [Interface choices](agent-interface-specification.md#open-decisions) remain open |
-| M6 | partially tested | [Separate revisions](journal.md#2026-12-30-stagville-revisions) and [remaining checks](../research-artefacts/cases/stagville-currency.md#executable-case). The Q2 refusal and human review remain open. |
+| M6 | partially tested | [Q2 refusals](journal.md#2026-12-30-sums-by-reference) and [separate revisions](journal.md#2026-12-30-stagville-revisions) have executable checks. The [readings and questions](#proposed-review-of-the-stagville-page) await human review. |
 | M7 and M8 | pending | Proposed on 2026-12-27 |
 
 The [native delivery run](journal.md#2026-12-30-native-revision-and-evidence) tested revision by reevaluating a given question. M4 adds selective reuse within a session. The CLI reports cover parts of M5. The harness comparison and human review in M6 remain outstanding.

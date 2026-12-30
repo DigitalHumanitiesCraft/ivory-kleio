@@ -124,6 +124,8 @@ Possible means that the answer depends on a number or date that is known only as
 
 The question determines what is counted. Two readings of one purchase can yield two valuations. Equal prices alone say nothing about whether two purchases are identical. In each reading the kernel checks membership and identity independently of the arithmetic.
 
+In a [sum checked against a reference](notation.md#one-amount-per-reference), the entries remain separate even when they refer to one purchase. A second proof of the same entry adds no operand. When two entries refer to one purchase, the answer identifies both and refuses the operation under that reading. Withdrawing the identification reopens the question of reference. The entries and the earlier answer remain available.
+
 If a value is absent, a gap may show the subtotal of the remaining items, including a genuine zero. If membership or identity is uncertain, no subtotal is safe. If the quantities use different units, the answer names the units and gives no subtotal, regardless of record order. A bare number has no unit and cannot silently acquire one. A failed calculation gives no subtotal either. These checks also apply when another item lacks a value.
 
 ## Cases

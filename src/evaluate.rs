@@ -257,12 +257,30 @@ pub enum Gap {
     PossiblySame(Id, Id),
     /// Whether this belongs to the sum is open.
     PossiblyIncluded(Id),
+    UnresolvedReference(Id),
+    DisjointContexts(BTreeSet<Id>),
     /// These have no usable value. The sum covers only the others.
     Incomplete {
         sum: Option<Value>,
         missing: BTreeSet<Id>,
     },
 }
+
+/// Reasons to refuse an addition under a particular reading.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SumCause {
+    RepeatedTarget {
+        first: Id,
+        second: Id,
+        target: Id,
+    },
+    IncompatibleUnits {
+        units: BTreeSet<Option<Id>>,
+        operands: BTreeMap<Id, Option<Id>>,
+    },
+}
+
+pub type SumCauses = BTreeMap<SumCause, Reasons>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Endless {
@@ -1131,15 +1149,8 @@ impl Model<'_> {
                 } => {
                     next.extend(self.count(result, counted, of, row, gaps));
                 }
-                Condition::Sum {
-                    result,
-                    item,
-                    property,
-                    within,
-                    of,
-                } => {
-                    let wanted = (property.as_str(), within);
-                    next.extend(self.sum(result, item, wanted, of, row, gaps));
+                Condition::Sum { .. } => {
+                    next.extend(self.sum(condition, row, gaps, None));
                 }
             }
         }
@@ -1491,7 +1502,11 @@ impl Model<'_> {
     }
 
     /// Why nothing can be in all of these contexts at once.
-    fn never_together(&self, some: &BTreeSet<Id>, others: &BTreeSet<Id>) -> Option<Reasons> {
+    pub(crate) fn never_together(
+        &self,
+        some: &BTreeSet<Id>,
+        others: &BTreeSet<Id>,
+    ) -> Option<Reasons> {
         let apart = self.disjoint.iter().filter(|(contexts, _)| {
             let parts = |places: &BTreeSet<Id>| -> BTreeSet<&Id> {
                 let belongs = |context: &&Id| {
@@ -2040,22 +2055,56 @@ impl Model<'_> {
         Some(out.with(result, Value::Quantity { number, unit: None }))
     }
 
-    fn sum(
+    pub(crate) fn sum(
         &self,
-        result: &str,
-        item: &Term,
-        (property, within): (&str, &Option<Id>),
-        of: &[Condition],
+        condition: &Condition,
         row: &Row,
         gaps: &mut BTreeSet<Gap>,
+        check: Option<(&str, &mut SumCauses)>,
     ) -> Option<Row> {
+        let Condition::Sum {
+            result,
+            item,
+            property,
+            within,
+            of,
+        } = condition
+        else {
+            unreachable!("only a sum can be checked against a counting unit");
+        };
         let mut out = row.clone();
         let mut items: Vec<Id> = Vec::new();
+        let mut members = BTreeMap::new();
         let mut complete = true;
-        for found in self.solve(of, row.apart(), gaps) {
+        // The variables projected by the outer question do not expose
+        // absent values in the membership test.
+        let inner = Row {
+            shown: Arc::default(),
+            ..row.apart()
+        };
+        let mut rows = self.solve(of, inner, gaps);
+        if check.is_some() {
+            rows.sort_by_key(|r| (Reverse(r.holds), r.within.len()));
+        }
+        for found in rows {
             let Some(Value::Thing(id)) = self.term(item, &found) else {
                 continue;
             };
+            if check.is_some() && found.holds != Holds::Yes {
+                // Only certain members can establish a duplicate or unit mismatch.
+                if !items
+                    .iter()
+                    .any(|other| self.sameness(other, &id).is_some())
+                {
+                    gaps.insert(Gap::PossiblyIncluded(id));
+                    complete = false;
+                }
+                continue;
+            }
+            if self.exact && check.is_some() && members.contains_key(&id) {
+                // A second proof cannot narrow an already established entry.
+                continue;
+            }
             out.within.extend(found.within.iter().cloned());
             out.reasons = self.also(&out.reasons, &found.reasons);
             if found.holds != Holds::Yes && self.exact {
@@ -2070,12 +2119,15 @@ impl Model<'_> {
                     out.reasons = self.also(&out.reasons, reasons);
                 }
                 known |= one == Holds::Yes;
-                if one == Holds::Possibly && self.exact {
+                if one == Holds::Possibly && self.exact && check.is_none() {
                     gaps.insert(Gap::PossiblySame(other.clone(), id.clone()));
                     complete = false;
                 }
             }
             if !known || !self.exact {
+                if check.is_some() && found.holds == Holds::Yes {
+                    members.insert(id.clone(), found.reasons);
+                }
                 items.push(id);
             }
         }
@@ -2086,11 +2138,12 @@ impl Model<'_> {
         let mut sum: Option<Value> = None;
         let mut missing = BTreeSet::new();
         let mut incompatible_units = BTreeSet::new();
+        let mut operands = BTreeMap::new();
         for id in items {
-            let name = "value".to_string();
+            let name = "\0amount".to_string();
             let wanted = Condition::Stated {
                 subject: Term::Fixed(Value::Thing(id.clone())),
-                property: property.into(),
+                property: property.clone(),
                 value: Expression::Term(Term::Variable(name.clone())),
                 denied: false,
                 within: within.clone(),
@@ -2099,12 +2152,16 @@ impl Model<'_> {
                 values: BTreeMap::new(),
                 ..out.apart()
             };
-            let values = self.solve(&[wanted], start, gaps);
+            let mut values = self.solve(&[wanted], start, gaps);
             if !self.exact {
                 for found in values {
+                    out.within.extend(found.within.iter().cloned());
                     out.reasons = self.also(&out.reasons, &found.reasons);
                 }
                 continue;
+            }
+            if check.is_some() {
+                keep_general_proofs(&mut values);
             }
             let found = match values.as_slice() {
                 [found] if found.holds == Holds::Yes && found.values[&name].is_range() => found,
@@ -2114,9 +2171,19 @@ impl Model<'_> {
                 }
             };
             let value = &found.values[&name];
+            if check.is_some()
+                && let Value::Quantity { unit, .. } = value
+            {
+                operands.insert(id, unit.clone());
+            }
             // A present but incompatible amount must never look like an absent one.
             if let Some(previous) = &sum {
                 let Some(next) = calculate(Function::Add, previous, value) else {
+                    // This operand is evidence for a failed addition too.
+                    if check.is_some() {
+                        out.reasons = found.reasons.clone();
+                        out.within = found.within.clone();
+                    }
                     match (previous, value) {
                         (Value::Quantity { unit: a, .. }, Value::Quantity { unit: b, .. })
                             if a != b =>
@@ -2140,7 +2207,23 @@ impl Model<'_> {
         if !self.exact {
             return Some(out.with(result, Value::Unknown));
         }
-        if !incompatible_units.is_empty() {
+        if let Some((key, causes)) = check {
+            if !incompatible_units.is_empty() {
+                causes.insert(
+                    SumCause::IncompatibleUnits {
+                        units: incompatible_units,
+                        operands,
+                    },
+                    out.reasons.clone(),
+                );
+            }
+            complete &= self.check_targets(key, members, &mut out, gaps, causes);
+            if self.never_together(&out.within, &out.within).is_some() {
+                gaps.insert(Gap::DisjointContexts(out.within.clone()));
+                causes.clear();
+                complete = false;
+            }
+        } else if !incompatible_units.is_empty() {
             gaps.insert(Gap::IncompatibleUnits(incompatible_units));
         }
         let sum = sum.filter(|_| complete);
@@ -2149,6 +2232,108 @@ impl Model<'_> {
             return None;
         }
         sum.map(|sum| out.with(result, sum))
+    }
+
+    fn check_targets(
+        &self,
+        property: &str,
+        members: BTreeMap<Id, Reasons>,
+        out: &mut Row,
+        gaps: &mut BTreeSet<Gap>,
+        causes: &mut SumCauses,
+    ) -> bool {
+        let mut targets: Vec<(Id, Id, Reasons)> = Vec::new();
+        let mut complete = true;
+        for (entry, membership) in members {
+            let Some((target, link)) = self.reference(&entry, property, &out.within, gaps) else {
+                gaps.insert(Gap::UnresolvedReference(entry));
+                complete = false;
+                continue;
+            };
+            out.within.extend(link.within);
+            out.reasons = self.also(&out.reasons, &link.reasons);
+            let why = membership.and(&link.reasons);
+            for (other, prior, evidence) in &targets {
+                let (same, relation) =
+                    self.relation(&Value::Thing(prior.clone()), &Value::Thing(target.clone()));
+                match same {
+                    Holds::Yes => {
+                        let mut grounds = evidence.and(&why);
+                        if let Some(alias) = relation {
+                            grounds = grounds.and(&alias);
+                        }
+                        causes.insert(
+                            SumCause::RepeatedTarget {
+                                first: other.clone(),
+                                second: entry.clone(),
+                                target: prior.clone(),
+                            },
+                            grounds,
+                        );
+                    }
+                    Holds::No => {
+                        if let Some(distinct) = relation {
+                            out.reasons = self.also(&out.reasons, &distinct);
+                        }
+                    }
+                    Holds::Possibly => {
+                        gaps.insert(Gap::PossiblySame(
+                            prior.min(&target).clone(),
+                            prior.max(&target).clone(),
+                        ));
+                        complete = false;
+                    }
+                }
+            }
+            targets.push((entry, target, why));
+        }
+        complete && causes.is_empty()
+    }
+
+    /// One target may be known by several names. Different targets require
+    /// separate readings before this entry can enter a sum.
+    fn reference(
+        &self,
+        entry: &Id,
+        property: &str,
+        within: &BTreeSet<Id>,
+        gaps: &mut BTreeSet<Gap>,
+    ) -> Option<(Id, Row)> {
+        let lookup = Condition::Stated {
+            subject: Term::Fixed(Value::Thing(entry.clone())),
+            property: property.into(),
+            value: Expression::Term(Term::Variable("target".into())),
+            denied: false,
+            within: None,
+        };
+        let start = Row {
+            within: within.clone(),
+            ..Row::showing(&[])
+        };
+        let mut matches = self.solve(&[lookup], start, gaps);
+        keep_general_proofs(&mut matches);
+        let mut rows = matches.into_iter();
+        let mut first = rows.next()?;
+        let Value::Thing(target) = first.values.get("target")?.clone() else {
+            return None;
+        };
+        if first.holds != Holds::Yes {
+            return None;
+        }
+        for next in rows {
+            let Value::Thing(other) = next.values.get("target")? else {
+                return None;
+            };
+            if next.holds != Holds::Yes {
+                return None;
+            }
+            if let Some(alias) = self.sameness(&target, other)? {
+                first.reasons = first.reasons.and(&alias);
+            }
+            first.within.extend(next.within);
+            first.reasons = first.reasons.and(&next.reasons);
+        }
+        Some((target, first))
     }
 
     /// Adds what a count or sum also rests on. One way to each part is enough,
@@ -2210,6 +2395,24 @@ fn any_amount(unit: Option<Id>) -> Value {
         number: Extent::unlimited(),
         unit,
     }
+}
+
+/// A claim repeated in a narrower context adds no constraint to a sum.
+/// Keep incomparable scopes and different values visible to the caller.
+fn keep_general_proofs(rows: &mut Vec<Row>) {
+    if rows.len() < 2 {
+        return;
+    }
+    rows.sort_by_key(|r| (r.within.len(), Reverse(r.holds)));
+    let mut general: Vec<Row> = Vec::new();
+    for row in rows.drain(..) {
+        if !general.iter().any(|r| {
+            r.values == row.values && r.holds >= row.holds && r.within.is_subset(&row.within)
+        }) {
+            general.push(row);
+        }
+    }
+    *rows = general;
 }
 
 fn is_identity(fact: &Fact, denied: bool) -> bool {

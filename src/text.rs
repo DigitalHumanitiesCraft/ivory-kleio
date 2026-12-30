@@ -10,7 +10,7 @@ use std::fmt::Write;
 
 use crate::answer::{Answer, Found, Outcome, Pick, Question};
 use crate::calendar::Calendar;
-use crate::evaluate::Gap;
+use crate::evaluate::{Gap, SumCause};
 use crate::extent::{Comparison, Extent, Holds, Interval, Number};
 use crate::record::*;
 use crate::value::{Absence, Label, Span, Value};
@@ -337,9 +337,17 @@ impl Reader {
             }
             self.need_keyword("where")?;
         }
+        let conditions = self.conditions()?;
+        let once_per = if self.keyword("once") {
+            self.need_keyword("per")?;
+            Some(self.word()?)
+        } else {
+            None
+        };
         Ok(Question {
             select,
-            conditions: self.conditions()?,
+            conditions,
+            once_per,
         })
     }
 
@@ -974,6 +982,14 @@ pub fn show_pick(pick: &Pick) -> String {
 
 /// What was found, without the combinations under which it follows.
 pub fn show_findings(outcome: &Outcome) -> String {
+    if !outcome.sum_refusal.is_empty() {
+        let causes = outcome
+            .sum_refusal
+            .keys()
+            .map(show_cause)
+            .collect::<Vec<_>>();
+        return format!("sum refused ({})", causes.join(", "));
+    }
     let found: Vec<String> = outcome
         .found
         .iter()
@@ -1000,6 +1016,19 @@ pub fn show_outcome(outcome: &Outcome) -> String {
     format!("{under}: {}", show_findings(outcome))
 }
 
+fn show_cause(cause: &SumCause) -> String {
+    match cause {
+        SumCause::RepeatedTarget {
+            first,
+            second,
+            target,
+        } => format!("{first} and {second} both refer to {target}"),
+        SumCause::IncompatibleUnits { units, .. } => {
+            show_gap(&Gap::IncompatibleUnits(units.clone()))
+        }
+    }
+}
+
 pub fn show_gap(gap: &Gap) -> String {
     match gap {
         Gap::StyleOfDating(style) => {
@@ -1022,6 +1051,8 @@ pub fn show_gap(gap: &Gap) -> String {
         Gap::NothingFound => "nothing was found to count or add".into(),
         Gap::PossiblySame(a, b) => format!("{a} and {b} might be one thing"),
         Gap::PossiblyIncluded(id) => format!("{id} might not belong here"),
+        Gap::UnresolvedReference(id) => format!("no unique counting unit for {id}"),
+        Gap::DisjointContexts(contexts) => format!("no common context for {}", list(contexts)),
         Gap::Incomplete {
             sum: Some(sum),
             missing,
@@ -1038,6 +1069,15 @@ pub fn show_answer(answer: &Answer, reasons: bool) -> String {
     for outcome in &answer.outcomes {
         let _ = writeln!(text, "{}", show_outcome(outcome));
         if reasons {
+            for (cause, grounds) in &outcome.sum_refusal {
+                let ways: Vec<_> = grounds.supports().iter().map(list).collect();
+                let _ = writeln!(
+                    text,
+                    "  {} because {}",
+                    show_cause(cause),
+                    ways.join(" or ")
+                );
+            }
             for (found, reasons) in &outcome.found {
                 let ways: Vec<String> = reasons.supports().iter().map(list).collect();
                 let _ = writeln!(

@@ -54,7 +54,8 @@ impl Selection {
     ) -> (Standing, BTreeSet<Id>, BTreeSet<Id>, bool) {
         let limit = worthwhile(view.state().interpretations().count());
         let mut search = Search::new(view, limit);
-        search.ask(&question.conditions);
+        let probes = question.probes();
+        search.ask(&probes);
         let rules = search
             .accepted
             .iter()
@@ -93,7 +94,8 @@ impl Selection {
 
     fn within(view: &View, question: &Question, limit: usize) -> Self {
         let mut search = Search::new(view, limit);
-        search.ask(&question.conditions);
+        let probes = question.probes();
+        search.ask(&probes);
         Self::finish(search)
     }
 
@@ -102,7 +104,8 @@ impl Selection {
     pub(crate) fn tracked(view: &View, question: &Question) -> (Self, Reads) {
         let mut search = Search::new(view, worthwhile(view.state().interpretations().count()));
         search.probes = Some(BTreeSet::new());
-        search.ask(&question.conditions);
+        let probes = question.probes();
+        search.ask(&probes);
         let reads = Reads {
             probes: search.probes.take().unwrap(),
             excluded: search.standing.exclusions().keys().cloned().collect(),

@@ -67,7 +67,10 @@ fn conclusion(report: &Value) -> Value {
             for f in found.as_array_mut().unwrap() {
                 f["by_combination"] = f["by_combination"][index].clone();
             }
-            branches.insert(picks.to_string(), json!([found, outcome["gaps"]]));
+            branches.insert(
+                picks.to_string(),
+                json!([found, outcome["gaps"], outcome["refusal"]]),
+            );
         }
     }
     json!([

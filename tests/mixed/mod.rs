@@ -370,6 +370,7 @@ impl Mixed {
             24 => format!("find ?x where ?x {p} ?x"),
             25 => format!("find ?u, ?k where ?u rate ?k, {a} n ?v [?u]"),
             27 => format!("find ?v where {a} n ?v [?u], ?u != u1"),
+            28 => format!("find ?n where ?n := sum ?y n of (?y {p} {a}) once per {q}"),
             26 => format!("find ?x where ?x date ?d, {a} date ?e, ?d = ?e"),
             _ => format!("whether {a} n {}", self.amount()),
         }

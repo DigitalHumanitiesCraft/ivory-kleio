@@ -108,6 +108,7 @@ enum Work {
 fn truncated(a: &Answer) -> bool {
     a.outcomes.iter().any(|o| {
         o.found.iter().any(|(_, r)| r.truncated())
+            || o.sum_refusal.values().any(|r| r.truncated())
             || o.by_combination.iter().flatten().any(|r| r.truncated())
     })
 }

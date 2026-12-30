@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 
 use crate::answer::{Answer, Outcome, Pick, Question, ask, ask_everything};
-use crate::evaluate::{Gap, Input, Reasons};
+use crate::evaluate::{Gap, Input, Reasons, SumCause};
 use crate::extent::Holds;
 use crate::index::Use;
 use crate::record::*;
@@ -54,6 +54,10 @@ fn gap(reason: &Gap) -> Value {
         Gap::NothingFound => json!({"kind":"nothing_found"}),
         Gap::PossiblySame(a, b) => json!({"kind":"possibly_same","items":[a.as_str(),b.as_str()]}),
         Gap::PossiblyIncluded(id) => json!({"kind":"possibly_included","item":id.as_str()}),
+        Gap::UnresolvedReference(id) => json!({"kind":"unresolved_reference","item":id.as_str()}),
+        Gap::DisjointContexts(contexts) => {
+            json!({"kind":"disjoint_contexts","contexts":ids(contexts)})
+        }
         Gap::Incomplete { sum, missing } => json!({
             "kind":"incomplete","sum":sum.as_ref().map(show),"missing":ids(missing),
         }),
@@ -122,10 +126,29 @@ fn outcome(part: &Outcome) -> Value {
             })
         })
         .collect();
-    json!({
+    let mut result = json!({
         "under":combinations(&part.under), "combinations":combinations(&part.combinations),
         "findings":findings, "gaps":part.gaps.iter().map(gap).collect::<Vec<_>>(),
-    })
+    });
+    if !part.sum_refusal.is_empty() {
+        let causes: Vec<_> = part.sum_refusal.iter().map(|(cause, reasons)| {
+            let mut item = match cause {
+                SumCause::RepeatedTarget { first, second, target } => json!({
+                    "kind":"repeated_target","items":[first.as_str(),second.as_str()],"target":target.as_str(),
+                }),
+                SumCause::IncompatibleUnits {units,operands} => json!({
+                    "kind":"incompatible_units","units":units.iter().map(|u|u.as_ref().map(Id::as_str)).collect::<Vec<_>>(),
+                    "operands":operands.iter().map(|(entry,unit)| (entry.as_str(),unit.as_ref().map(Id::as_str))).collect::<BTreeMap<_,_>>(),
+                }),
+            };
+            item["grounds"] = json!(reasons.supports().iter().map(ids).collect::<Vec<_>>());
+            item["grounds_truncated"] = json!(reasons.truncated());
+            item["witnesses"] = json!(witnesses(reasons));
+            item
+        }).collect();
+        result["refusal"] = json!({"kind":"unsafe_sum","causes":causes});
+    }
+    result
 }
 
 fn exclusion(why: &Unusable) -> Value {
@@ -361,7 +384,7 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
     )?;
     // Version 1 reported grounds without claim positions. Project the fresh
     // result only, so extra or altered fields in a saved file still fail.
-    if saved["version"] == 1 {
+    if saved["version"] == 1 && current.get("once_per").is_none() {
         current["version"] = json!(1);
         for outcome in current
             .get_mut("outcomes")
@@ -427,6 +450,7 @@ pub(crate) fn report(
             .iter()
             .flatten()
             .chain(part.found.iter().map(|(_, r)| r))
+            .chain(part.sum_refusal.values())
         {
             for witness in reasons.witnesses() {
                 for input in witness.inputs.iter().chain(&witness.qualified_by) {
@@ -570,6 +594,13 @@ pub(crate) fn report(
         "text":show_answer(answer,true),
         "agents":{},"sources":{},"traces":{},"reported":{},"contexts":{},
     });
+    if let Some(key) = &parsed.once_per {
+        result["once_per"] = json!(key);
+        result["operations"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!("once_per"));
+    }
     result["interpretations"] = interpretations;
     result["alternatives"] = alternatives;
     result["decisions"] = Value::Array(decisions);

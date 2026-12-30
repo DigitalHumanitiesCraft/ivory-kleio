@@ -37,6 +37,62 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "the projection leaks into sum membership",
+        "src/evaluate.rs",
+        "let mut rows = self.solve(of, inner, gaps);",
+        "let mut rows = self.solve(of, row.apart(), gaps);",
+        "reference_sums",
+    ),
+    Fault(
+        "amounts lose their contexts in the first pass",
+        "src/evaluate.rs",
+        "for found in values {\n                    out.within.extend(found.within.iter().cloned());",
+        "for found in values {",
+        "reference_sums",
+    ),
+    Fault(
+        "a repeated reference narrows the scope",
+        "src/evaluate.rs",
+        "keep_general_proofs(&mut matches);",
+        "",
+        "reference_sums",
+    ),
+    Fault(
+        "a comparison treats a shortened refusal as complete",
+        "src/revision.rs",
+        "*changed = None;",
+        "*changed = Some(false);",
+        "reference_sums",
+    ),
+    Fault(
+        "selection ignores the counting relation",
+        "src/select.rs",
+        "let mut search = Search::new(view, limit);\n        let probes = question.probes();\n        search.ask(&probes);\n        Self::finish(search)",
+        "let mut search = Search::new(view, limit);\n        search.ask(&question.conditions);\n        Self::finish(search)",
+        "reference_sums",
+    ),
+    Fault(
+        "a repeated target silently loses its refusal",
+        "src/evaluate.rs",
+        "complete && causes.is_empty()",
+        "causes.clear(); complete",
+        "reference_sums",
+    ),
+    Fault(
+        "a reference outside the context is allowed",
+        "src/evaluate.rs",
+        "self.reference(&entry, property, &out.within, gaps)",
+        "self.reference(&entry, property, &BTreeSet::new(), gaps)",
+        "reference_sums",
+    ),
+    Fault(
+        "shortened refusal proofs look conclusive",
+        "src/session.rs",
+        "|| o.sum_refusal.values().any(|r| r.truncated())",
+        "",
+        "reference_sums",
+    ),
+    Fault(
         "possible identity depends on operand order",
         "src/revision.rs",
         "GapKey::Pair(a.min(b), a.max(b))",
@@ -239,7 +295,7 @@ FAULTS = [
         "src/answer.rs",
         "        for dispute in &model.disputes {",
         "        for dispute in model.disputes.iter().take(0) {",
-        "evaluation",
+        "disputes",
     ),
     Fault(
         "possible contradictions of a single value are not noted",

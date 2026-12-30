@@ -93,7 +93,9 @@ fn the_same_follows_from_everything() {
 fn answers_agree_although_only_a_part_is_looked_at() {
     let mut dice = Dice::new(7);
     let (mut compared, mut excluded, mut divided, mut failed) = (0, 0, 0, 0);
-    for round in 0..2500 {
+    // Exclusions are rare. The smaller sample missed the coverage
+    // threshold with IVORY_SEED=30122026.
+    for round in 0..5000 {
         let sample = Sample::random(&mut dice, round % 4 == 0);
         let text = sample.script();
         let store = stored(&text);
@@ -134,7 +136,7 @@ fn answers_agree_although_only_a_part_is_looked_at() {
     }
     assert!(
         compared > 10_000 && excluded > 500 && divided > 1000 && failed > 100,
-        "{compared} {excluded} {divided} {failed}"
+        "compared {compared}, excluded {excluded}, divided {divided}, failed conditions {failed}"
     );
 }
 
