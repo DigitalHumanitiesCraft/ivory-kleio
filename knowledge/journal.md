@@ -43,6 +43,18 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Locating differences in saved reports
+
+The [gift case](../cases/events-6-gift.ivory) at line 100 gave a reproducible failure. I rebuilt `06c4461`, recorded the question at revision 1 and replayed the saved report with the executable of the previous step. The only diagnostic said the report differed. The new [process test](../tests/program.rs) first failed on the missing location. The [comparison](notation.md#compare-revisions-and-reproduce-older-reports) now distinguishes an effort change from a changed source, claim or decision. File, checkpoint and report formats stay unchanged.
+
+A read-only reviewer had received earlier coordination messages on another question. I reproduced both objections. A refusal replacing an answer hid all the former answer sections behind one notice of unexpected fields. A requester absent at the given revision could put arbitrary text on the terminal. The revised check recognises known sections that disappear and reports the requester field without echoing its contents. A diagnostic points out one difference per changed section. It cannot establish why the two runs differ.
+
+I regenerated all 471 version 7 reports with the earlier build. Of these, 470 reproduced unchanged. The only differing section of the remaining report was `/effort/steps` with 132 stored and 125 recomputed. Editing that counter on a diagnostic copy restored equality. A temporary check removed sections from pairs of version 7 and 8 reports, preserving the request. The messages located all 16,124 removed sections. Replacing valid questions with invalid ones in separate copies made 14,236 sections disappear on recomputation. Their names were reported alongside the refusal.
+
+I opened the two complete databases of the [assignment experiment](#2026-12-30-register-ids-and-their-supporting-occurrences) at revision 2. All 3,582 lists of IDs agreed. Reports for 3,580 regesta reproduced across assignments. Both other reports failed reproduction in both directions. Each diagnostic named all six differing sections. The decisions, excluded interpretations, grounds of the findings, relevant readings, search exclusions and rendered answer differed. For each reported location a separate lookup in the two JSON objects confirmed the difference. These trials test a change of evidence even where the reported IDs agree.
+
+The complete delivery run before the review corrections agreed with the totals at `67fa49b`. The two-database check above used the corrected code. Formatting, Clippy, 283 Rust tests, documentation tests and the temporal round trip passed. The [fault audit](../scripts/planted_faults.py) detected all 127 planted faults, including four in the new diagnostic. Ruff and the website checks, tests, build and link verification passed.
+
 ### 2026-12-30 Register IDs and their supporting occurrences
 
 The [reverse lookup](testing.md#complete-delivery) asks which register IDs cite each regest under a match of citation strings. The earlier witness check assumed a fixed register row and failed to locate the ID when the question fixed the regest instead. A second reader independently computed the expected counts from the complete exports. The reader had received earlier coordination messages about the project. I checked the counts against the two files.

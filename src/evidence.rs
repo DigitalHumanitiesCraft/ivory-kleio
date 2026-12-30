@@ -525,6 +525,9 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         .map(|v| v.as_str().map(Id::from).ok_or(invalid))
         .collect::<Result<BTreeSet<_>, _>>()?;
     let legacy = saved["version"].as_u64().filter(|v| matches!(v, 1..=7));
+    if revision > store.revision() {
+        return Err("no such revision".into());
+    }
     let mut current = query_in(
         store,
         revision,
@@ -533,7 +536,8 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         question,
         (whole, legacy),
         by.as_ref(),
-    )?;
+    )
+    .map_err(|_| format!("cannot resolve /requested_by at revision {revision}"))?;
     // Project the fresh result only. Extra or altered fields in a saved
     // file still fail. Version 1 predates reference-checked sums.
     let original = saved["version"] == 1 && current.get("once_per").is_none();
@@ -623,9 +627,89 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         }
     }
     if current != *saved {
-        return Err("the report differs from the recomputed result".into());
+        let current = current.as_object().expect("query reports are objects");
+        let saved = saved.as_object().ok_or(invalid)?;
+        let mut differences = Vec::new();
+        for (field, value) in current {
+            if saved.get(field) != Some(value) {
+                differences.push(difference(format!("/{field}"), saved.get(field), value));
+            }
+        }
+        // A refusal can replace an answer, or the last contradiction can
+        // disappear. Name only sections defined by the report format.
+        let mut unknown = false;
+        for field in saved.keys().filter(|key| !current.contains_key(*key)) {
+            match field.as_str() {
+                "agents"
+                | "alternatives"
+                | "contexts"
+                | "contradiction_evidence"
+                | "contradictions"
+                | "decisions"
+                | "effort"
+                | "error"
+                | "interpretations"
+                | "once_per"
+                | "operations"
+                | "outcomes"
+                | "refusal"
+                | "releases"
+                | "relevant"
+                | "reported"
+                | "search"
+                | "sources"
+                | "text"
+                | "traces"
+                | "view" => {
+                    differences.push(format!("/{field} (absent from recomputed report)"));
+                }
+                _ => unknown = true,
+            }
+        }
+        if unknown {
+            differences.push("root (unexpected field in saved report)".into());
+        }
+        return Err(format!(
+            "the report differs from the recomputed result at {}",
+            differences.join(", ")
+        ));
     }
     Ok(())
+}
+
+// Show one location per changed section. Follow only the recomputed shape:
+// keys and free text from an untrusted report must not reach the terminal.
+fn difference(path: String, saved: Option<&Value>, current: &Value) -> String {
+    let Some(saved) = saved else {
+        return format!("{path} (missing in saved report)");
+    };
+    match (saved, current) {
+        (Value::Object(old), Value::Object(new)) => {
+            for (key, value) in new {
+                if old.get(key) != Some(value) {
+                    let part = key.replace('~', "~0").replace('/', "~1");
+                    return difference(format!("{path}/{part}"), old.get(key), value);
+                }
+            }
+            format!("{path} (unexpected field in saved report)")
+        }
+        (Value::Array(old), Value::Array(new)) => {
+            for (index, value) in new.iter().enumerate() {
+                if old.get(index) != Some(value) {
+                    return difference(format!("{path}/{index}"), old.get(index), value);
+                }
+            }
+            format!("{path}/{} (unexpected element in saved report)", new.len())
+        }
+        _ => {
+            if path.starts_with("/effort/")
+                && let (Some(a), Some(b)) = (saved.as_u64(), current.as_u64())
+            {
+                return format!("{path} (saved {a}, recomputed {b})");
+            }
+            path
+        }
+    }
 }
 
 /// Report a successful ask. The caller supplies its original question string

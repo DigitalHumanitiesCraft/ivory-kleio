@@ -336,6 +336,112 @@ fn repeats_the_actual_question_view_and_grounds_after_later_changes() {
 }
 
 #[test]
+fn replay_distinguishes_effort_from_changed_evidence() {
+    let dir = tempdir().unwrap();
+    let database = dir.path().join("db");
+    let db = database.to_str().unwrap();
+    text(&["load", &case(), db]);
+    let path = dir.path().join("saved.json");
+    let original = text(&[
+        "ask",
+        db,
+        "find ?when where johann_meier died ?when",
+        "--at",
+        "1",
+        "--json",
+    ]);
+    let mut saved: serde_json::Value = serde_json::from_str(&original).unwrap();
+    let check = |report: &serde_json::Value| {
+        let bytes = serde_json::to_vec(report).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let output = run(&["reproduce", db, path.to_str().unwrap()]);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let steps = saved["effort"]["steps"].as_u64().unwrap();
+    saved["effort"]["steps"] = (steps + 1).into();
+    let diagnostic = check(&saved);
+    assert!(diagnostic.contains(&format!(
+        "/effort/steps (saved {}, recomputed {steps})",
+        steps + 1
+    )));
+    assert!(!diagnostic.contains("/outcomes"));
+
+    saved["outcomes"][0]["findings"][0]["witnesses"][0]["claims"][2][1] = 9.into();
+    saved["interpretations"]["Death1702"]["grounds"] = "private reading".into();
+    saved["traces"]["t_last"]["content"] = "private source".into();
+    saved.as_object_mut().unwrap().remove("requested_by");
+    saved["private\nkey"] = true.into();
+    let diagnostic = check(&saved);
+    for location in [
+        "/effort/steps",
+        "/outcomes/0/findings/0/witnesses/0/claims/2/1",
+        "/interpretations/Death1702/grounds",
+        "/traces/t_last/content",
+        "/requested_by (missing in saved report)",
+        "unexpected field in saved report",
+    ] {
+        assert!(diagnostic.contains(location), "{diagnostic}");
+    }
+    assert!(!diagnostic.contains("private"));
+    let mut saved: serde_json::Value = serde_json::from_str(&original).unwrap();
+    saved["outcomes"][0]["findings"][0]["grounds"][0]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    saved["engine"]["private"] = false.into();
+    let diagnostic = check(&saved);
+    assert!(diagnostic.contains("/outcomes/0/findings/0/grounds/0/1"));
+    assert!(diagnostic.contains("/engine (unexpected field in saved report)"));
+    assert!(!diagnostic.contains("private"));
+    saved["outcomes"][0]["findings"][0]["grounds"][0]
+        .as_array_mut()
+        .unwrap()
+        .extend([serde_json::json!("Death1702"), serde_json::Value::Null]);
+    assert!(check(&saved).contains("/outcomes/0/findings/0/grounds/0/2 (unexpected element"));
+
+    // The same request may now yield a refusal. Its former evidence sections
+    // must be identifiable even though the new report has no such fields.
+    let mut saved: serde_json::Value = serde_json::from_str(&original).unwrap();
+    saved["question"] = "find ?x".into();
+    let diagnostic = check(&saved);
+    for location in ["/effort", "/outcomes", "/traces", "/refusal"] {
+        assert!(diagnostic.contains(location), "{diagnostic}");
+    }
+    saved["requested_by"] = "private\nreader".into();
+    let diagnostic = check(&saved);
+    assert!(diagnostic.contains("/requested_by") && !diagnostic.contains("private"));
+}
+
+#[test]
+fn replay_reports_the_escaped_location_on_a_refusal() {
+    let dir = tempdir().unwrap();
+    let file = dir.path().join("db");
+    let db = file.to_str().unwrap();
+    let records = dir.path().join("records.ivory");
+    std::fs::write(
+        &records,
+        "on 2026-12-30\nagent A/B person \"Reader\"\ncommit \"reader\"\n",
+    )
+    .unwrap();
+    text(&["load", records.to_str().unwrap(), db]);
+    let response = run(&["ask", db, "find ?x", "--json", "--by", "A/B"]);
+    assert_eq!(response.status.code(), Some(2));
+    let mut saved: serde_json::Value = serde_json::from_slice(&response.stdout).unwrap();
+    saved["agents"]["A/B"]["kind"] = "machine".into();
+    saved["refusal"]["kind"] = "unknown_name".into();
+    let path = dir.path().join("refusal.json");
+    std::fs::write(&path, saved.to_string()).unwrap();
+    let failure = run(&["reproduce", db, path.to_str().unwrap()]);
+    assert_eq!(failure.status.code(), Some(2));
+    let error = String::from_utf8(failure.stderr).unwrap();
+    assert!(error.contains("/agents/A~1B/kind"), "{error}");
+    assert!(error.contains("/refusal/kind"), "{error}");
+}
+
+#[test]
 fn wrong_calls_fail_with_a_message() {
     let folder = tempdir().unwrap();
     let file = folder.path().join("db");

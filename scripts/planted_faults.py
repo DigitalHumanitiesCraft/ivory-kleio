@@ -37,6 +37,34 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "a refusal conceals missing evidence sections",
+        "src/evidence.rs",
+        '| "outcomes"',
+        '| "unrecognised_outcomes"',
+        "program",
+    ),
+    Fault(
+        "a replay prints an untrusted requester",
+        "src/evidence.rs",
+        '.map_err(|_| format!("cannot resolve /requested_by at revision {revision}"))?',
+        "?",
+        "program",
+    ),
+    Fault(
+        "replay treats a missing nullable field as an explicit null",
+        "src/evidence.rs",
+        "if saved.get(field) != Some(value) {",
+        "if saved.get(field).unwrap_or(&Value::Null) != value {",
+        "program",
+    ),
+    Fault(
+        "replay hides an evidence change behind the first difference",
+        "src/evidence.rs",
+        'differences.join(", ")',
+        "differences[0]",
+        "program",
+    ),
+    Fault(
         "a named conclusion delays a settled conflict",
         "src/evaluate.rs",
         "used && calculated(value)",

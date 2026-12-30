@@ -105,6 +105,10 @@ Locate every record shown in an answer at its original commit and position withi
 
 Use only the confirmed history. Check the same locations after rejection of an edit, reopening, recovery of registered questions, historical replay and reloading the export. A report that names an incorrect location must fail strict reproduction. A report issued before these locations were available can establish only the fields it recorded.
 
+### Differences during reproduction
+
+When a saved request can be repeated, strict reproduction must identify where its report differs. Include a location in each changed top-level section of the original report format. A change of effort must be distinguishable from a change of evidence, even when both occur. Compare missing keys separately from explicit nulls. Report the two counts for a changed effort measure. Keep source text, free text and unexpected keys supplied by a report out of the diagnostic. Preserve the saved report, the database and the strict equality test.
+
 ### Questions kept across revisions
 
 When comparing gaps, possible identity is symmetric. Reporting that two entries may refer to one purchase in reverse order leaves the gap unchanged. A change of rate can still change the relevant interpretations. Preserve the reported order in each original answer.
