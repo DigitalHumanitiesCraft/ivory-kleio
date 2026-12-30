@@ -78,7 +78,23 @@ Version 5 records `contradiction_evidence` whenever an evaluated combination is 
 
 Version 6 adds `recorded_at` to each record in the evidence. In the [correction example](../tests/recording.rs), the question at revision 4 cites `Correction` at revision 3, position 2. Open the third commit and count records from zero. The first claim of that interpretation is `["Correction", 0]`. The claim index counts within the interpretation. The record position counts within the commit, including records omitted from the answer.
 
-In a revision comparison, `changes.witnesses` includes the evidence for subtotals and excluded combinations. A change of derivation can leave the sets in `contradictions` unchanged. A different reported statement can support the same amount under the same interpretation. Reproduction checks every original field. Version 1 predates witnesses. Version 2 uses its original choice of claim positions across rule rounds and omits calculations. Since version 3 the first witness for unchanged grounds survives. Versions 1 to 3 omit the separate subtotal evidence. Versions 1 to 4 omit the separate evidence for contradictions. For versions 1 to 5 the program removes recording locations from the fresh result before comparison. The saved report stays intact. A corrected answer can still cause an older report to fail reproduction.
+### Why a dispute matters to the question
+
+Version 7 includes `search.relevance` when the first pass enlarges the initial set of interpretations or an exact contradiction excludes a combination. Start with `question`, the IDs reached by the probes in the first pass. Read `steps` in order. Each step adds the IDs in `added` to those already reached. Their union with the initial set must equal `relevant`.
+
+- For `via: dispute`, all IDs in `side` were already in scope. Together they suffice to reach one side of a possible dispute in the first pass.
+- For `via: choice`, at least one member was in scope. The other members and their premises enter the search.
+- For `via: choice_member`, the dispute involves the indicated `member`. Its exclusion could settle a choice. The choice can matter even when all its members were already in scope.
+
+The last two steps use `group` as a zero-based index into `groups`. Its `members` are the effective alternatives in this view. Follow `records` to the declarations in `alternatives` for their original members, authors and grounds. Several declarations can yield the same members after a correction.
+
+In the [late reading test](../tests/disputes.rs), the search initially reaches `Base` and `Z`. Each asserts the statement in the question. Of these two, only `Z` also asserts the disputed fact, on the premise `Base`. The step cites both. An earlier reading `I00` on that same premise already contradicts `Denial`. The exact proof can therefore cite `Base`, `I00` and `Denial`. Withdrawing `Z` removes the connection to the question.
+
+Check `contradiction_evidence` to determine which combinations actually failed. The search treats numbers as unknown. It can reach a denial of 2 when an interpretation states 1 and exact evaluation finds no contradiction.
+
+### Compare revisions and reproduce older reports
+
+In a revision comparison, `changes.witnesses` includes the evidence for subtotals and excluded combinations. A change of derivation can leave the sets in `contradictions` unchanged. A different reported statement can support the same amount under the same interpretation. Reproduction checks every original field. Version 1 predates witnesses. Version 2 uses its original choice of claim positions across rule rounds and omits calculations. Since version 3 the first witness for unchanged grounds survives. Versions 1 to 3 omit the separate subtotal evidence. Versions 1 to 4 omit the separate evidence for contradictions. For versions 1 to 5 the program removes recording locations from the fresh result before comparison. For versions 1 to 6 the program also omits the search path from the fresh result. The saved report stays intact. A corrected answer can still cause an older report to fail reproduction.
 
 ## Keep questions open
 

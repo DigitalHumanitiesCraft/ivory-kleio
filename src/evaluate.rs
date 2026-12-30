@@ -109,6 +109,15 @@ pub struct Conflict {
     pub(crate) witness: Witness,
 }
 
+/// A replay can reach a side of a dispute by a way outside the displayed list.
+/// Keep one such way before truncation. Ordinary evaluations use All throughout.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Coverage {
+    All,
+    Outside,
+    Via(Arc<Support>),
+}
+
 /// Separate ways to one fact. None contains another.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Reasons {
@@ -118,9 +127,7 @@ pub struct Reasons {
     all: Arc<Support>,
     /// Whether further ways were left out.
     cut: bool,
-    /// During a reach replay, at least one complete way uses only the
-    /// interpretations in scope. Outside a replay all ways are in scope.
-    pub(crate) covered: bool,
+    coverage: Coverage,
     witnesses: Arc<Vec<Witness>>,
 }
 
@@ -130,7 +137,7 @@ impl Reasons {
             ways: Arc::new(vec![support.clone()]),
             all: Arc::new(support),
             cut: false,
-            covered: true,
+            coverage: Coverage::All,
             witnesses: Arc::new(vec![Witness::default()]),
         }
     }
@@ -174,6 +181,14 @@ impl Reasons {
         &self.all
     }
 
+    pub(crate) fn covered_way(&self) -> Option<&Support> {
+        match &self.coverage {
+            Coverage::All => Some(self.first()),
+            Coverage::Outside => None,
+            Coverage::Via(way) => Some(way),
+        }
+    }
+
     pub(crate) fn or(&self, other: &Self) -> Self {
         if self == other {
             return self.clone();
@@ -183,7 +198,16 @@ impl Reasons {
             .chain(other.paths())
             .map(|(s, w)| (s.clone(), w, None))
             .collect();
-        self.joined(other, ways, self.covered || other.covered)
+        let coverage = match (&self.coverage, &other.coverage) {
+            (Coverage::All, Coverage::All) => Coverage::All,
+            (Coverage::Outside, Coverage::Outside) => Coverage::Outside,
+            (Coverage::Via(way), _) | (Coverage::Outside, Coverage::Via(way)) => {
+                Coverage::Via(way.clone())
+            }
+            (Coverage::All, _) => Coverage::Via(Arc::new(self.first().clone())),
+            (Coverage::Outside, Coverage::All) => Coverage::Via(Arc::new(other.first().clone())),
+        };
+        self.joined(other, ways, coverage)
     }
 
     fn and(&self, other: &Self) -> Self {
@@ -199,7 +223,14 @@ impl Reasons {
                     .map(move |(b, right)| (a | b, left, Some(right)))
             })
             .collect();
-        self.joined(other, ways, self.covered && other.covered)
+        let coverage = match (&self.coverage, &other.coverage) {
+            (Coverage::All, Coverage::All) => Coverage::All,
+            (Coverage::Outside, _) | (_, Coverage::Outside) => Coverage::Outside,
+            _ => Coverage::Via(Arc::new(
+                self.covered_way().unwrap() | other.covered_way().unwrap(),
+            )),
+        };
+        self.joined(other, ways, coverage)
     }
 
     /// Adds what could change the fact without being needed for it.
@@ -214,7 +245,7 @@ impl Reasons {
         &self,
         other: &Self,
         mut ways: Vec<(Support, &Witness, Option<&Witness>)>,
-        covered: bool,
+        coverage: Coverage,
     ) -> Self {
         ways.sort_by(|a, b| a.0.len().cmp(&b.0.len()).then_with(|| a.0.cmp(&b.0)));
         let mut kept: Vec<Support> = Vec::new();
@@ -247,7 +278,7 @@ impl Reasons {
             witnesses: Arc::new(witnesses),
             all: Arc::new(&*self.all | &*other.all),
             cut,
-            covered,
+            coverage,
         }
     }
 }
@@ -507,8 +538,8 @@ impl<'a> Evaluator<'a> {
         // insertions cannot change the chosen witness of a contradiction.
         for interpretation in active.iter().filter_map(|id| state.interpretation(id)) {
             let mut basis = Reasons::one(state.closure(&interpretation.id));
-            if let Some(scope) = scope {
-                basis.covered = basis.first().is_subset(scope);
+            if scope.is_some_and(|scope| !basis.first().is_subset(scope)) {
+                basis.coverage = Coverage::Outside;
             }
             for (at, claim) in interpretation.claims.iter().enumerate() {
                 let reasons = if exact {
@@ -655,7 +686,8 @@ impl<'a> Evaluator<'a> {
                             && a.reasons.ways == b.reasons.ways
                             && a.reasons.all == b.reasons.all
                             && a.reasons.cut == b.reasons.cut
-                            && a.reasons.covered == b.reasons.covered
+                            && a.reasons.covered_way().is_some()
+                                == b.reasons.covered_way().is_some()
                     })
                 {
                     gaps.extend(open);

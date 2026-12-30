@@ -263,6 +263,7 @@ impl Watch {
         {
             answer.effort.selected = next.selection.usable.len();
             answer.effort.search = reach.search;
+            answer.relevance.clone_from(&reach.relevance);
             next.calendars = std::mem::take(&mut old.calendars);
             next.choices = std::mem::take(&mut old.choices);
             self.inputs = Some(next);

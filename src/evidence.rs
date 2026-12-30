@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use crate::answer::{Answer, Outcome, Pick, Question, ask_in};
+use crate::answer::{Answer, Outcome, Pick, Question, Trigger, ask_in};
 use crate::evaluate::{
     Calculation, ConflictKind, Gap, Input, Reasons, Step, Subtotal, SumCause, Witness, WitnessOrder,
 };
@@ -333,7 +333,7 @@ fn claim(one: &Claim, contexts: &mut BTreeSet<Id>) -> Value {
     json!({"kind":kind,"text":show_claim(one)})
 }
 
-const REPORT_VERSION: u64 = 6;
+const REPORT_VERSION: u64 = 7;
 
 fn agent_details(state: &State, agent: &Agent) -> Value {
     let kind = match agent.kind {
@@ -506,6 +506,12 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
     // Project the fresh result only. Extra or altered fields in a saved
     // file still fail. Version 1 predates reference-checked sums.
     let original = saved["version"] == 1 && current.get("once_per").is_none();
+    if original || matches!(saved["version"].as_u64(), Some(2..=6)) {
+        if let Some(search) = current.get_mut("search") {
+            search.as_object_mut().unwrap().remove("relevance");
+        }
+        current["version"] = saved["version"].clone();
+    }
     if original || matches!(saved["version"].as_u64(), Some(2..=5)) {
         for section in [
             "agents",
@@ -530,7 +536,6 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
                 _ => unreachable!("record section"),
             }
         }
-        current["version"] = saved["version"].clone();
     }
     if original || saved["version"] == 2 {
         let project = |part: &mut Value| {
@@ -776,6 +781,38 @@ pub(crate) fn report(
         "text":show_answer(answer,true),
         "agents":{},"sources":{},"traces":{},"reported":{},"contexts":{},
     });
+    if !answer.relevance.steps.is_empty() || !answer.conflicts.is_empty() {
+        // Each added ID occurs once. The remainder was reached by the probes.
+        let mut initial = answer.relevant.clone();
+        let steps: Vec<_> = answer
+            .relevance
+            .steps
+            .iter()
+            .map(|step| {
+                for id in &step.added {
+                    initial.remove(id);
+                }
+                let mut item = match &step.via {
+                    Trigger::Dispute(side) => json!({"via":"dispute","side":ids(side)}),
+                    Trigger::Choice(group) => json!({"via":"choice","group":group}),
+                    Trigger::ChoiceMember(member, group) => {
+                        json!({"via":"choice_member","member":member.as_str(),"group":group})
+                    }
+                };
+                item["added"] = json!(ids(&step.added));
+                item
+            })
+            .collect();
+        result["search"]["relevance"] = json!({"question":ids(&initial),"steps":steps});
+        // Resolve declarations in the current view even when the effective
+        // membership and the exact answer were reused across a release.
+        if !answer.relevance.groups.is_empty() {
+            let groups:Vec<_>=answer.relevance.groups.iter().map(|members| {
+                json!({"members":ids(members),"records":standing.choice_records(members)})
+            }).collect();
+            result["search"]["relevance"]["groups"] = Value::Array(groups);
+        }
+    }
     if !answer.contradiction_evidence.is_empty() {
         result["contradiction_evidence"] = Value::Array(answer.contradiction_evidence.iter().map(|(picks, proof)| {
             let kind = match proof.kind {

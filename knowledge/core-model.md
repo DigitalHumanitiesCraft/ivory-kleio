@@ -115,7 +115,7 @@ A zero inferred by exclusion inherits the contexts of the evidence excluding eac
 
 A smaller explanation of a conflict must remain possible in the original combination. In particular, removing a competing calendar or beginning of the year must not let a rule use a date that was unresolved there. A wider range in a trial can still prove a contradiction, but a new rule that works only with the wider range cannot explain the original exclusion.
 
-A dispute affects an answer if what the answer rests on leads to a disputed fact. Merely sharing a premise with a dispute does not affect it, because two scholars can draw opposite conclusions from one document without doubting the document.
+A dispute affects an answer if what the answer rests on leads to a disputed fact. Merely sharing a premise with a dispute does not affect it, because two scholars can draw opposite conclusions from one document without doubting the document. The [search path](notation.md#why-a-dispute-matters-to-the-question) shows which readings made the dispute relevant. A separate proof identifies the claims that actually conflict under a particular combination of alternatives.
 
 ## Answers
 

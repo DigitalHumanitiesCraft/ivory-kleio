@@ -370,6 +370,7 @@ def check_contradictions(
                 [
                     f'claim {denial} by Experiment assumed because "Counterfactual"',
                     f'  not {i} candidate {r} if {r} field_uid "{uid}"',
+                    f'  {i} challenged {r} if {r} field_uid "{uid}"',
                 ]
             )
             remove.append(f'withdraw {denial} by Experiment because "End trial"')
@@ -378,6 +379,22 @@ def check_contradictions(
             script = "\n".join(["on 2026-12-30", *edits, 'commit "Test exclusions"'])
             commands.append({"op": "append", "at": rev, "script": script})
             commands.extend(reports)
+            if rev == at:
+                # The trial question names only the challenge. The dispute
+                # must bring the original candidate and its premises into scope.
+                for i in ambiguous:
+                    name = f"trial.{i}"
+                    commands.extend(
+                        [
+                            {
+                                "op": "watch",
+                                "name": name,
+                                "question": f"find ?r where {i} challenged ?r",
+                            },
+                            {"op": "report", "name": name},
+                            {"op": "forget", "name": name},
+                        ]
+                    )
 
     stream = "".join(json.dumps(command) + "\n" for command in commands).encode()
     replies = subprocess.run(
@@ -393,14 +410,27 @@ def check_contradictions(
         require(reply["revision"] == revision, "Unexpected challenge revision")
         if command["op"] != "report":
             continue
-        i = command["name"]
+        name = command["name"]
+        i = name.removeprefix("trial.")
         report = reply["report"]
-        require(reply["name"] == i and report["revision"] == revision, "Stale report")
+        require(
+            reply["name"] == name and report["revision"] == revision, "Stale report"
+        )
         if (revision, i) not in expected:
             [outcome] = report["outcomes"]
             require(
                 not report["contradictions"]
                 and not report.get("contradiction_evidence")
+                and "relevance" not in report["search"]
+                and all(
+                    f["holds"] == "certain"
+                    and f["denied"] is False
+                    and f["grounds"]
+                    == [sorted([f"Link.{i}.{r}", f"Read.{i}", f"Read.{r}"])]
+                    and not f["grounds_truncated"]
+                    for f in outcome["findings"]
+                    for r in [f["values"]["r"]]
+                )
                 and sorted(f["values"]["r"] for f in outcome["findings"])
                 == sorted(targets[i]),
                 f"Expected the original candidates for {i}",
@@ -409,6 +439,26 @@ def check_contradictions(
         denial, r = expected[revision, i]
         link = f"Link.{i}.{r}"
         grounds = sorted([denial, link, f"Read.{i}", f"Read.{r}"])
+        initial = {denial, f"Read.{r}"}
+        steps = []
+        if name == i:
+            initial.add(f"Read.{i}")
+            for target in targets[i]:
+                initial.update([f"Link.{i}.{target}", f"Read.{target}"])
+        else:
+            steps.append(
+                {
+                    "via": "dispute",
+                    "side": sorted(initial),
+                    "added": sorted([link, f"Read.{i}"]),
+                }
+            )
+        require(
+            report["search"]["relevance"]
+            == {"question": sorted(initial), "steps": steps}
+            and report["relevant"] == sorted(initial | set(grounds)),
+            f"Wrong relevance of {denial} for {name}",
+        )
         columns = [key for key, value in rows[r].items() if value.strip()]
         claims = [[denial, 0], [link, 0], [f"Read.{r}", 1 + columns.index("uid")]]
         [proof] = report["contradiction_evidence"]

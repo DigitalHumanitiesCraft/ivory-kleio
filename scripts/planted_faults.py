@@ -382,8 +382,8 @@ FAULTS = [
     Fault(
         "a common premise suffices for a shortened dispute",
         "src/answer.rs",
-        "if dispute.covered {",
-        "if !dispute.everything().is_disjoint(&found) {",
+        "if let Some(side) = dispute.covered_way() {",
+        "if let Some(side) = dispute.supports().iter().find(|s| !s.is_disjoint(&found)) {",
         "disputes",
     ),
     Fault(
@@ -396,8 +396,29 @@ FAULTS = [
     Fault(
         "one condition covers the entire rule",
         "src/evaluate.rs",
-        "self.covered && other.covered",
-        "self.covered || other.covered",
+        "(Coverage::Outside, _) | (_, Coverage::Outside) => Coverage::Outside,",
+        "(Coverage::Outside, _) | (_, Coverage::Outside) => Coverage::All,",
+        "disputes",
+    ),
+    Fault(
+        "replay cites an unrelated displayed way",
+        "src/evaluate.rs",
+        "Coverage::Via(way) => Some(way),",
+        "Coverage::Via(_) => Some(self.first()),",
+        "disputes",
+    ),
+    Fault(
+        "a choice loses its original declarations",
+        "src/evidence.rs",
+        "standing.choice_records(members)",
+        "Vec::<String>::new()",
+        "disputes",
+    ),
+    Fault(
+        "the report omits a step of relevance",
+        "src/evidence.rs",
+        '"steps":steps',
+        '"steps":steps.get(1..).unwrap_or_default()',
         "disputes",
     ),
     Fault(

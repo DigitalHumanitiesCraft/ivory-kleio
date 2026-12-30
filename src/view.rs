@@ -272,4 +272,16 @@ impl Standing {
     pub(crate) fn choices(&self) -> Vec<Choice> {
         self.choices.values().cloned().collect()
     }
+
+    /// Distinct declarations can yield the same members after a replacement.
+    pub(crate) fn choice_records(&self, members: &BTreeSet<Id>) -> Vec<&str> {
+        members
+            .first()
+            .and_then(|id| self.member_of.get(id))
+            .into_iter()
+            .flatten()
+            .filter(|id| self.choices[*id].members == *members)
+            .map(Id::as_str)
+            .collect()
+    }
 }

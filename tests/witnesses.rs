@@ -33,7 +33,7 @@ commit "Readings""#
         .unwrap()
     };
     let result = ask(false);
-    assert_eq!(result["version"], 6);
+    assert_eq!(result["version"], 7);
     assert_eq!(result["outcomes"], ask(true)["outcomes"]);
     reproduce(&store, &result).unwrap();
     let mut changed = result.clone();

@@ -98,6 +98,26 @@ pub struct Outcome {
     pub sum_refusal: SumCauses,
 }
 
+/// Choice triggers index groups by first use. Multiple disputes can share a group.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Relevance {
+    pub groups: Vec<Support>,
+    pub steps: Vec<Expansion>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Expansion {
+    pub via: Trigger,
+    pub added: Support,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Trigger {
+    Choice(usize),
+    ChoiceMember(Id, usize),
+    Dispute(Support),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answer {
     /// Different answers under different combinations. If there is none, all
@@ -110,6 +130,7 @@ pub struct Answer {
     pub contradiction_evidence: BTreeMap<BTreeSet<Pick>, Conflict>,
     /// The interpretations that matter for the question.
     pub relevant: BTreeSet<Id>,
+    pub relevance: Relevance,
     pub effort: Effort,
 }
 
@@ -249,6 +270,7 @@ thread_local! {
 
 pub(crate) struct Reach {
     pub relevant: BTreeSet<Id>,
+    pub relevance: Relevance,
     pub choices: Vec<Choice>,
     pub search: usize,
 }
@@ -258,20 +280,18 @@ pub(crate) fn reach(
     selection: &Selection,
     question: &Question,
 ) -> Result<Reach, Refusal> {
-    let (relevant, choices, search) = relevant(state, selection, question)?;
+    let mut reach = relevant(state, selection, question)?;
     // Whatever is only looked at has not been followed any further. If it matters, the
     // search has overlooked how, and may have missed something else.
     debug_assert!(
         (selection.accepted.as_ref())
-            .is_none_or(|known| relevant.iter().all(|id| known.contains(id))),
-        "of {relevant:?} only {:?} were accepted",
+            .is_none_or(|known| reach.relevant.iter().all(|id| known.contains(id))),
+        "of {:?} only {:?} were accepted",
+        reach.relevant,
         selection.accepted
     );
-    Ok(Reach {
-        relevant,
-        choices,
-        search: selection.steps + search,
-    })
+    reach.search += selection.steps;
+    Ok(reach)
 }
 
 pub(crate) fn exact(
@@ -287,6 +307,7 @@ pub(crate) fn exact(
     let state = view.state();
     let Reach {
         relevant,
+        relevance,
         choices,
         search,
     } = reach;
@@ -343,6 +364,7 @@ pub(crate) fn exact(
             .collect(),
         contradiction_evidence,
         relevant,
+        relevance,
         effort,
     })
 }
@@ -453,13 +475,22 @@ fn both_sides(question: &Question) -> Vec<(bool, Vec<Condition>)> {
     sides
 }
 
+fn expand(
+    found: &mut Support,
+    steps: &mut Vec<Expansion>,
+    more: &Support,
+    via: impl FnOnce() -> Trigger,
+) {
+    let added = more - &*found;
+    if !added.is_empty() {
+        found.extend(added.iter().cloned());
+        steps.push(Expansion { via: via(), added });
+    }
+}
+
 /// Finds the interpretations that can influence the answer, and the open choices
 /// among them, including whatever might contradict these interpretations.
-fn relevant(
-    state: &State,
-    selection: &Selection,
-    question: &Question,
-) -> Result<(BTreeSet<Id>, Vec<Choice>, usize), Refusal> {
+fn relevant(state: &State, selection: &Selection, question: &Question) -> Result<Reach, Refusal> {
     let mut ignored = BTreeSet::new();
     let reported = selection.reported.as_ref();
     let model = Evaluator::new(state, &selection.usable, reported, false)?.derive(&mut ignored)?;
@@ -484,6 +515,8 @@ fn relevant(
         return Err(Refusal::EndlessRules);
     }
     let mut choices: Vec<Choice> = Vec::new();
+    let mut relevance = Relevance::default();
+    let mut member_of = BTreeMap::new();
     let mut search = model.effort();
     loop {
         let before = (found.len(), choices.len());
@@ -492,8 +525,22 @@ fn relevant(
                 choices.push(choice.clone());
             }
         }
-        for member in choices.iter().flat_map(|choice| &choice.members) {
-            found.extend(state.closure(member));
+        // A choice already visited has contributed its full closure. Keep
+        // the search explanation independent of branch enumeration order.
+        let fresh: BTreeSet<_> = choices[before.1..].iter().map(|c| &c.members).collect();
+        for members in fresh {
+            let closure = members
+                .iter()
+                .flat_map(|member| state.closure(member))
+                .collect();
+            let group = relevance.groups.len();
+            for id in members {
+                member_of.entry(id.clone()).or_insert(group);
+            }
+            relevance.groups.push(members.clone());
+            expand(&mut found, &mut relevance.steps, &closure, || {
+                Trigger::Choice(group)
+            });
         }
         // An answer is affected if what it rests on also leads to something that is
         // contradicted elsewhere. Merely sharing a premise with a dispute does not
@@ -501,13 +548,19 @@ fn relevant(
         // contradiction can rule them out.
         let mut unresolved = false;
         for dispute in &model.disputes {
-            let members = choices.iter().flat_map(|choice| &choice.members);
-            if dispute.supports().iter().any(|way| way.is_subset(&found))
-                || members
-                    .into_iter()
-                    .any(|id| dispute.everything().contains(id))
+            let all = dispute.everything();
+            if all.is_subset(&found) {
+                continue;
+            }
+            if let Some(side) = dispute.supports().iter().find(|way| way.is_subset(&found)) {
+                expand(&mut found, &mut relevance.steps, all, || {
+                    Trigger::Dispute(side.clone())
+                });
+            } else if let Some((id, &group)) = all.iter().find_map(|id| member_of.get_key_value(id))
             {
-                found.extend(dispute.everything().iter().cloned());
+                expand(&mut found, &mut relevance.steps, all, || {
+                    Trigger::ChoiceMember(id.clone(), group)
+                });
             } else if dispute.truncated() && !dispute.everything().is_disjoint(&found) {
                 unresolved = true;
             }
@@ -522,15 +575,25 @@ fn relevant(
                 .derive(&mut ignored)?;
             search += replay.effort();
             for dispute in &replay.disputes {
-                if dispute.covered {
-                    found.extend(dispute.everything().iter().cloned());
+                if let Some(side) = dispute.covered_way() {
+                    expand(
+                        &mut found,
+                        &mut relevance.steps,
+                        dispute.everything(),
+                        || Trigger::Dispute(side.clone()),
+                    );
                 }
             }
             if found.len() != before.0 {
                 continue;
             }
         }
-        return Ok((found, choices, search));
+        return Ok(Reach {
+            relevant: found,
+            choices,
+            relevance,
+            search,
+        });
     }
 }
 
