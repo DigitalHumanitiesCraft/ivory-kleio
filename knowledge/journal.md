@@ -43,6 +43,18 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Individual findings after a withdrawal
+
+The [impact command](notation.md#inspect-individual-changes) lists the findings lost, gained or retained on different displayed grounds. It also shows retained findings with shortened lists. The revision comparison and the evidence format are unchanged.
+
+I derived the expected triples and sets of interpretations separately from both complete CSVs and the [year policies](#2026-12-30-competing-year-searches-in-the-register). The union across eight combinations contained 126 triples. Setting aside `Columns.R.1750` removed 26 hits for 1177. Of the 100 remaining triples, 26 had different grounds. For I.6525 the textual reading still justified 1167. The preview and the change between revisions 3 and 4 on the trial copy agreed in every detail after the request line. Reversing the comparison restored exactly those hits and grounds. Setting aside all three column policies left the same 100 triples with different grounds for 63 of them. The counts describe retrieval. Dating an event requires separate evidence.
+
+The reviewer had seen earlier coordination messages on the display limit. I reproduced two defects. A visibly changed but incomplete list counted only as incomplete, and a joint premise named `or` looked like a separator. Both counts now apply independently and each set has its own brackets. The [process tests](../tests/program.rs) also compare 34 independent ways with 34 branches that yield one merged outcome. Both intact files kept their byte contents. The normal opening procedure still writes a header.
+
+I also checked both projections of the entire register at revision 3. I set aside each link to R.1830 for the twelve occurrences with two candidate targets. The question `find ?i where ?i candidate ?r` kept all 37,766 occurrences, twelve on changed grounds. Selecting both `?i` and `?r` removed exactly twelve of 37,778 pairs. The remaining pairs kept their grounds. I checked every listed change against the CSV matches. R.1831 remained a candidate for each affected occurrence. The experiment leaves identification open.
+
+Both saved year reports reproduced. Formatting, Clippy, 293 Rust tests, documentation tests, the temporal round trip and Ruff passed. The two targeted faults in text rendering were detected, including substitution of merged grounds for those of each branch. The evaluator and file format were unchanged. The site checks, tests, build and link verification passed with the known competing route for `/404`.
+
 ### 2026-12-30 Competing year searches in the register
 
 The [year study](notation.md#inspect-year-searches) uses the complete [delivery](#2026-12-30-regesta-and-register). I read the three regesta with [reversed endpoints](#2026-12-30-one-uncertain-day-in-a-calculation) in the CSV. The [case](../research-artefacts/cases/regesta-years.ivory) compares two ways to index each for retrieval. The readings are machine proposals. Calendar conversion plays no part in extracting literal year keys.

@@ -1,5 +1,6 @@
 //! Command line of the database.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, Write};
 use std::path::Path;
@@ -25,6 +26,8 @@ const USAGE: &str = "Usage:
   ivory append DATABASE SCRIPT --at N        add one commit if the latest revision is N
   ivory compare DATABASE FROM TO QUESTION [--as AGENT]
                                              compare findings and their grounds as JSON
+  ivory impact DATABASE QUESTION [--at N] [--as AGENT] (--to N | --without INTERPRETATION ...)
+                                             list findings lost, gained or kept on different grounds
   ivory traces DATABASE [--at N]             list all source occurrences as JSON lines
   ivory log DATABASE                         list the revisions
   ivory ask DATABASE QUESTION [--at N] [--as AGENT] [--without INTERPRETATION] [--effort]
@@ -168,9 +171,15 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             ivory_kleio::evidence::reproduce(&open(database)?, &saved)?;
             println!("reproduced");
         }
-        ["ask", database, question, options @ ..] => {
-            let store = open(database)?;
-            let (mut revision, mut perspective) = (store.revision(), Perspective::Open);
+        [
+            command @ ("ask" | "impact"),
+            database,
+            question,
+            options @ ..,
+        ] => {
+            let impact = *command == "impact";
+            let mut to = None;
+            let (mut at, mut perspective) = (None, Perspective::Open);
             let (mut without, mut effort, mut everything) = (BTreeSet::new(), false, false);
             let mut json = false;
             let mut by = None;
@@ -178,18 +187,26 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             while let Some(option) = options.next() {
                 let mut value = || options.next().ok_or(USAGE);
                 match *option {
-                    "--at" => revision = value()?.parse()?,
-                    "--as" => perspective = Perspective::AdoptedBy(Id::from(*value()?)),
-                    "--by" => by = Some(Id::from(*value()?)),
+                    "--at" if !impact || at.is_none() => at = Some(value()?.parse()?),
+                    "--as" if !impact || perspective == Perspective::Open => {
+                        perspective = Perspective::AdoptedBy(Id::from(*value()?))
+                    }
+                    "--to" if impact && to.is_none() => to = Some(value()?.parse::<usize>()?),
+                    "--by" if !impact => by = Some(Id::from(*value()?)),
                     "--without" => {
                         without.insert(Id::from(*value()?));
                     }
-                    "--effort" => effort = true,
-                    "--json" => json = true,
-                    "--everything" => everything = true,
+                    "--effort" if !impact => effort = true,
+                    "--json" if !impact => json = true,
+                    "--everything" if !impact => everything = true,
                     _ => return Err(USAGE.into()),
                 }
             }
+            if impact && to.is_some() != without.is_empty() {
+                return Err("impact requires either --to or one or more --without options".into());
+            }
+            let store = open(database)?;
+            let revision = at.unwrap_or(store.revision());
             if json {
                 let report = ivory_kleio::evidence::query(
                     &store,
@@ -209,15 +226,46 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             if by.is_some() {
                 return Err("--by requires --json".into());
             }
-            let earlier;
-            let state = if revision == store.revision() {
-                store.state()
-            } else {
-                earlier = store.at(revision).ok_or("there is no such revision")?;
-                &earlier
+            let snapshot = |n| {
+                if n == store.revision() {
+                    Ok(Cow::Borrowed(store.state()))
+                } else {
+                    store
+                        .at(n)
+                        .map(Cow::Owned)
+                        .ok_or("there is no such revision")
+                }
             };
-            let view = View::without(state, &perspective, &without);
+            let state = snapshot(revision)?;
             let parsed = parse_question(question)?;
+            if impact {
+                let before = ask(&View::new(&state, &perspective), &parsed)?;
+                let (target, change) = if let Some(n) = to {
+                    let target = if n == revision {
+                        state
+                    } else {
+                        drop(state);
+                        snapshot(n)?
+                    };
+                    (target, format!("to {n}"))
+                } else {
+                    let ids = without
+                        .iter()
+                        .map(Id::as_str)
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    (state, format!("without {ids}"))
+                };
+                let after = ask(&View::without(&target, &perspective, &without), &parsed)?;
+                let who = match &perspective {
+                    Perspective::Open => "open view".to_string(),
+                    Perspective::AdoptedBy(id) => format!("as {id}"),
+                };
+                println!("revision {revision} {change}, {who}, {question:?}");
+                print!("{}", ivory_kleio::text::show_impact(&before, &after));
+                return Ok(true);
+            }
+            let view = View::without(&state, &perspective, &without);
             let evaluate = if everything { ask_everything } else { ask };
             let answer = evaluate(&view, &parsed)?;
             print!("{}", show_answer(&answer, true));

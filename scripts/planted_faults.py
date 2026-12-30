@@ -37,6 +37,13 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "impact uses only merged grounds",
+        "src/text.rs",
+        "item.ways.extend(local.supports());",
+        "item.ways.extend(reasons.supports());",
+        "program",
+    ),
+    Fault(
         "a repeated date can precede itself",
         "src/evaluate.rs",
         "if self.exact && a.is_range() && same_operand(left, right) =>",

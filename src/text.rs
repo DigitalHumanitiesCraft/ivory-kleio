@@ -5,12 +5,12 @@
 //! are text. `40 [lb]` is an amount in a unit, `13..15` a range, `3 | 5` a choice
 //! of numbers, `1412-10-16 @modern` a date in a style of dating.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use crate::answer::{Answer, Found, Outcome, Pick, Question};
 use crate::calendar::Calendar;
-use crate::evaluate::{Gap, SumCause};
+use crate::evaluate::{Gap, SumCause, Support};
 use crate::extent::{Comparison, Extent, Holds, Interval, Number};
 use crate::record::*;
 use crate::value::{Absence, Label, Span, Value};
@@ -1065,6 +1065,112 @@ pub fn show_gap(gap: &Gap) -> String {
         }
         Gap::Incomplete { sum: None, missing } => format!("no value for {}", list(missing)),
     }
+}
+
+#[derive(Default)]
+struct Displayed<'a> {
+    ways: BTreeSet<&'a Support>,
+    cut: bool,
+}
+
+// Count a finding once, even if several combinations produce it. A merged
+// outcome can have a shorter list than the union of its individual branches.
+fn displayed(answer: &Answer) -> BTreeMap<&Found, Displayed<'_>> {
+    let mut result = BTreeMap::<_, Displayed>::new();
+    for outcome in &answer.outcomes {
+        for (i, (found, reasons)) in outcome.found.iter().enumerate() {
+            let item = result.entry(found).or_default();
+            for branch in 0..outcome.combinations.len() {
+                let local = outcome
+                    .by_combination
+                    .get(branch)
+                    .map_or(reasons, |row| &row[i]);
+                item.ways.extend(local.supports());
+                item.cut |= local.truncated();
+            }
+        }
+    }
+    result
+}
+
+/// Compare the union of findings and the reported sets of interpretations.
+/// Assignment to combinations and individual witnesses remain in the reports.
+pub fn show_impact(before: &Answer, after: &Answer) -> String {
+    let left = displayed(before);
+    let right = displayed(after);
+    let mut details = String::new();
+    let (mut retained, mut changed, mut incomplete) = (0, 0, 0);
+    for found in left
+        .keys()
+        .chain(right.keys())
+        .copied()
+        .collect::<BTreeSet<_>>()
+    {
+        let pair = (left.get(found), right.get(found));
+        let status = match pair {
+            (Some(a), Some(b)) => {
+                retained += 1;
+                incomplete += usize::from(a.cut || b.cut);
+                changed += usize::from(a.ways != b.ways);
+                if !a.cut && !b.cut && a.ways == b.ways {
+                    continue;
+                }
+                "retained"
+            }
+            (Some(_), None) => "lost",
+            (None, Some(_)) => "gained",
+            (None, None) => unreachable!(),
+        };
+        let _ = writeln!(details, "{status} {}", show_found(found));
+        for (side, item) in [("before", pair.0), ("after", pair.1)] {
+            if let Some(item) = item {
+                let ways = item
+                    .ways
+                    .iter()
+                    .map(|way| {
+                        let ids = way.iter().map(|id| quoted(id.as_str())).collect::<Vec<_>>();
+                        format!("[{}]", ids.join(", "))
+                    })
+                    .collect::<Vec<_>>();
+                let note = if item.cut { " [truncated]" } else { "" };
+                let _ = writeln!(details, "  {side}: {}{note}", ways.join(" or "));
+            }
+        }
+    }
+    let mut text = format!(
+        "Across surviving combinations: lost {}, gained {}, retained {retained} ({changed} with different displayed grounds, {incomplete} incomplete).\n",
+        left.len() - retained,
+        right.len() - retained
+    );
+    text.push_str(
+        "Grounds are pooled across combinations. Use ask --json for conditions and derivations.\n",
+    );
+    for (side, answer) in [("before", before), ("after", after)] {
+        let combinations: usize = answer.outcomes.iter().map(|o| o.combinations.len()).sum();
+        let noun = if combinations == 1 {
+            "combination"
+        } else {
+            "combinations"
+        };
+        let _ = writeln!(
+            text,
+            "{side}: {combinations} surviving {noun}, {} excluded by contradiction",
+            answer.contradiction_evidence.len()
+        );
+        let mut notices = BTreeSet::new();
+        for outcome in &answer.outcomes {
+            for gap in &outcome.gaps {
+                notices.insert(format!("gap: {}", show_gap(gap)));
+            }
+            for cause in outcome.sum_refusal.keys() {
+                notices.insert(format!("sum refused: {}", show_cause(cause)));
+            }
+        }
+        for notice in notices {
+            let _ = writeln!(text, "  {notice}");
+        }
+    }
+    text + &details
 }
 
 /// Writes an answer with one line for each outcome, contradiction and gap.

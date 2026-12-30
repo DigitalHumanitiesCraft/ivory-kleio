@@ -38,10 +38,21 @@ The machine interpretation `Read.NAME.2` asserts membership and exposes each non
 | `ivory reproduce DB REPORT` | Read a saved JSON answer or query refusal, repeat its request and check every field. A different version, changed evidence or different effort can fail this strict check. |
 | `ivory append DB SCRIPT --at N` | Add one commit to the current revision N. Refuse stale input, questions or multiple commits. |
 | `ivory compare DB FROM TO QUESTION [--as AGENT]` | Evaluate twice. Return both reports and the differences described below. |
+| `ivory impact DB QUESTION [--at N] [--as AGENT]` | Add either `--to M` for another revision or one or more `--without ID` options for a preview. [Inspect individual findings](#inspect-individual-changes). |
 
 Read each finding's `grounds` as alternatives. All interpretation IDs within one set are needed together. Follow their premises, traces, assumptions and agents. For a merged outcome, `by_combination[i]` records the grounds under `combinations[i]`. A single combination uses the finding's own grounds. `grounds_truncated` flags a shortened list. Reported speech can be queried without anyone endorsing its content. A bare reported statement has no attributed speaker in the record.
 
 In a comparison, `findings` tests the union of answers. For findings present on both sides, `supports` compares the displayed grounds and `conditional_supports` their assignment to combinations. A matching truncated prefix gives `null` if no other difference settles the comparison. `alternatives` compares the combinations and their outcomes, `choice_records` the choices and releases shown in the reports. Gaps, conflicts and relevant interpretations have separate fields. A refused side makes substantive comparisons unavailable. A query refusal has exit code 2 and a JSON reason in JSON mode. File and command errors go to standard error.
+
+### Inspect individual changes
+
+`impact` runs the same question twice in the same perspective. The default starting revision is the latest. A preview sets the named interpretations aside together at the starting revision. Neither form adds a revision. Opening a database still takes the usual lock and writes the confirmed header, including recovery when necessary. A refused question on either side stops the comparison.
+
+Each distinct finding counts once across all surviving combinations. Its identity includes bindings, certainty, denial and context. A lost finding no longer occurs in any surviving combination. A retained one can now depend on different interpretations. The list shows losses, gains and retained findings with different displayed grounds or incomplete lists. The two counts within retained findings can overlap.
+
+Each bracketed list names interpretations needed together. Separate lists are alternative grounds. An empty list means no interpretation was needed. The program pools these sets across combinations, using each branch's own evidence even when its outcome was merged. `[truncated]` means at least one branch omitted further grounds. Equal displayed sets then leave equality of the full sets open.
+
+Changes in the conditions under which a finding holds, or in the derivation within a set, can disappear in this summary. The side counts and notices identify excluded combinations, gaps and refused sums. Inspect each side with `ask --json` for the actual combinations, witnesses, sources and agents. Use `compare` for the full revision comparison.
 
 ### One amount per reference
 
@@ -67,9 +78,12 @@ ivory ask DATABASE "find ?t where R.1750 field_date_string ?t" --at 1
 ivory ask DATABASE "find ?y where R.1750 search_year ?y" --json
 ivory ask DATABASE "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r" --json
 ivory ask DATABASE "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r" --without Columns.R.1750 --json
+ivory impact DATABASE "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r" --at 3 --without Columns.R.1750
 ```
 
 In the last question, the 1177 key disappears. Follow the remaining 1167 findings for R.1750 through `Reading.R.1750` to `Passage.R.1750` and the complete row. A year is a retrieval key under the selected policy. Several keys can lead to the same occurrence. The preview leaves the choices open. An empty answer outside the three regesta says nothing about their dates.
+
+For the [trial withdrawal](journal.md#2026-12-30-individual-findings-after-a-withdrawal) on a copy, replace `--without Columns.R.1750` in the last command with `--to 4`. Look for I.6525 at both years. I.6512 has the same printed register ID and refers to a different regest. Its grounds stay the same.
 
 ### Follow a derivation
 

@@ -28,6 +28,147 @@ fn case() -> String {
 }
 
 #[test]
+fn impact_distinguishes_lost_findings_from_surviving_evidence() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("study");
+    let db = path.to_str().unwrap();
+    let input = dir.path().join("study.ivory");
+    std::fs::write(
+        &input,
+        r#"on 2026-12-30
+agent A person "Reader"
+claim Columns by A assumed because "Two keys"
+  entry year 1167
+  entry year 1177
+claim Reading by A assumed because "Corrected key"
+  entry year 1167
+choice Index by A one of Columns, Reading because "Alternative indexes"
+claim Other by A assumed because "Independent"
+  item year 1180
+commit "index"
+withdraw Columns by A because "Use the corrected key"
+commit "review""#,
+    )
+    .unwrap();
+    text(&["load", input.to_str().unwrap(), db]);
+    let bytes = std::fs::read(db).unwrap();
+    let q = "find ?i, ?y where ?i year ?y";
+    let preview = text(&["impact", db, q, "--at", "1", "--without", "Columns"]);
+    let applied = text(&["impact", db, q, "--at", "1", "--to", "2"]);
+    assert_eq!(
+        preview.lines().skip(1).collect::<Vec<_>>(),
+        applied.lines().skip(1).collect::<Vec<_>>()
+    );
+    assert!(preview.contains("revision 1 without Columns"));
+    assert!(applied.contains("revision 1 to 2"));
+    assert!(preview.contains("lost 1, gained 0, retained 2"));
+    assert!(preview.contains(
+        "retained ?i = entry, ?y = 1167\n  before: [\"Columns\"] or [\"Reading\"]\n  after: [\"Reading\"]\n"
+    ));
+    assert!(preview.contains("lost ?i = entry, ?y = 1177\n  before: [\"Columns\"]\n"));
+    assert!(!preview.contains("1180"));
+    let reverse = text(&["impact", db, q, "--to", "1"]);
+    assert!(reverse.contains("gained ?i = entry, ?y = 1177\n  after: [\"Columns\"]\n"));
+    for flags in [
+        vec![],
+        vec!["--without", "X"],
+        vec!["--to", "9"],
+        vec!["--to", "1", "--at", "1", "--at", "2"],
+        vec!["--to", "1", "--as", "A", "--as", "A"],
+        vec!["--to", "1", "--to", "2"],
+        vec!["--to", "1", "--without", "Reading"],
+        vec!["--to", "1", "--json"],
+    ] {
+        let mut args = vec!["impact", db, q];
+        args.extend(flags);
+        let invalid = run(&args);
+        assert_eq!(invalid.status.code(), Some(2));
+        assert!(invalid.stdout.is_empty());
+    }
+    assert_eq!(bytes, std::fs::read(db).unwrap());
+}
+
+#[test]
+fn impact_checks_merged_alternatives_and_warns_about_hidden_grounds() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("study");
+    let db = path.to_str().unwrap();
+    let input = dir.path().join("study.ivory");
+    let mut study = String::from("on 2026-12-30\nagent A person \"Reader\"\n");
+    for i in 0..34 {
+        study.push_str(&format!(
+            "claim R{i:02} by A assumed because \"Key\"\n  entry year 1167\n"
+        ));
+    }
+    study.push_str("commit \"index\"\n");
+    std::fs::write(&input, study).unwrap();
+    text(&["load", input.to_str().unwrap(), db]);
+    let q = "find ?y where entry year ?y";
+    let report = text(&["impact", db, q, "--without", "R33"]);
+    assert!(report.contains("retained ?y = 1167"));
+    assert_eq!(report.matches("[truncated]").count(), 2);
+    assert!(report.contains("0 with different displayed grounds, 1 incomplete"));
+    let report = text(&["impact", db, q, "--as", "A", "--without", "R33"]);
+    assert!(report.contains("lost 0, gained 0, retained 0"));
+    let report = text(&["impact", db, q, "--without", "R00", "--without", "R33"]);
+    assert_eq!(report.matches("[truncated]").count(), 1);
+    assert!(report.contains("1 with different displayed grounds, 1 incomplete"));
+
+    // One surviving way per branch. The merged answer alone omits two ways.
+    let members = (0..34)
+        .map(|i| format!("R{i:02}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let choice = format!("choice All by A one of {members} because \"Alternatives\"");
+    std::fs::write(
+        &input,
+        format!("on 2026-12-30\n{choice}\ncommit \"choices\"\n"),
+    )
+    .unwrap();
+    text(&["append", db, input.to_str().unwrap(), "--at", "1"]);
+    let report = text(&["impact", db, q, "--without", "R33"]);
+    assert!(report.contains("34 surviving combinations"));
+    assert!(report.contains("1 with different displayed grounds, 0 incomplete"));
+    let before = report
+        .lines()
+        .find(|line| line.starts_with("  before:"))
+        .unwrap();
+    assert!(before.contains("\"R33\""));
+    assert!(!report.contains("[truncated]"));
+}
+
+#[test]
+fn impact_distinguishes_joint_grounds_from_alternatives_and_shows_conflicts() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("study");
+    let db = path.to_str().unwrap();
+    let input = dir.path().join("study.ivory");
+    std::fs::write(
+        &input,
+        r#"on 2026-12-30
+agent Reader person "Editor"
+claim A by Reader assumed because "First"
+  entry has key
+claim or by Reader assumed because "Second"
+  entry has label
+claim z by Reader given A, or because "Both"
+  entry year 1167
+claim D by Reader assumed because "Dispute"
+  not entry year 1167
+commit "joint grounds""#,
+    )
+    .unwrap();
+    text(&["load", input.to_str().unwrap(), db]);
+    let report = text(&["impact", db, "whether entry year 1167", "--without", "D"]);
+    assert!(report.contains("before: 0 surviving combinations, 1 excluded by contradiction"));
+    assert!(report.contains("after: 1 surviving combination, 0 excluded by contradiction"));
+    assert!(
+        report.contains("gained yes\n  after: [\"A\", \"or\", \"z\"]\n"),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_loaded_database_answers_and_explains() {
     let folder = tempdir().unwrap();
     let file = folder.path().join("db");
