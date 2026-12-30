@@ -23,7 +23,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- In the [interpretation result variant](interpretation-result.md#open-boundary), when does context contribute to the meaning of a result and when does it help evaluate it? The status of *AI Agency* as a concept also remains open.
+- Decide whether [novelty](interpretation-result.md#open-boundary) refers to a new occurrence or to added content for a stated question. The status of *AI Agency* remains a theoretical hypothesis.
 
 - M0 to M3 are finished. Start the joint [model review](plan.md#research-sequence) with the definition of historical information. The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
@@ -42,6 +42,10 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-30 Transformation and meaning
+
+The [source comparison](../research-artefacts/reading-notes/initial-source-record.md#transformation-and-meaning) distinguishes a recipient learning something, an output becoming input and the preservation of a sign structure. The [variant](interpretation-result.md#comparing-contents) separates production history from content comparison. An earlier rule inherited source status through a whole record, including an assumed calendar. The proposal follows the specific contribution instead. The [review of the ledger](plan.md#proposed-review-of-the-stagville-page) maps the next case to the human checks still required. No definition of novelty or case reading has been adopted.
 
 ### 2026-12-30 Source derivation and AI participation
 

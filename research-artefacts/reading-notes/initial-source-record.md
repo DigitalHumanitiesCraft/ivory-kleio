@@ -2,6 +2,38 @@
 
 The [corpus inventory](../corpus.csv) records the consulted representations. The review below updates the initial record of 2026-09-05.
 
+## Transformation and meaning
+
+The reading of 2026-12-30 concerns the [interpretation result variant](../../knowledge/interpretation-result.md#transformation-and-meaning). The question is whether changing a representation produces new historical content. The [inventory](../corpus.csv) identifies the versions consulted. The following page numbers refer to those versions.
+
+### Interpretation and prior knowledge
+
+For `langefors-1986`, the [publisher's PDF](https://tidsskrift.dk/ledelseogerhvervsoekonomi/article/download/35141/35732/79274) was read in the indexed text, pp. 135–148 including the references. The text includes the expressions and table missing from the HTML rendering. Their original typography was not inspected. On pp. 137–140 Langefors distinguishes processing signs from an interpreter gaining information. In I = i(D,S,t), t denotes time available or required. On a second encounter with D, what the recipient learned can change the frame S. An observation can supply D without a sender. Page 142 distinguishes recognising what was reported from drawing further conclusions. Communicating the same information through different data remains a research question on pp. 147–148.
+
+For H03 this suggests specifying what context identifies a sign and what further context licenses an inference. Reusing an earlier output as the next input differs from interpreting the same input with changed prior knowledge. The paper concerns organisational communication. Extending its terms to machine results prior to human reception is our decision.
+
+### Context and recursive use
+
+For `thaller-2009`, the full text of the 2017 reprint was reread in the [author's access copy](https://www.researchgate.net/publication/321490097_The_Cologne_Information_Model_Representing_Information_Persistently_2009), pp. 344–356. The text extraction includes the captions and discussion, with spacing and subscript defects. The following observations rely on the prose.
+
+In §§2–3, pp. 345–349, Thaller distinguishes processing symbols from interpreting them. Even a program assigning a type to a byte enters the discussion of interpretation. The output of one interpretation can supply data or context to a later one. Equations 2–6 describe recursion in a model of preservation. They do not measure a gain in meaning. Sections 4–5, pp. 349–353, distinguish the visual properties of a string from its identification as a surname or place name and connect a reading to an image region. Sections 7–8, pp. 354–356, treat extraction according to format rules as interpretation and show how layout can supply a relation between a note and its reference. A human reader may already recognise that relation in the image.
+
+For H01 and H03 this suggests asking what relation a transformation makes available and to whom. A machine may recover a relation already explicit elsewhere. The preservation model does not establish that every recoding adds a historical interpretation or that a historical interpretation must explain a past event.
+
+### Evidence and equivalent copies
+
+For `buckland-1991`, the complete [author's preprint](https://escholarship.org/content/qt4x2561mb/qt4x2561mb.pdf) was read, pp. 1–16 including references. Its pagination differs from the published article. Buckland distinguishes becoming informed, what is learned, and things treated as informative. Processing can yield new forms of the latter (pp. 1–4). Objects can serve as evidence without communicative intent. Their relevance depends on the inquiry (pp. 6–10). Copies may substitute for one another for a given purpose, yet their different positions in an archive can matter. Representations can themselves be represented, with omissions or additions at each stage (pp. 11–13).
+
+For H01 and H08 this suggests retaining the identity and provenance of each copy even when the inquiry treats the wording as equivalent. The argument concerns evidence and representation. It gives no universal criterion for individuating historical meanings.
+
+### Recognising signs and comparing contents
+
+For `pichler-1995`, a research agent read the full [Bergen copy](https://wab.uib.no/alois/pichler-kirchb95a.pdf), pp. 690–695. Sections I and II a–b relate the selection of features to scholarly purposes. Recognising letters or marking deletion and insertion already involves interpretation. Reading an insertion as replacing the deleted text adds a syntactic relation. Sections II e–g address uncertain readings and separable interpretations. The exclusion of facsimiles from transcription in note 1 does not settle their informational status. The text extraction distorts individual characters, so the example is used for the distinction only.
+
+For `doerr-tzitzikas-2012`, a research agent read [version 2](https://arxiv.org/abs/1201.0385v2), pp. 1–31 including diagrams, references and appendices. Pages 7–13 and appendix A distinguish digital objects from symbol structures that survive a change of encoding under specified rules. Interpretation can guide recognition, and different readings of a sentence can preserve the same sequence of symbols. Pages 19 and 21–22 limit the proposed identity criteria to objects produced for communication. The comparison with a separate institutional copy was unavailable.
+
+For H01, H04 and H10 the project can therefore ask separately whether the symbols agree and whether their proposed roles agree. Equivalence of symbols alone cannot decide equivalence of interpretations. Extending the comparison to unintentional traces, such as wear on a threshold, requires a criterion specific to the feature measured. Neither text establishes a general threshold for new historical content. These readings cover the named works only. The 2008 paper on transcription and the 2019 paper on copies and facsimiles were not available in full and supplied no claims here.
+
 ## Model review
 
 On 2026-12-30 two research agents read the texts listed here. This account separates the authors' arguments from the proposed [kernel mapping](../../knowledge/core-model.md#what-can-be-disputed-independently). The review covers the running text. Figures were sometimes available only as captions, and some formulae and tables in the 1995 and 2020 papers were poorly extracted. No arithmetic rule was taken from those passages. The bibliography in the 2017 memoir extends beyond the works read. This is not a complete reading of the author's publications.

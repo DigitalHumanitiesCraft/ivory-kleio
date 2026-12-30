@@ -25,7 +25,7 @@ This plan leads to the first native Rust engine for historical information, whos
 
 The order agreed on 2026-12-30 governs the work. Milestone numbers identify technical checks and remain stable.
 
-1. Review the [core model](core-model.md) together. Compare the [dissertation starting point](project.md) with the [source derivation criterion](interpretation-result.md#definition-and-evidence). Examine the role of context in direct and indirect derivations. For each distinction, record a source example, a counterexample and the answer expected before inspecting the code. Check which production links, grounds and decisions change when a reading is corrected.
+1. Review the [core model](core-model.md) together. Compare the [dissertation starting point](project.md) with the [source derivation criterion](interpretation-result.md#definition-and-evidence). Decide what counts as new historical information using the [examples and counterexamples](interpretation-result.md#examples-and-counterexamples) and the [correction](interpretation-result.md#correction-without-retrospective-adoption).
 2. Complete [Stagville](../research-artefacts/cases/stagville-currency.md) in M6. Check the image, the proposed readings and all five questions, including the two independent changes in Q5. Distinguish two records of one transaction from two transactions of equal value.
 3. Give agents access in M5. Check natural language translation separately from execution and scholarly adoption.
 4. Implement M4. When a reading changes, check both the value and its grounds. An independent derivation may preserve the value.
@@ -96,6 +96,20 @@ Entry condition. M1. M5 is useful for entering the source and not required.
 - Clarify the terms of reuse for images and transcription before more than short quotations are stored in the repository.
 
 Exit condition. The entries are recorded with their state of checking, and the owner or a historian has reviewed the readings.
+
+#### Proposed review of the Stagville page
+
+This prepares M6. The [case contract](../research-artefacts/cases/stagville-currency.md) sets out the expected answers. No reading has received human approval. Check page 75 of the ledger against [image 7956](https://fromthepage.com/display/display_page?page_id=7956). The entries below name hypotheses to examine.
+
+| Question | Model distinction and expected result | Human check |
+|---|---|---|
+| Q1, cost of S1–S4 | Two derivations can yield nearly equal values. Retain the distinct grounds even if rounding hides a difference. | Read the signs, columns and written total. Assess the rates R1 and R2, the repetition hypothesis R3 and the regional currency attribution separately. |
+| Q2, all amounts | Refuse the raw sum under the proposed readings for incompatible units and double counting. Conversion resolves only the unit problem. | Check whether each aligned pair concerns one purchase and whether the four lines concern distinct purchases. |
+| Q3, balance S6 | Relative to the blank column, the computed equivalent adds a conditional valuation. The source column remains blank. | Check the blank, the mark read as V.C. and whether the same rates apply to a balance. |
+| Q4, tobacco S5 | The contract treats R4a and R4b as exclusive. Test a refinement that preserves the written figure alongside an emendation and makes only the two intended amounts exclusive. Keep the description separately. | Inspect the shilling digit. Does the written 4 express the intended amount, or do weight, price and conversion warrant an emendation? |
+| Q5, revision | Withdrawing R3 leaves the column route intact. Separately changing the R1 rate affects S6 and the tobacco description and conflicts numerically with the dollar entry in S1. Keep prior grounds and decisions. | Judge whether to show the subtotal with missing lines or refuse it. Check the reading of S1 and what the discrepancy implies for the rate. |
+
+Confirm that the questions match historical practice. The current [executable case](../research-artefacts/cases/stagville-currency.md#executable-case) still reports possible overlap in Q2 and lacks the full revision comparison in Q5. These limits and the pending image review preclude a claim that M6 is complete.
 
 ### M7 One pass
 

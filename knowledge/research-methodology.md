@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-27
+updated: 2026-12-30
 knowledge-sources:
   methods:
     ivory-blog: https://ivorytower.hypotheses.org/
@@ -65,7 +65,7 @@ Distinguish the original publication from later access copies. A local acquisiti
 
 The basic information unit, compatibility of uncertainty calculi, dependencies between interpretations and meaning of conditional execution remain open. Neither a factoid model nor a graph representation determines the answer in advance.
 
-The 2020 record needs completion. The 2018 contribution, graph presentation and Kleio documentation need direct primary analysis. The dissertation has been read through its substantive chapters for the common requirement mapping. Remaining historical fixture work concerns exact source acquisition and declared operations, rather than repeating the conceptual foundation. The dissertation reading and its integration are recorded in the source inventory. Other corpus reading states remain unchanged.
+The [source review](../research-artefacts/reading-notes/initial-source-record.md#model-review) covers the 2018 contribution, the graph paper and the KLEIO manual. Formulae in the 2020 text and the separate tutorial still need attention. The [dissertation reading](../research-artefacts/reading-notes/dissertation-requirements.md) informs the common requirement mapping. The [comparison of transformation and meaning](../research-artefacts/reading-notes/initial-source-record.md#transformation-and-meaning) asks which changes of representation matter to a historical question. No general test for equivalence of historical content has been adopted.
 
 ## Comparative evaluation
 

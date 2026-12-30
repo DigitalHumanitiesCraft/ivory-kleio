@@ -37,6 +37,16 @@ The new criterion extends the dissertation's account. Source criticism, context,
 
 The [source review](../research-artefacts/reading-notes/initial-source-record.md#model-review) motivates the distinction between signs, readings and further uses. The formalisation below is a project proposal.
 
+## Transformation and meaning
+
+The [primary texts and their limits](../research-artefacts/reading-notes/initial-source-record.md#transformation-and-meaning) suggest two questions. Does the output preserve historical information? Has the operation made a new assertion or distinction about the source or the past? An unreviewed AI transcription meets the source criterion under either reading below.
+
+**Count each source-derived result.** A faithful copy is another occurrence of historical information. Each occurrence has a production history and can itself become a source, for instance when studying circulation. Counting occurrences alone will count a thousand copies of one reading a thousand times. It gives no measure of distinct readings or independent confirmation.
+
+**Count additions to the content already expressed for a stated question.** A faithful copy preserves the reading. Identifying a mark as a letter, relating an insertion to a deletion or assigning a unit to a figure can each express something previously left open. This criterion distinguishes what a researcher can now ask of the material. It requires a comparison rule. A rule concerned only with wording can miss differences in layout or transmission.
+
+The proposal is to reserve “new historical content” for the second sense and keep each occurrence with its provenance. Meaning here includes recognition of a sign or spatial relation. Requiring a further claim about a past event would exclude some transcriptions already admitted by the project. Novelty is relative to the comparison, independent of whether someone personally learns something.
+
 ## A finite representation
 
 Use disjoint sorts for addresses of evidence B, production acts E (including mechanical proposals and assumptions), recorded candidates U, grounds G, and typed contents Y = ⨆ₛ Yₛ. An address identifies a version and a region, possibly discontinuous. A result can be a proposition, a route with spatial uncertainty, or an ordering with ties. The type fixes what counts as its meaningful content. Layout alone need not contribute. A proposition that an event was possible differs from uncertainty about whether it happened.
@@ -52,6 +62,43 @@ For a given inquiry, H ⊆ U comprises the results whose content derives from a 
 For example, a calendar conversion draws on a recorded date and an assumed calendar. The converted date derives from the entry under that assumption. Extracting the calendar name alone reproduces only the assumption. The source contribution to the date does not extend to the calendar name.
 
 The order of production constrains possible derivations. Establishing one requires a connection between the contents at each step. If documentation is incomplete, the origin may remain unresolved.
+
+Take U at the level of individual content contributions. Treat a mixed record as a collection of such results. Let Bₛ ⊆ B identify source locations for the inquiry. For u ∈ U let Anc(u) ⊆ Bₛ be its source ancestors in the production history, including indirect inputs. Define L ⊆ Bₛ × U by L(b,u) exactly when b ∈ Anc(u) and the contribution of b persists in the content of u after considering the entire derivation. Then H = {u ∈ U | ∃ b ∈ Bₛ, L(b,u)}.
+
+The distinction matters when an input cancels. Suppose the source gives a year b and a researcher chooses a target year a. Computing the gap a − b and then adding b back merely recovers the chosen target. The gap depends on the source year. The recovered target has that year in its production history but expresses nothing about it. Thus ancestry alone cannot establish L. Assessing persistence is a substantive judgement about the derivation. Missing documentation can leave that judgement open.
+
+### Comparing contents
+
+Let V comprise the representations and results under comparison. Fix a question q with its units, precision and context, and a finite baseline R₀ ⊆ V of earlier items. The partial map C_q: V ⇀ ℘ᶠⁱⁿ(Y_q) assigns to each comparable item the finite set of distinctions it expresses in a shared domain Y_q. Include referent, modality and scope where relevant. Include production history only when the question concerns it. A member can itself be structured, for example an ordered route or a choice between two readings. List what the result expresses at this level, leaving further inferences for their own comparisons.
+
+- Two results u and v have equivalent content for q exactly when C_q(u) = C_q(v).
+- An output v adds Δ_q(v,R₀) = C_q(v) ∖ ⋃{C_q(u) | u ∈ R₀}. An empty difference means no addition relative to that baseline. A projection may still have lost information.
+- For one input u, what v omits is C_q(u) ∖ C_q(v). A newly expressed relation can accompany a loss of detail.
+
+For a source-derived result v, the first alternative asks whether its occurrence is new to the baseline (v ∉ R₀). The second asks whether Δ_q(v,R₀) ≠ ∅. Apply the same rule to the entire baseline and the output. For a question about historical content, include only distinctions with a source contribution on both sides. A year first suggested as a free assumption and later read in a source is new under this rule. For a question about which strings have appeared in the research notes, the same digits may already be present. State the question before comparing.
+
+If a necessary description or source attribution is unresolved, the comparison is undetermined. An empty set is appropriate only when the item has been examined and expresses none of the relevant distinctions. A second independent reading may add evidence for existing content.
+
+For example, one record identifies the letter at position 1 and another the letter at position 2. A joint export that only repeats these assignments differs from either input alone, yet Δ is empty against both together. Stating for the first time that the letters form an abbreviation adds a relation if q includes abbreviations. A new combination of records need not add a distinction.
+
+### Examples and counterexamples
+
+These are proposed expectations for the model review. The thought experiments do not establish historical facts.
+
+| Question and baseline | Example and expected result | Counterexample and expected result |
+|---|---|---|
+| Copy. Compare the wording with the original transcription. | A lossless change of encoding preserves the characters. Another file exists, with no added wording. | A copy drops a marginal word. Wording differs by omission, with no new word. If the question concerns circulation, a separately documented act of copying adds a fact about transmission. |
+| Transcription. Compare explicit character readings at one location. | Relative to an image without recorded letter assignments, either of two independent transcriptions makes a letter explicit before review. | Relative to the first transcription, an identical second reading adds no character content. A competing letter adds an alternative. |
+| Reuse. Compare proposed unit assignments with a transcription of an amount. | Interpreting a repetition mark as repeating the preceding unit adds a relation. The transcription becomes input to that inference. | Exporting an already explicit unit assignment to another format preserves that relation. A new interpretation of the same marks under changed background knowledge would be a different act. |
+| Context. Compare what is asserted about a note. | Linking a marginal text to a particular line adds a relation if the earlier record only described their positions. | Independent confirmation of an already recorded link strengthens its grounds. Its endpoints and meaning remain the same. |
+
+### Correction without retrospective adoption
+
+Suppose an AI system reads a mark as 4 and a researcher adopts that reading. A new image leads the researcher to propose 14. This is a hypothetical correction, independent of any proposed emendation in Stagville.
+
+- The old image, production act, reading and adoption at the earlier revision remain identifiable. The new image and act have separate provenance. The two readings differ for a question about digits.
+- The original grounds remain inspectable. A new assessment may defeat them. Recheck each argument that used 4. A conclusion with an independent argument may survive unchanged.
+- Proposing 14 neither withdraws the earlier adoption nor adopts 14. A later decision can change the active view. Record its grounds and preserve the previous decision.
 
 ### Provenance, validity and adoption
 
@@ -89,4 +136,4 @@ Give a conditional reconstruction its own content type. For example, “if Julia
 
 ## Open boundary
 
-What role does context play in deriving historical information? In particular, when does it contribute to the meaning of the result, and when does it only help evaluate that result?
+Should a new occurrence count as new historical information in its own right, or should novelty require added content for a stated question? The [alternatives](#transformation-and-meaning) agree on the source criterion and differ in what is counted. The model still needs a scholarly judgement about which distinctions matter in any particular comparison.
