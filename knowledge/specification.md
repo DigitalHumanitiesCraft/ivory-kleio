@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-27
+updated: 2026-12-30
 related: [agent-interface-specification, project, core-model, notation, temporal-specification, research-methodology, architecture, testing]
 ---
 
@@ -45,7 +45,7 @@ This is the reading of an LLM agent of 2026-12-27, taken from the code and its [
 
 | ID | State | What the prototype does and lacks |
 |---|---|---|
-| H01 | Met | Source, trace and interpretation are separate records |
+| H01 | Met | Source, trace and interpretation are separate records. The [ledger case](core-model.md#what-can-be-disputed-independently) still puts the proposed transcription in the trace. It does not test independent revision of image location and transcription. |
 | H02 | Partly | Ranges, alternatives, denial and reasons for absence are distinct. Vagueness and grades of certainty are not covered. |
 | H03 | Met for recorded contexts | Units, styles of dating and standpoints limit statements and conversions. The validity of a statement has no time span of its own. |
 | H04 | Met | Several interpretations cite one trace and are evaluated separately |
@@ -274,6 +274,14 @@ Justification. Both have to give the same answer, so every answer can be checked
 
 Effect. A question about one person in an invented register costs the same whatever the size of the register. In small, closely connected case files most of the content is selected. The [conditions for giving up](engine-architecture.md#points-at-which-the-design-is-given-up) await real data.
 
+### ADR-06 Source derivation defines historical information
+
+The owner [decided on 2026-12-30](journal.md#2026-12-30-source-derivation-and-ai-participation) that historical information is a result whose content derives directly or indirectly from a historical source, whether humans, AI systems or both produce it. The inquiry determines what serves as a source. The content must owe something to that source. Supplying a page as input alone cannot establish this connection. Missing documentation may leave it unresolved.
+
+An unreviewed transcription and a date extracted from it can both qualify. Record who or what did each part. Assess the grounds for the reading and any decision to adopt it separately. [ADR-03](#adr-03-alternatives-put-forward-by-a-machine-bind-a-person-only-after-adoption) governs which alternatives bind a person's view.
+
+The [research variant](interpretation-result.md) examines how to represent derivation and when a result adds content. Its formalism and the term *AI Agency* remain proposals. This decision leaves the executable contract unchanged.
+
 ## Ownership of subjects
 
 Requirement candidates become a domain baseline through the source-analysis and review procedure in [Research methodology](research-methodology.md). Implementation evidence alone does not adopt a general historical model. The bounded temporal experiment is authorized as an executable research hypothesis.
@@ -281,6 +289,7 @@ Requirement candidates become a domain baseline through the source-analysis and 
 | Subject | Owning document |
 |---|---|
 | Purpose, name, intended environment and licensing | [Project](project.md) |
+| Proposed formalisation and tests of novelty | [Interpretation result](interpretation-result.md) |
 | Meaning of records and answers | [Core model](core-model.md) |
 | Written form of records and questions | [Notation](notation.md) |
 | Experimental temporal behavior and version policy | [Temporal specification](temporal-specification.md) |

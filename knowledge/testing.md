@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-27
+updated: 2026-12-30
 related: [specification, engine-architecture, agent-interface-specification, temporal-specification, architecture, research-methodology, journal]
 ---
 
@@ -55,7 +55,7 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 
 | Layer | Independent basis and assertion | Executable source |
 |---|---|---|
-| Cases | Expected answers written in the case files, for the catalogue before the first run. Every question is asked and compared completely. | [cases.rs](../tests/cases.rs), [cases/](../cases/) |
+| Cases | The files specify expected answers, written before the first run for the catalogue. The [checker](../src/script.rs) compares all outcomes or the exact refusal. It checks for the presence of gaps, contradictions and sets of grounds only where the file names them. | [cases.rs](../tests/cases.rs), [cases/](../cases/) |
 | Rules of the kernel | The smallest example for each rule, with its expected answer | [rules.rs](../tests/rules.rs) |
 | Evaluation | A second, deliberately simple evaluation of everything at once for many random collections. It has to find the same conclusions, the same contradictory combinations and the same answers. Explanations that rest on no count, denial or complete record are checked to be sufficient, and those about things, chains and identity also to be minimal. | [evaluation.rs](../tests/evaluation.rs), [simple evaluation](../tests/simple/mod.rs) |
 | Numbers and dates | Day numbers and dates against a count day by day, years of several styles, all small sets of numbers against their elements | [values.rs](../tests/values.rs) |

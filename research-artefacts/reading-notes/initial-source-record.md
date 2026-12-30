@@ -1,6 +1,6 @@
 # Initial source record
 
-The [corpus inventory](../corpus.csv) records the consulted representations. The review below updates the initial record of 2026-09-05.
+The [corpus inventory](../corpus.csv) records reading states for the works it lists. The [December review](#model-review) also identifies texts by direct links and passage references that still need individual inventory entries. The [September record](#september-2026-record) documents the starting point.
 
 ## Transformation and meaning
 
@@ -65,26 +65,24 @@ Sections 4.3.5.4 and 5.9, pp. 26 and 63–74, illustrate view-dependent kinship 
 
 ## September 2026 record
 
-## Historical computing
+These notes describe the evidence available on 2026-09-05. The links point to subsequent readings.
 
-For `thaller-1991`, passages on pp. 197–200 were consulted through the 2017 reprint. Examples concern historically dependent place names, imprecise age statements and currencies. H03 is a candidate motivated by this material. A formal rule still needs an explicit passage-level derivation.
+### Historical computing
 
-## Persistent representation
+The first reading of `thaller-1991` covered pp. 197–200 of the [2017 reprint](#historical-social-research-supplement-29). Historically dependent place names, imprecise ages and currencies motivated H03. A formal rule still needs a passage-level derivation.
 
-For `thaller-2009`, selected introductory passages were available. The contribution concerns persistent information representation and significant properties. Detailed reconstruction of the model remains open. H08 is presently a project requirement rather than an attributed quotation from this source.
+### Persistent representation
 
-## Ivory and graph-related work
+Only introductory passages of `thaller-2009` on persistence and significant properties were available in September. The [later reading](#context-and-recursive-use) examines interpretation and reuse. Detailed reconstruction remains open. H08 remains a project requirement.
 
-For `thaller-2018`, a later author-provided copy is identified. The blog URL has returned an access challenge. Primary analysis remains pending.
+### Ivory and graph-related work
 
-For `thaller-2021`, the initial project discussion used a prior synthesis. The presentation must be read directly before relying on an attributed claim about graphs, hypergraphs or networks.
+The blog returned an access challenge for `thaller-2018`. A later author copy was identified. The first discussion of `thaller-2021` relied on a prior synthesis. The [December reading](#later-work) covers both primary texts. The [2020 record](thaller-2020-vagueness.md) distinguishes the early selection from the later review and identifies the remaining formula checks.
 
-The dedicated [2020 record](thaller-2020-vagueness.md) covers the consulted Ivory text.
+### Kleio
 
-## Kleio
+The initial search located the University of Trier listings for the 1993 system description and tutorial and the tutorial introduction. The [manual review](#the-kleio-manual) covers the system description. The separate tutorial still awaits a full reading.
 
-The University of Trier lists the 1993 system description and tutorial. The tutorial's introduction was located, while systematic primary reading remains pending. The bibliography is evidence of a relevant source, not a completed analysis of the system.
+### Dissertation
 
-## Dissertation
-
-For `pollin-2025`, the public abstract and existing excerpts supplied the initial application context in September. The [October dissertation reading](dissertation-requirements.md) now records chapter-level analysis and its integration. The repository stores no dissertation PDF or private excerpts.
+For `pollin-2025`, the public abstract and excerpts supplied the initial application context. The [October reading](dissertation-requirements.md) records the chapter analysis and integration. The repository stores no dissertation PDF or private excerpts.

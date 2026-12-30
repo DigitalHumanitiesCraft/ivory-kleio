@@ -27,7 +27,7 @@ Events with several participants, corrections inside a text, disputed identity i
 
 ## What can be disputed independently?
 
-The [historical information definition](project.md) makes interpretation an activity. The records below capture results of that activity at a revision. The following mapping is a proposal for joint review, informed by the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).
+Under the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information), a transcription can itself be historical information and serve as input to another reading. The program stores claims and their grounds. The [research variant](interpretation-result.md) distinguishes a production act, its result and the content expressed. The following mapping is a proposal for joint review based on the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).
 
 1. Locate a region in a particular representation of a source. The location should survive a change of transcription.
 2. Attribute the reading of the marks to an agent. The same region can support competing transcriptions. A transcription becomes evidence for a further interpretation.
@@ -35,7 +35,7 @@ The [historical information definition](project.md) makes interpretation an acti
 4. Link each amount to the transaction it is thought to describe. Both amounts may be valid evidence. A choice between two readings of one digit has different consequences.
 5. Compute under stated assumptions at a revision. An agent's proposal, a rule's result and a researcher's adoption have distinct grounds. Rejection of one derivation need not invalidate an independent one.
 
-In [Stagville](../cases/basic-money.ivory), withdrawing the pairing removes the basis for counting purchases. Withdrawing the repeated unit affects valuation while the purchase identities can stand. The current trace still embeds a proposed transcription as wording. Separating the image region and the act of transcription is the first open modelling question.
+In [Stagville](../cases/basic-money.ivory), excluding `Pairings` removes the basis for counting purchases. Excluding `Ditto` affects valuation while the purchase identities can stand. The trace embeds a proposed transcription as wording. The case leaves open how to refer independently to the image region and the act of transcription.
 
 ## Records
 

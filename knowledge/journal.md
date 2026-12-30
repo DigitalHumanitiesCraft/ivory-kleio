@@ -23,9 +23,10 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- Decide whether [novelty](interpretation-result.md#open-boundary) refers to a new occurrence or to added content for a stated question. The status of *AI Agency* remains a theoretical hypothesis.
-
-- M0 to M3 are finished. Start the joint [model review](plan.md#research-sequence) with the definition of historical information. The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
+- Apply the [settled source criterion](specification.md#adr-06-source-derivation-defines-historical-information) to two identical, independent transcriptions. The [decision on novelty](interpretation-result.md#open-boundary) is ready for discussion. The formalism and *AI Agency* remain proposals.
+- The [human review](plan.md#proposed-review-of-the-stagville-page) is prepared for M6. When work begins, mark the [Q2 and Q5 limits](../research-artefacts/cases/stagville-currency.md#executable-case) in the case file.
+- The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
+- Complete the [inventory](../research-artefacts/corpus.csv) for works cited only in the [December review](../research-artefacts/reading-notes/initial-source-record.md#model-review). Check the 2020 Appendix II formulae against images and read the separate 1993 tutorial.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
 - Both conditions for giving up the selection need the owner's judgement, as the entry on indexes and selection explains. A realistic collection to judge the first one by is missing until M6.
 - Whoever has released alternatives for their own view cannot be bound by them again. The owner decides whether a later adoption should do that.
@@ -38,10 +39,17 @@ Entries record substantive transitions and the evidence behind them. The [archiv
   - The temporal experiment could be retired with its [specification](temporal-specification.md), code, tests and workflow, once its case passes as a case file of the kernel. Its version policy, its rule against silent repair and its equivalence relations would first move to the engine architecture and to [Testing](testing.md).
 - The GitHub Pages source and the selection of knowledge documents rendered by the Astro site await the owner's publication decision. The preparation script renders several files of `knowledge/`. It leaves out the core model, the notation, the engine architecture and the agent interface, so readers of the website cannot open the documents of the prototype. The public address serves the README of `main` through the legacy branch build. Since 2026-11-18 a `_config.yml` on `main` excludes agent instructions, knowledge, research artefacts and the Astro sources.
 - This branch lacks that `_config.yml`. A merge with `main` conflicts in the index, the journal and the specification. The user stories of `main` and its journal entry of 2026-12-25 are carried over here, so in the specification and the journal the text of this branch can be kept. Before the merge the exclusion list needs `src/`, `tests/`, `cases/`, `examples/`, `scripts/`, the Cargo files and `rust-toolchain.toml`, because the branch build would otherwise publish them.
-- No scholar has reviewed the [core model](core-model.md) or the cases.
-- The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
+- The [core model](core-model.md) and cases still await scholarly review.
 
 ## Entries
+
+### 2026-12-30 Source criterion and limits of the case checks
+
+Project curation and distillation for the model review. The editor and a second reviewer found the older human interpretation requirement still guiding the project overview. [ADR-06](specification.md#adr-06-source-derivation-defines-historical-information) records the owner's existing decision. The [variant](interpretation-result.md) now leads with the alternatives and examples. The [reading record](../research-artefacts/reading-notes/initial-source-record.md#september-2026-record) separates the early search from subsequent readings.
+
+The editor checked the review against [the case](../cases/basic-money.ivory), [differences](../src/script.rs) and [view selection](../src/view.rs). Q3 tests a missing answer. Q5 distinguishes temporary exclusion from recorded withdrawal. Holding R3 fixed after changing R1 isolates the calculation but calls for renewed assessment of R3. [Testing](testing.md#prototype-acceptance) now states which explanations the case checker compares. The [plan](plan.md#m6-stagville) distinguishes repeated questions in M6 from automatic identification in M4.
+
+A further reviewer found that an arbitrary comparison set could make an old transcription appear newly recorded. The [comparison](interpretation-result.md#comparing-contents) now uses recording history for first occurrence and an explicit baseline for content. Both reviewers could see previous coordination messages.
 
 ### 2026-12-30 Transformation and meaning
 

@@ -57,7 +57,7 @@ The operation is refused with two reasons. The amounts are in two units, and eac
 
 ### Q3 How much is the balance S6?
 
-The answer is $160.46 under R1, or 80.4.7 in the unit of the columns under R1 and R2. It is marked as derived, because the source leaves the columns empty. A stored value for the columns would be an invention.
+The answer is $160.46 under R1, or 80.4.7 in the unit of the columns under R1 and R2. The proposed reading leaves the columns empty. Mark the equivalent as derived. Recording it as a figure read on the page would misrepresent that reading.
 
 ### Q4 What did the tobacco S5 bring in dollars?
 
@@ -73,7 +73,7 @@ The answer keeps all three and reports that the description and the columns as w
 
 In the first variant the researcher withdraws R3. The description route of Q1 becomes incomplete. It gives $225.81 for S1 and lists S2 to S4 as amounts without an established unit. The column route of Q1 and the answers to Q3 and Q4 stay as they are.
 
-In the second variant the researcher replaces six by eight shillings in R1. The following results are affected.
+In the second variant the researcher replaces six by eight shillings in R1. Hold R3 fixed to isolate the effect of this change. The observed ratio of six to ten remains the same, but the new rate no longer explains it. Whether the repeated marks still warrant R3 requires a separate judgement.
 
 | Result | Before | After |
 |---|---|---|
@@ -94,9 +94,17 @@ The column amount in Q3 changes as well. The column routes of Q1 and Q4 do not. 
 
 ## Executable case
 
-[basic-money.ivory](../../cases/basic-money.ivory) tests both routes of Q1. For Q2 the raw sum yields no value and reports incompatible units and possible double counting. Conversion removes only the first obstacle. A separate query counts the purchases that the eight amounts refer to. Under the proposed pairings it finds four. With the pairings withdrawn it cannot establish a count. The sum itself still reports possible overlap. It cannot infer the counting unit from an arbitrary relation or turn these gaps into the formal refusal specified above.
+The [case file](../../cases/basic-money.ivory) uses this draft's proposed readings. It names no expected sets of grounds in the answers. The [checker](../../knowledge/testing.md#prototype-acceptance) therefore leaves those sets untested here. Historical review remains open.
 
-Q3 computes a column equivalent and separately checks that the column amount is absent. Q4 compares the description with each column reading. Q5 now tests withdrawal at the original rate independently of the changed rate. A further question combines both changes. Automatic identification of all affected answers and the contradiction with the written dollar amount remain open. The source labels and figures in the case follow this draft. Their historical review is pending.
+| Question | What the case checks | What remains open |
+|---|---|---|
+| Q1 | Separate totals for descriptions and columns | Check the readings and the grounds for both routes. |
+| Q2 | The raw sum gives no value and reports incompatible units and possible overlap. Conversion leaves possible overlap. A separate count finds four purchases with `Pairings` and no count without it. | The sum cannot infer the counting unit from an arbitrary relation. It reports gaps instead of the required formal refusal. |
+| Q3 | A calculated equivalent is available. The query for a recorded column amount returns `nothing`. | Only inspection of the image can establish whether the column is blank. |
+| Q4 | Compare the description with each of the two proposed column readings. | Assess the written digit and the proposed correction separately. |
+| Q5 | At the original rate, `without Ditto` temporarily excludes R3. At the changed rate the case compares the S1 routes, then records withdrawal of R3 and asks for the description total. | Compare all affected and unaffected answers for each change separately, including a recorded withdrawal at the original rate. Report the discrepancy with the written dollar figure. |
+
+The [M6 review](../../knowledge/plan.md#proposed-review-of-the-stagville-page) calls for comparisons across revisions. [M4](../../knowledge/plan.md#m4-changes) concerns the automatic identification of affected answers.
 
 ## Comparison with existing systems
 

@@ -20,7 +20,7 @@ related: [project, research-methodology, requirements-integration, interpretatio
 
 # Index
 
-Ivory KLEIO connects historical information modelling with an agentic research environment. Researchers and coding agents use the documents below to select the relevant evidence, requirements and work context.
+Ivory KLEIO is a native database management system for historical information. For the model review, start with the [agreed source criterion](specification.md#adr-06-source-derivation-defines-historical-information), compare the [two proposals for novelty](interpretation-result.md#transformation-and-meaning) and check what the [prototype represents](core-model.md#what-can-be-disputed-independently).
 
 ## Core knowledge
 
@@ -31,7 +31,7 @@ Ivory KLEIO connects historical information modelling with an agentic research e
 | [Requirements integration](requirements-integration.md) | How do dissertation findings, R representation needs, H operations and existing examples connect? | A mapped requirement, source passage, example or evidence boundary changes |
 | [Specification](specification.md) | What behavior is required, for which scholarly work and on what grounds? | A requirement, user story, product boundary or decision changes |
 | [Core model](core-model.md) | How does the prototype represent historical information, and what do its answers mean? | A record, a rule of the kernel, the evaluation or a known limit changes |
-| [Interpretation result](interpretation-result.md) | Which distinctions might define historical information beyond the prototype? | The research variant changes or receives a scholarly decision |
+| [Interpretation result](interpretation-result.md) | How might we represent derivation, compare contents and reassess grounds? | The research variant changes or receives a scholarly decision |
 | [Notation](notation.md) | How are records, questions and expected answers written? | An entry, claim, condition or form of answer changes |
 | [Engine architecture](engine-architecture.md) | How does the native engine store, find and select claims, and how is it checked? | A design decision, a check or a condition for giving up changes |
 | [Agent interface](agent-interface-specification.md) | How do researchers use the database through an agent harness, and what does the program need for it? | A requirement of the interface, the command line or a harness changes |
