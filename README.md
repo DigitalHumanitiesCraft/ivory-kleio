@@ -8,9 +8,11 @@ Ivory KLEIO investigates how source evidence, historical context and uncertainty
 
 ## Current status
 
-The Rust prototype stores source occurrences, interpretations, their authors and grounds, and the rules used to draw conclusions. The [native engine](knowledge/engine-architecture.md) maintains its own log and indexes. Tests simulate crashes. The engine evaluates each consistent combination of readings. A researcher can [inspect an answer, compare revisions and repeat a saved query](knowledge/notation.md#inspect-and-revise-a-result). An [open session](knowledge/notation.md#keep-questions-open) reports which answers change after an edit, even when only their grounds change. A protected [interface for agents](knowledge/agent-interface-specification.md) remains open.
+The [native engine](knowledge/engine-architecture.md) stores each source occurrence separately. It records who proposed a reading, which evidence supports it and which rules lead to a conclusion. Researchers can [explain a saved finding](knowledge/notation.md#explain-a-saved-finding), [preview a withdrawal](knowledge/notation.md#inspect-individual-changes) and [track questions across revisions](knowledge/notation.md#keep-questions-open). An answer can stay the same while its grounds change.
 
-The [historical check](knowledge/testing.md#complete-delivery) uses the complete local exports of Regesta Imperii IV,2 and its register. It tests preservation and revision of candidate links. Historical identifications still require scholarly assessment. The [case catalogue](research-artefacts/cases/catalogue/README.md) uses invented cases on texts, places, events, quantities and theory. A further case holds one page of a real store book. A separate [comparison](research-artefacts/sql-comparison/README.md) examines ten cases in SQLite with an added evaluator. Website publication is pending the reviews in the [plan](knowledge/plan.md).
+The [historical checks](knowledge/testing.md#complete-delivery) use both complete local exports of Regesta Imperii IV,2 and its register. They compare [competing search years](knowledge/notation.md#inspect-year-searches) and [register roles](knowledge/notation.md#inspect-register-roles). One entry can fill both roles in a query. Counting the resulting pairs as pairs of people would require separate evidence about identity.
+
+The [case catalogue](research-artefacts/cases/catalogue/README.md) uses invented cases on texts, places, events, quantities and theory. The [store book case](research-artefacts/cases/stagville-currency.md) awaits scholarly review. A separate [comparison](research-artefacts/sql-comparison/README.md) examines ten cases in SQLite with an added evaluator. The [agent interface](knowledge/agent-interface-specification.md) and website publication remain open.
 
 Start with the [scientific one-pager](research-artefacts/ivory-kleio-proposal.md) for the argument, the [knowledge index](knowledge/INDEX.md) for maintained documentation, or the [work plan](knowledge/plan.md) for next work.
 
@@ -52,20 +54,24 @@ The [architecture](knowledge/architecture.md) describes these boundaries. The [p
 
 ## Prototype and website
 
-[Core model](knowledge/core-model.md) describes the prototype and [Notation](knowledge/notation.md) how records and questions are written. From a checkout with rustup installed, store the case of a disputed fire and ask when the town burned:
+The [core model](knowledge/core-model.md) defines the records and [notation](knowledge/notation.md) explains how to query them. With rustup installed, run this example from the repository root to inspect the disputed date of a town hall fire.
 
 ```sh
 cargo run --locked --bin ivory -- load cases/quantities-3-fire.ivory target/fire.ivory-db
 cargo run --locked --bin ivory -- ask target/fire.ivory-db "find ?day where fire date ?day" --at 2
 cargo run --locked --bin ivory -- ask target/fire.ivory-db "find ?day where fire date ?day" --at 2 --json --by Editor > target/fire-answer.json
 cargo run --locked --bin ivory -- reproduce target/fire.ivory-db target/fire-answer.json
+cargo run --locked --bin ivory -- explain target/fire.ivory-db target/fire-answer.json
+cargo run --locked --bin ivory -- impact target/fire.ivory-db "find ?day where fire date ?day" --at 1 --to 2
 cargo run --locked --bin ivory -- compare target/fire.ivory-db 1 2 "find ?day where fire date ?day"
 cargo run --locked --bin ivory -- check cases/quantities-3-fire.ivory
 ```
 
 `load` refuses a file that exists, so a second run needs another name.
 
-The answer names the readings under which each date follows and the interpretations it rests on. Here the fictional editor requests a report in the open view. `reproduce` checks the saved report against the same revision. `compare` shows how the answer and its grounds change. `check` asks the questions written in the file and compares the answers with the expected ones.
+The fictional editor requests a report in the open view. `reproduce` checks the entire report at the saved revision, including effort counters. `explain` repeats that check and shows the evidence for each finding. `impact` lists individual changes between revisions. `compare` returns both reports. `check` compares the answers with the expectations in the case file.
+
+Look for 2 June 1346 in the output of `impact`. The date remains a possible answer in both revisions. The lists of supporting interpretations change. The two reports in `compare` show which combinations of readings support that date.
 
 An [earlier experiment](knowledge/temporal-specification.md) is a Rust reference model for the temporal example. It retains source wording and interpretation, answers one year-membership query with a structured explanation, and preserves the result through JSON save and reload.
 
