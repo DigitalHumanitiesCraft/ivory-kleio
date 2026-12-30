@@ -280,7 +280,15 @@ The owner [decided on 2026-12-30](journal.md#2026-12-30-source-derivation-and-ai
 
 An unreviewed transcription and a date extracted from it can both qualify. Record who or what did each part. Assess the grounds for the reading and any decision to adopt it separately. [ADR-03](#adr-03-alternatives-put-forward-by-a-machine-bind-a-person-only-after-adoption) governs which alternatives bind a person's view.
 
-The [research variant](interpretation-result.md) examines how to represent derivation and when a result adds content. Its formalism and the term *AI Agency* remain proposals. This decision leaves the executable contract unchanged.
+The [research variant](interpretation-result.md) examines how to represent derivation. Its formalism and the term *AI Agency* remain proposals. This decision leaves the executable contract unchanged.
+
+### ADR-07 Occurrences and new content
+
+The owner [decided on 2026-12-30](journal.md#2026-12-30-occurrences-and-new-content) to preserve every occurrence with its own provenance. New content is always relative to the question asked.
+
+Two independent transcriptions that agree on a word remain separately identifiable. Given the first transcription, the second adds no wording at that location. For a question about agreement between readers, it supplies the second observation. Agreement alone cannot establish independence.
+
+The [proposed comparison](interpretation-result.md#comparing-contents) makes the question and the basis of comparison explicit. This decision leaves the choice of representation and comparison procedure open.
 
 ## Ownership of subjects
 
@@ -289,7 +297,7 @@ Requirement candidates become a domain baseline through the source-analysis and 
 | Subject | Owning document |
 |---|---|
 | Purpose, name, intended environment and licensing | [Project](project.md) |
-| Proposed formalisation and tests of novelty | [Interpretation result](interpretation-result.md) |
+| Proposed formalisation and comparisons of content | [Interpretation result](interpretation-result.md) |
 | Meaning of records and answers | [Core model](core-model.md) |
 | Written form of records and questions | [Notation](notation.md) |
 | Experimental temporal behavior and version policy | [Temporal specification](temporal-specification.md) |

@@ -23,7 +23,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- Apply the [settled source criterion](specification.md#adr-06-source-derivation-defines-historical-information) to two identical, independent transcriptions. The [decision on novelty](interpretation-result.md#open-boundary) is ready for discussion. The formalism and *AI Agency* remain proposals.
+- Review [occurrence identity](interpretation-result.md#occurrence-identity) across the [whole corpus](plan.md#material-for-model-review). Distinguish the address of an occurrence from disputed identifications of its referent. The formalism and *AI Agency* remain proposals.
 - The [human review](plan.md#proposed-review-of-the-stagville-page) is prepared for M6. When work begins, mark the [Q2 and Q5 limits](../research-artefacts/cases/stagville-currency.md#executable-case) in the case file.
 - The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - Complete the [inventory](../research-artefacts/corpus.csv) for works cited only in the [December review](../research-artefacts/reading-notes/initial-source-record.md#model-review). Check the 2020 Appendix II formulae against images and read the separate 1993 tutorial.
@@ -42,6 +42,18 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [core model](core-model.md) and cases still await scholarly review.
 
 ## Entries
+
+### 2026-12-30 Regesta and register
+
+The owner asked for a coherent historical corpus used as a whole. For [model review](plan.md#material-for-model-review) the editor selected the complete local Regesta Imperii IV,2 delivery. This is a structural comparison of both exports. No source material was imported into the kernel. No original document or individual historical identification was verified.
+
+The editor read both CSVs under `pipeline/source-material/` in the local edition at revision `29939a5` with its `edition_io.read_csv` reader. The SHA-256 values match `pipeline/generated/profile.json`. The inputs are `RI_004-002-ReggBarbarossa.csv` and `RI_004-002-RegisterBarbarossa.csv`. The first has 3,582 unique UIDs and 3,581 distinct citation strings. The second has 37,766 rows, 11,484 distinct register IDs and 37,760 distinct combinations of all parsed fields.
+
+Matching `regestaIdentifier` to `identifier` gives one candidate for 37,754 rows and two for 12. The latter are exactly the six pairs of equal rows in the entire export. All refer to `RI IV,2,2 n. 1520a`. Regesta rows 1830 and 1831 share that citation. Compare register rows 4966 and 4968, counting the header as row 1. The editor checked all source row numbers, register IDs, citations and match states against `pipeline/generated/occurrences.jsonl` and the ambiguous positions against `aggregations/join-issues.csv` in the same directory. The [interpretation](interpretation-result.md#occurrence-identity) leaves their historical relationship open.
+
+### 2026-12-30 Occurrences and new content
+
+The owner's decision in the original wording was “jedes vorkommen mit eigener provenienz erhalten. neuer gehalt ist immer relativ zur fragestellung.” [ADR-07](specification.md#adr-07-occurrences-and-new-content) settles this distinction. The [comparison procedure](interpretation-result.md#comparing-contents) remains a proposal. Equal wording alone establishes neither shared origin nor independent confirmation.
 
 ### 2026-12-30 Scope of the M3 comparison
 

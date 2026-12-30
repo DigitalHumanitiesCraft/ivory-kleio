@@ -19,7 +19,7 @@ related: [project, requirements-integration, core-model, research-methodology]
 
 # Historical information as an interpretation result
 
-The owner settled the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information) on 2026-12-30. This draft proposes a representation and two ways to count new information. The [core model](core-model.md) describes the running program.
+The owner settled the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information) and the [distinction between occurrences and content](specification.md#adr-07-occurrences-and-new-content) on 2026-12-30. The formalisation below is a proposal. The [core model](core-model.md) describes the running program.
 
 ## Definition and evidence
 
@@ -39,12 +39,12 @@ A researcher selects a ledger page. One AI system transcribes it and another ext
 
 ## Transformation and meaning
 
-The [primary texts](../research-artefacts/reading-notes/initial-source-record.md#transformation-and-meaning) distinguish what a recipient learns, what an operation produces and which signs survive a change of representation. We propose two ways to count.
+The [primary texts](../research-artefacts/reading-notes/initial-source-record.md#transformation-and-meaning) distinguish what a recipient learns, what an operation produces and which signs survive a change of representation. The project keeps two questions separate.
 
 - **Occurrences.** A faithful copy is another occurrence with its own provenance. A thousand copies count a thousand times, even if they repeat one reading and depend on one witness.
 - **Added content.** Compare the output with a stated baseline for a given question. The inputs show what this operation made explicit. The previous research collection shows what the result adds to that collection. A copy can preserve every word and supply new evidence of circulation.
 
-We recommend keeping each occurrence and reserving “new historical content” for additions relative to the question. Recognising a sign or spatial relation can suffice. Requiring a claim about a past event would exclude some transcriptions. Whether a reader learns something is a separate question.
+Preserve each occurrence with its own provenance. New historical content is always relative to the question. Recognising a sign or spatial relation can suffice. Whether a reader learns something is a separate question.
 
 ### Examples and counterexamples
 
@@ -161,6 +161,17 @@ The new criterion extends the dissertation's account. Source criticism, context,
 
 The [source review](../research-artefacts/reading-notes/initial-source-record.md#model-review) motivates the distinction between signs, readings and further uses. The formalisation here is a project proposal.
 
-## Open boundary
+## Occurrence identity
 
-Should each newly recorded source-derived result count as new historical information, or should novelty require additional content for a stated question and baseline? The [alternatives](#transformation-and-meaning) agree on the source criterion. For the decision, compare the second independent transcription with a collection already containing the first. Its contribution relative to the image is a separate comparison.
+The [whole delivery check](journal.md#2026-12-30-regesta-and-register) covers the supplied Regesta Imperii IV,2 regesta and register together. The records describe an editorial representation. The surviving documents, editorial records, register associations and subsequent interpretations each have their own units of comparison.
+
+Every pair of exactly repeated register rows in this delivery points to the same ambiguous citation, `RI IV,2,2 n. 1520a`. Two regesta have that citation, different identifiers (`uid` 134544 and 134545) and different summaries. The register gives the citation. It cannot by itself assign either row of a pair to either regest.
+
+| Question for the complete delivery | What a repeated row adds |
+|---|---|
+| Where does this sequence of field values occur? | Another position in the register export, with its own address. |
+| Which distinct field values occur together? | The second occurrence adds no new combination. |
+| Which regest does the row refer to? | Both candidates remain. Two rows and two targets do not imply a one-to-one assignment. |
+| How many independent historical attestations exist? | The export alone cannot settle this. Repetition may arise in transmission, editorial work or export. |
+
+**Proposal for the [core model](core-model.md#what-can-be-disputed-independently).** Give an occurrence an address in a particular representation. Give each proposed identification its own grounds. A revised identification leaves the occurrence available for other readings. If the same file is read twice, both processing acts can be recorded without duplicating its source rows. An address in a different version needs a documented correspondence before it can stand for the earlier address.

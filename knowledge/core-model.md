@@ -27,15 +27,19 @@ Events with several participants, corrections inside a text, disputed identity i
 
 ## What can be disputed independently?
 
-Under the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information), a transcription can itself be historical information and serve as input to another reading. The program stores claims and their grounds. The [research variant](interpretation-result.md) distinguishes a production act, its result and the content expressed. The following mapping is a proposal for joint review based on the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).
+Under the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information), a transcription can itself be historical information and serve as input to another reading. [Each occurrence retains its provenance](specification.md#adr-07-occurrences-and-new-content). Whether a second reading adds content depends on the question.
+
+The [record definitions](../src/record.rs) give a trace a source, locator, kind and content. Two interpretations can cite that trace under separate identifiers with their own agents and grounds. A trace has no separate field for the act that produced its wording. Each interpretation groups claims that stand or fall together.
+
+The [register comparison](interpretation-result.md#occurrence-identity) raises the next question. Can an occurrence remain identifiable when every proposed link to a regest is withdrawn? The following mapping is a proposal for joint review based on the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).
 
 1. Locate a region in a particular representation of a source. The location should survive a change of transcription.
 2. Attribute the reading of the marks to an agent. The same region can support competing transcriptions. A transcription becomes evidence for a further interpretation.
-3. Distinguish the claim that a mark denotes a unit from the claim that a particular rate applies in a given time and place. A proposed rate may change while the reading stands.
-4. Link each amount to the transaction it is thought to describe. Both amounts may be valid evidence. A choice between two readings of one digit has different consequences.
+3. Distinguish the reading of a sign from the interpretation of its meaning in context. A unit assignment and a conversion rate can change independently.
+4. Treat the identification of what an occurrence refers to as a claim. Several records may concern one object. A shared citation can also leave several candidate objects.
 5. Compute under stated assumptions at a revision. An agent's proposal, a rule's result and a researcher's adoption have distinct grounds. Rejection of one derivation need not invalidate an independent one.
 
-In [Stagville](../cases/basic-money.ivory), excluding `Pairings` removes the basis for counting purchases. Excluding `Ditto` affects valuation while the purchase identities can stand. The trace embeds a proposed transcription as wording. The case leaves open how to refer independently to the image region and the act of transcription.
+The [M6 case](../cases/basic-money.ivory) tests two dependencies separately. Excluding `Pairings` removes the basis for counting purchases. Excluding `Ditto` affects valuation while the purchase identities can stand. Its traces embed the proposed transcription as wording.
 
 ## Records
 

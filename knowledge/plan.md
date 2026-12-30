@@ -25,12 +25,16 @@ This plan leads to the first native Rust engine for historical information, whos
 
 The order agreed on 2026-12-30 governs the work. Milestone numbers identify technical checks and remain stable.
 
-1. Review the [core model](core-model.md) together. Apply the [agreed source criterion](specification.md#adr-06-source-derivation-defines-historical-information) to the [paired examples](interpretation-result.md#examples-and-counterexamples) and the [correction](interpretation-result.md#correction-without-retrospective-adoption) to decide the [question of novelty](interpretation-result.md#open-boundary).
+1. Review the [core model](core-model.md#what-can-be-disputed-independently) together. Apply the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information) and the [decision on occurrences and content](specification.md#adr-07-occurrences-and-new-content). Examine [occurrence identity](interpretation-result.md#occurrence-identity) and trace what survives a [correction](interpretation-result.md#correction-without-retrospective-adoption).
 2. Complete [Stagville](../research-artefacts/cases/stagville-currency.md) in M6. Check the image, the proposed readings and all five questions, including the two independent changes in Q5. Distinguish two records of one transaction from two transactions of equal value.
 3. Give agents access in M5. Check natural language translation separately from execution and scholarly adoption.
 4. Implement M4. When a reading changes, check both the value and its grounds. An independent derivation may preserve the value.
 5. Compare equivalent questions and evidence in separate experiments. Measure modelling effort, silent errors, traceability, revision behaviour and execution cost. No comparison system is a runtime dependency.
 6. Test M7 and M8 on larger collections. Check which distinctions generalise to disputed identities, dates in correspondence and competing event reconstructions. Record where a domain rule suffices and where the kernel needs to change.
+
+### Material for model review
+
+Use the full historical corpus for each comparison. State which records the question applies to and account for exclusions, ambiguity and missing evidence across the whole corpus. Individual examples illustrate the result. For the present review the working corpus is the [complete local delivery of Regesta Imperii IV,2 and its register](journal.md#2026-12-30-regesta-and-register). Stagville retains its specific purpose in M6. The synthetic catalogue tests the behaviour of the program.
 
 ## Target state
 
