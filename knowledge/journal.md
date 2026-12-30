@@ -23,6 +23,8 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
+- The [interpretation result variant](interpretation-result.md) awaits a scholarly decision about human responsibility for computed results. It has no effect on the executable contract.
+
 - M0 to M3 are finished. Start the joint [model review](plan.md#research-sequence) with the definition of historical information. The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
 - Both conditions for giving up the selection need the owner's judgement, as the entry on indexes and selection explains. A realistic collection to judge the first one by is missing until M6.
@@ -40,6 +42,12 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-30 Interpretation result variant
+
+The later rounds imposed a strict order on production inputs, separated derivability under assumptions from evidential support and distinguished a conditional date from an unconditional date calculated in a hypothetical view. Missing origin data now limit the interpretation of an empty projection.
+
+The [separate proposal](interpretation-result.md) distinguishes a historical result from its production and supporting arguments. The first reviews challenged communicative intent as a prerequisite and separated a statement from its use as a premise. Cross-review exposed the difference between uncertainty today and possibilities perceived in the past. Further review separated auxiliary assumptions from historically qualified results, tied input descriptions to individual results, made substitutions explicit and limited conclusions from empty sets of views. Reviewers worked in separate sessions but could see earlier proposed formulae. No decision on the general definition has been made.
 
 ### 2026-12-30 Research direction
 
