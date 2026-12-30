@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-30
 related: [notation, engine-architecture, specification, temporal-specification, requirements-integration, architecture, testing]
 ---
 
@@ -24,6 +24,18 @@ The prototype database stores historical information as claims that someone make
 Events with several participants, corrections inside a text, disputed identity in a count or a date that depends on the style of dating need no concept of their own in the kernel. They need rules that are open to dispute like any other claim. This is an inference from the [case catalogue](../research-artefacts/cases/catalogue/README.md), which was written independently of the code, and no scholar has reviewed it. [ADR-01](specification.md#adr-01-historical-distinctions-are-claims-not-kinds-of-value) records the decision.
 
 [Notation](notation.md) defines how records and questions are written.
+
+## What can be disputed independently?
+
+The [historical information definition](project.md) makes interpretation an activity. The records below capture results of that activity at a revision. The following mapping is a proposal for joint review, informed by the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).
+
+1. Locate a region in a particular representation of a source. The location should survive a change of transcription.
+2. Attribute the reading of the marks to an agent. The same region can support competing transcriptions. A transcription becomes evidence for a further interpretation.
+3. Distinguish the claim that a mark denotes a unit from the claim that a particular rate applies in a given time and place. A proposed rate may change while the reading stands.
+4. Link each amount to the transaction it is thought to describe. Both amounts may be valid evidence. A choice between two readings of one digit has different consequences.
+5. Compute under stated assumptions at a revision. An agent's proposal, a rule's result and a researcher's adoption have distinct grounds. Rejection of one derivation need not invalidate an independent one.
+
+In [Stagville](../cases/basic-money.ivory), withdrawing the pairing removes the basis for counting purchases. Withdrawing the repeated unit affects valuation while the purchase identities can stand. The current trace still embeds a proposed transcription as wording. Separating the image region and the act of transcription is the first open modelling question.
 
 ## Records
 
@@ -93,6 +105,12 @@ A dispute affects an answer if what the answer rests on leads to a disputed fact
 | Refusal | The question names something no record mentions, or cannot be evaluated |
 
 Possible means that the answer depends on a number or date that is known only as a range. No probability is attached to it.
+
+### When a sum is justified
+
+The question determines what is counted. Two readings of one purchase can yield two valuations. Equal prices alone say nothing about whether two purchases are identical. In each reading the kernel checks membership and identity independently of the arithmetic.
+
+If a value is absent, a gap may show the subtotal of the remaining items, including a genuine zero. If membership or identity is uncertain, no subtotal is safe. If the quantities use different units, the answer names the units and gives no subtotal, regardless of record order. A bare number has no unit and cannot silently acquire one. A failed calculation gives no subtotal either. These checks also apply when another item lacks a value.
 
 ## Cases
 

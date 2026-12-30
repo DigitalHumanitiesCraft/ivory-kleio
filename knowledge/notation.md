@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-30
 related: [core-model, testing, architecture]
 ---
 
@@ -105,7 +105,7 @@ Conditions are evaluated from left to right, so a variable needs a value before 
 | `?a < ?b`, `<=`, `=`, `!=`, `>=`, `>` | Comparison. If it holds only for some of the possible numbers, the result is marked as possible, and the variable keeps only the numbers that remain. |
 | `?n := ?a * ?b` | Names a calculated value |
 | `?n := count ?x of (...)` | Number of different things found. It is a range if some names may belong to one thing. It is zero only if everything in question is denied or fails a comparison, or if the record is claimed to be `complete`. |
-| `?n := sum ?x price of (...)` | Sum of a property over the different things found, with its unit. It gives nothing if a value is missing, if two names may belong to one thing, or if nothing is found, and the answer names the first two as a gap. `sum ?x price within law of (...)` takes the values that apply in a context. |
+| `?n := sum ?x price of (...)` | Add one price per distinct item. A gap names missing prices or incompatible units. Only a [safe subtotal](core-model.md#when-a-sum-is-justified) is shown. `sum ?x price within law of (...)` takes the values that apply in a context. |
 
 A variable can be given a value only once. Calculations use `+`, `-`, `*`, `/`, brackets and the following functions. The units `day` and `year` can be added to dates, for instance `?d + 2 [day]`. The difference of two dates is counted in `[day]`. A unit after a product counts the whole product. After a sum or difference it belongs to the last number, so `(?a - ?b) [lb]` needs its brackets. To convert units, multiply the bare numbers and give the new unit: `?x worth ?n * ?r [d] if ?x price ?n [lb], lb pence ?r`.
 

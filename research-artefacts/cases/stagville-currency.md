@@ -94,7 +94,9 @@ The column amount in Q3 changes as well. The column routes of Q1 and Q4 do not. 
 
 ## Executable case
 
-[basic-money.ivory](../../cases/basic-money.ivory) implements a part of this contract. It differs in four points. For Q2 the kernel answers nothing and names one gap, that an amount in a description and one in the columns might be one thing, while this contract asks for a refusal with two reasons. S6 with Q3 and the description amount of S5 are not entered yet. For the first variant of Q5 the case withdraws R3 after the rate has been changed, so its partial sum is worth about $169.36, while this contract expects $225.81 with the original rate. The prototype was written before the comparison described below, which is still open.
+[basic-money.ivory](../../cases/basic-money.ivory) tests both routes of Q1. For Q2 the raw sum yields no value and reports incompatible units and possible double counting. Conversion removes only the first obstacle. A separate query counts the purchases that the eight amounts refer to. Under the proposed pairings it finds four. With the pairings withdrawn it cannot establish a count. The sum itself still reports possible overlap. It cannot infer the counting unit from an arbitrary relation or turn these gaps into the formal refusal specified above.
+
+Q3 computes a column equivalent and separately checks that the column amount is absent. Q4 compares the description with each column reading. Q5 now tests withdrawal at the original rate independently of the changed rate. A further question combines both changes. Automatic identification of all affected answers and the contradiction with the written dollar amount remain open. The source labels and figures in the case follow this draft. Their historical review is pending.
 
 ## Comparison with existing systems
 

@@ -36,6 +36,13 @@ class Fault(NamedTuple):
 
 
 FAULTS = [
+    Fault(
+        "selection omits the amounts of a sum",
+        "src/select/conditions.rs",
+        "let end = End::Look(item, property);",
+        "let end = End::Look(item, &property[..0]);",
+        "selection",
+    ),
     # What follows from the records
     Fault(
         "refused commit leaves its first record behind",

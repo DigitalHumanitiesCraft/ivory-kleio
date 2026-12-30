@@ -690,9 +690,57 @@ ask "one without a price" at "one without a price"
 ask "another unit" at "another unit"
   find ?n where ?n := sum ?x price of (?x part total)
   -> always: nothing
-  -> gap: 7 [lb] without c
+  -> gap: incompatible units in sum: [d] [lb]
 "#,
     );
+}
+
+#[test]
+fn a_subtotal_requires_compatible_values_and_certain_membership_and_identity() {
+    for (facts, expected) in [
+        ("distinct a, b, c\n  a price 0 [lb]", "0 [lb] without b c"),
+        (
+            "distinct a, b, c\n  a price 5 [d]\n  b price 3 [lb]",
+            "incompatible units in sum: [d] [lb]",
+        ),
+        (
+            "distinct a, b, c\n  a price 3 [lb]\n  b price 5 [d]",
+            "incompatible units in sum: [d] [lb]",
+        ),
+        (
+            "distinct a, b, c\n  a price 3\n  b price 5 [d]",
+            "incompatible units in sum: unitless [d]",
+        ),
+        (
+            "a price 3 [lb]\n  b price 4 [lb]",
+            "a and b might be one thing",
+        ),
+    ] {
+        let text = format!(
+            r#"{START}
+claim R by A from t because "g"
+  a part total
+  b part total
+  c part total
+  {facts}
+commit "prices"
+ask "sum" at "prices"
+  find ?n where ?n := sum ?x price of (?x part total)
+  -> always: nothing
+  -> gap: {expected}
+"#
+        );
+        let result = script::parse(&text).unwrap().check().unwrap().remove(0);
+        assert!(result.differences.is_empty(), "{}", result.answer);
+        if !expected.contains("without") {
+            assert!(!result.answer.contains(" without "), "{}", result.answer);
+            assert!(
+                result.answer.contains("no value for c"),
+                "{}",
+                result.answer
+            );
+        }
+    }
 }
 
 #[test]

@@ -1,8 +1,8 @@
-# Ivory KLEIO
+# Ivory KLEIO – A Native Database Management System for Historical Information
 
 *Knowledge-Led Exploration, Interpretation and Operationalisation of Historical Information*
 
-A native database technology for historical information, and an agentic research environment on top of it.
+The [project](knowledge/project.md) develops an embedded database in Rust. Researchers can ask which conclusions survive a change of interpretation. The kernel executes its own [notation](knowledge/notation.md) directly. Neither SQL nor SPARQL is required.
 
 Ivory KLEIO investigates how source evidence, historical context and uncertainty can remain explicit through computation and revision. Its name connects the [Ivory programme](https://ivorytower.hypotheses.org/88) with source-oriented processing in [Kleio](https://www.uni-trier.de/fileadmin/fb3/GES/Grotum/kleio/HGR-A23.pdf).
 

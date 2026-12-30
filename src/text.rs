@@ -1008,6 +1008,17 @@ pub fn show_gap(gap: &Gap) -> String {
         Gap::NoSuchDate(date) => format!("{} does not exist in its style of dating", show(date)),
         Gap::Incomparable(a, b) => format!("{} and {} cannot be compared", show(a), show(b)),
         Gap::Incalculable(a, b) => format!("{} and {} cannot be combined", show(a), show(b)),
+        Gap::IncompatibleUnits(units) => {
+            let names = units
+                .iter()
+                .map(|unit| match unit {
+                    Some(id) => format!("[{id}]"),
+                    None => "unitless".into(),
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            format!("incompatible units in sum: {names}")
+        }
         Gap::NothingFound => "nothing was found to count or add".into(),
         Gap::PossiblySame(a, b) => format!("{a} and {b} might be one thing"),
         Gap::PossiblyIncluded(id) => format!("{id} might not belong here"),

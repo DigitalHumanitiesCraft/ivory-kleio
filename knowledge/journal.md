@@ -13,7 +13,7 @@ template:
 status: active
 language: en
 created: 2026-09-05
-updated: 2026-12-27
+updated: 2026-12-30
 related: [project, specification, plan]
 ---
 
@@ -23,7 +23,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- Milestones M0 to M3 of the [plan](plan.md) are finished. M4 and later await the owner's agreement. M5 is proposed as the next one. For it the [agent interface](agent-interface-specification.md) is drafted and names three open decisions, each with a proposal.
+- M0 to M3 are finished. Start the joint [model review](plan.md#research-sequence) with the definition of historical information. The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
 - Both conditions for giving up the selection need the owner's judgement, as the entry on indexes and selection explains. A realistic collection to judge the first one by is missing until M6.
 - Whoever has released alternatives for their own view cannot be bound by them again. The owner decides whether a later adoption should do that.
@@ -40,6 +40,16 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [Stagville currency contract](../research-artefacts/cases/stagville-currency.md) awaits the owner's review and is continued in milestone M6.
 
 ## Entries
+
+### 2026-12-30 Research direction
+
+The owner adopted the [project title and goal](project.md) and the [research sequence](plan.md#research-sequence). The engine uses its own notation throughout. The owner commissioned an improvement to the native prototype. The historical readings and the general model still need scholarly review.
+
+### 2026-12-30 Sums and their evidence
+
+The evaluator used to report a present amount in an incompatible unit as missing. Its subtotal could depend on which amount came first. It could also give a subtotal when items might coincide. The [sum contract](core-model.md#when-a-sum-is-justified) now excludes both results. The [Stagville case](../research-artefacts/cases/stagville-currency.md#executable-case) tests valuations separately from purchase identity. Its remaining limits prevent acceptance of M6.
+
+On the Linux toolchain the locked tests, formatting and Clippy passed. The full fault run detected the omitted lookup for a sum as well as the earlier faults. The expanded case also passed with the full suite and the independent arithmetic check. The [source reading](../research-artefacts/reading-notes/initial-source-record.md#model-review) includes the KLEIO manual and records the limits of the text extraction.
 
 ### 2026-12-27 session closed
 

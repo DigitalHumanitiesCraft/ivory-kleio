@@ -2,6 +2,8 @@
 
 Source ID `thaller-2020`. Reading state `partial`, recorded 2026-09-05. The consulted representation is the [author-provided access copy](https://www.researchgate.net/publication/350706301_On_vagueness_and_uncertainty_in_historical_data). The blog contribution dates to 2020, and the access copy was uploaded in 2021.
 
+The [December review](initial-source-record.md#model-review) covered the running text and appendices. The transcription of interval formulae in Appendix II still needs comparison with the page images. The notes below record the earlier selection.
+
 ## Consulted material
 
 Selected passages from section 1 distinguish forms of underdetermination, including exclusive alternatives and different kinds of missing information. Selected passages from section 5 discuss tokens, possible interpretations and operations. Appendix III situates the proposed Ivory components within a connected research programme.

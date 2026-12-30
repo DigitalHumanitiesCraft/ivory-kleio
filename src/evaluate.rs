@@ -181,6 +181,8 @@ pub enum Gap {
     /// Different units, or values of different kinds.
     Incomparable(Value, Value),
     Incalculable(Value, Value),
+    /// Units of the supplied quantities, including bare numbers.
+    IncompatibleUnits(BTreeSet<Option<Id>>),
     /// Nothing was found to count or add, which does not mean zero.
     NothingFound,
     /// Adding both might add one thing twice.
@@ -1952,6 +1954,7 @@ impl Model<'_> {
         }
         let mut sum: Option<Value> = None;
         let mut missing = BTreeSet::new();
+        let mut incompatible_units = BTreeSet::new();
         for id in items {
             let name = "value".to_string();
             let wanted = Condition::Stated {
@@ -1972,37 +1975,49 @@ impl Model<'_> {
                 }
                 continue;
             }
-            let added = match values.as_slice() {
-                [found] if found.holds == Holds::Yes => {
-                    let value = &found.values[&name];
-                    let next = match &sum {
-                        None if value.is_range() => Some(value.clone()),
-                        None => None,
-                        Some(sum) => calculate(Function::Add, sum, value),
-                    };
-                    next.map(|next| (next, found))
-                }
-                _ => None,
-            };
-            match added {
-                Some((next, found)) => {
-                    out.reasons = found.reasons.clone();
-                    out.within = found.within.clone();
-                    sum = Some(next);
-                }
-                None => {
+            let found = match values.as_slice() {
+                [found] if found.holds == Holds::Yes && found.values[&name].is_range() => found,
+                _ => {
                     missing.insert(id);
+                    continue;
                 }
+            };
+            let value = &found.values[&name];
+            // A present but incompatible amount must never look like an absent one.
+            if let Some(previous) = &sum {
+                let Some(next) = calculate(Function::Add, previous, value) else {
+                    match (previous, value) {
+                        (Value::Quantity { unit: a, .. }, Value::Quantity { unit: b, .. })
+                            if a != b =>
+                        {
+                            incompatible_units.extend([a.clone(), b.clone()]);
+                        }
+                        _ => {
+                            gaps.insert(Gap::Incalculable(previous.clone(), value.clone()));
+                        }
+                    }
+                    complete = false;
+                    continue;
+                };
+                sum = Some(next);
+            } else {
+                sum = Some(value.clone());
             }
+            out.reasons = found.reasons.clone();
+            out.within = found.within.clone();
         }
         if !self.exact {
             return Some(out.with(result, Value::Unknown));
         }
+        if !incompatible_units.is_empty() {
+            gaps.insert(Gap::IncompatibleUnits(incompatible_units));
+        }
+        let sum = sum.filter(|_| complete);
         if !missing.is_empty() {
             gaps.insert(Gap::Incomplete { sum, missing });
             return None;
         }
-        sum.filter(|_| complete).map(|sum| out.with(result, sum))
+        sum.map(|sum| out.with(result, sum))
     }
 
     /// Adds what a count or sum also rests on. One way to each part is enough,

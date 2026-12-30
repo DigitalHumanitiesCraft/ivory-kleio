@@ -13,7 +13,7 @@ template:
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-27
+updated: 2026-12-30
 knowledge-sources:
   methods:
     historical-computing: https://doi.org/10.12759/hsr.suppl.29.2017.193-202
@@ -23,9 +23,13 @@ knowledge-sources:
     web-annotation: https://www.w3.org/TR/annotation-model/
 ---
 
-# Project
+# Ivory KLEIO – A Native Database Management System for Historical Information
 
-Ivory KLEIO investigates how source evidence, historical context and uncertainty can remain explicit through representation, computation and revision. It develops a native database technology for historical information, and an agentic research environment on top of it.
+Ivory KLEIO develops an embedded database management system in Rust. Its central research question is how the epistemic properties of historical information should shape storage, indexing, query execution and revision. Researchers should be able to reconstruct an answer at a given revision, inspect its sources and assumptions, and ask which conclusions survive when a reading is withdrawn.
+
+The starting point for the [model review](plan.md#research-sequence) is historical information understood as contextualised interpretations of past events, states or relations that researchers construct through critical analysis of historical data. The [requirements mapping](requirements-integration.md) distinguishes human agency, context sensitivity, multiperspectivity and uncertainty. Evidence can rule out a reading without uniquely determining another. Whether the current records and operations express these distinctions remains an empirical question.
+
+The first product runs locally on a database file. The kernel executes its own operations directly, without SQL or SPARQL at any stage. Comparisons with other systems are separate experiments. An agent may propose readings and translate a question into inspectable notation. The kernel computes the answer under explicit assumptions. Researchers decide which interpretations to adopt.
 
 ## Material basis
 

@@ -74,6 +74,7 @@ ask "2. How much rye did it buy, in Arnsee scheffel?" at "S1 to S4"
 ask "2. How much, added up without conversion?" at "S1 to S4"
   find ?n where ?n := sum ?p quantity of (hospital bought ?p)
   -> always: nothing
+  -> gap: incompatible units in sum: [arnsee] [bruck] [clausen]
 ask "2. How much of it can be converted?" at "S1 to S4"
   find ?n where ?n := sum ?p in_arnsee_measure of (hospital bought ?p, ?p in_arnsee_measure ?q)
   -> always: ?n = 88 [arnsee] because Ordinance Prices R1 R2 R3 R4
