@@ -86,6 +86,21 @@ In the last question, the 1177 key disappears. Follow the remaining 1167 finding
 
 For the [trial withdrawal](journal.md#2026-12-30-individual-findings-after-a-withdrawal) on a copy, replace `--without Columns.R.1750` in the last command with `--to 4`. Look for I.6525 at both years. I.6512 has the same printed register ID and refers to a different regest. Its grounds stay the same.
 
+### Inspect register roles
+
+Use a fresh copy of the [year study](testing.md#register-searches-by-year) at revision 3 as `COPY`. Leave the original closed. The [role case](../research-artefacts/cases/regesta-roles.ivory) compares a whole field with a token in that field, independently for `zeuge` and `rekogneszent`. Its rules list the spellings found in the pinned register.
+
+```sh
+ivory append COPY research-artefacts/cases/regesta-roles.ivory --at 3
+ivory ask COPY "find ?r, ?w, ?k where ?w indexed_zeuge ?r, ?k indexed_rekogneszent ?r" --json > roles.json
+ivory explain COPY roles.json --match r R.210
+ivory impact COPY "find ?r, ?w, ?k where ?w indexed_zeuge ?r, ?k indexed_rekogneszent ?r" --at 4 --without Link.I.2330.R.210
+```
+
+In the explanation for RI IV,2,1 n. 208, both `?w` and `?k` bind to I.2330. The entry reads `zeuge rekogneszent`. Two rules apply, both citing the same role field and the same candidate link. The preview sets the link aside. The entry remains readable through `find ?label where I.2330 field_role ?label`.
+
+The [register checks](testing.md#register-searches-by-role) distinguish three questions. Repeating `?w` in both conditions asks whether the same name satisfies both. Adding `?w != ?k` tests whether two names denote different things. That can remain possible. Adding `?w field_id ?a, ?k field_id ?b, ?a != ?b` compares the two ID strings. Neither test establishes who acted in the past.
+
 ### Explain a saved finding
 
 The [year search](#inspect-year-searches) gives two reasons for retrieving I.6525 under 1167. Save the original question with all its results. Select a finding for inspection after reproducing that report.

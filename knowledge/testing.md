@@ -167,6 +167,14 @@ For the [individual comparison](notation.md#inspect-year-searches), derive a map
 
 For the [explanation](notation.md#explain-a-saved-finding), check the open question, the preview and the committed trial. Enumerate the expected triples separately for each combination. Check each displayed set of grounds, claim position, rule application and binding against the CSV fields and indexing policies. Resolve each source occurrence by its record number and each passage by its offsets. Repeat with I.6525 and 1167 selected. The trial alone must show a withdrawal decision. The preview names the reading set aside in the view.
 
+### Register searches by role
+
+On a separate copy of the [year study](#register-searches-by-year), append the [role case](../research-artefacts/cases/regesta-roles.ivory). Keep both indexing choices open. Independently split each register role field on whitespace and compare the resulting vocabulary with the explicit rules. Use the complete field for the stricter alternative. Check both indexes separately with the recorded entry types, including entries without a matching role on the other side.
+
+For each regest and each combination of choices form all ordered pairs of matching register occurrences. Check the [joint search](notation.md#inspect-register-roles), repeated variable, unequal names and unequal ID strings separately. Include combinations with no hits. Compare each binding, strength, set of grounds, cited statement, rule application and source row. An unequal pair of unconstrained names has the strength `possible`. Different literal ID strings compare as `certain`. Count regesta separately from pairs.
+
+Withdraw only the candidate link for I.2330 and R.210 in the trial. Recompute the expected answers from the remaining links. Check the reported changes and the raw role field in both revisions. The two inequality searches must keep their findings and lose the relevant readings of that link and its two rows. Reopen the trial and reproduce the original joint report. The optional saved year study stays at revision 3. The [observations](journal.md#2026-12-30-register-roles) apply only to this delivery.
+
 ### Planted faults
 
 ```sh

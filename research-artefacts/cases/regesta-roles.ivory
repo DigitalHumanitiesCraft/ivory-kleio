@@ -1,0 +1,39 @@
+# Append to a copy of the Regesta IV,2 year study at revision 3.
+# The alternatives concern retrieval. A role label does not identify a person.
+# find ?r, ?w, ?k where ?w indexed_zeuge ?r, ?k indexed_rekogneszent ?r
+# find ?r, ?w where ?w indexed_zeuge ?r, ?w indexed_rekogneszent ?r
+
+on 2026-12-30
+agent RoleIndex machine "Experimental register role index"
+
+claim ExactWitness by RoleIndex assumed because "Require zeuge as the entire field"
+  ?i indexed_zeuge ?r if ?i field_role "zeuge", ?i candidate ?r
+
+claim TokenWitness by RoleIndex assumed because "Include every field containing zeuge as a whole token in this delivery"
+  ?i indexed_zeuge ?r if ?i field_role "empfaenger zeuge", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "petent zeuge", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "petent zeuge p_komment", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "petent zeuge rekogneszent", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "zeuge", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "zeuge p_komment", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "zeuge rekogneszent", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "zeuge rekogneszent p_komment", ?i candidate ?r
+  ?i indexed_zeuge ?r if ?i field_role "zeuge zustimmend beratend", ?i candidate ?r
+choice WitnessPolicy by RoleIndex one of ExactWitness, TokenWitness because "Two readings of zeuge"
+
+claim ExactRecognition by RoleIndex assumed because "Require rekogneszent as the entire field"
+  ?i indexed_rekogneszent ?r if ?i field_role "rekogneszent", ?i candidate ?r
+
+claim TokenRecognition by RoleIndex assumed because "Include every field containing rekogneszent as a whole token in this delivery"
+  ?i indexed_rekogneszent ?r if ?i field_role "beratend rekogneszent", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "empfaenger rekogneszent", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "petent rekogneszent", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "petent rekogneszent p_komment", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "petent zeuge rekogneszent", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "rekogneszent", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "rekogneszent p_komment", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "zeuge rekogneszent", ?i candidate ?r
+  ?i indexed_rekogneszent ?r if ?i field_role "zeuge rekogneszent p_komment", ?i candidate ?r
+choice RecognitionPolicy by RoleIndex one of ExactRecognition, TokenRecognition because "Two readings of rekogneszent"
+
+commit "Compare role labels"

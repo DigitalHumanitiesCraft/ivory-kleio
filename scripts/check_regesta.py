@@ -1002,6 +1002,335 @@ def check_year_study(
     }
 
 
+ROLE_QUERY = "find ?r, ?w, ?k where ?w indexed_zeuge ?r, ?k indexed_rekogneszent ?r"
+ROLE_QUESTIONS = {
+    "joint": ROLE_QUERY,
+    "same": "find ?r, ?w where ?w indexed_zeuge ?r, ?w indexed_rekogneszent ?r",
+    "names": ROLE_QUERY + ", ?w != ?k",
+    "ids": ROLE_QUERY + ", ?w field_id ?a, ?k field_id ?b, ?a != ?b",
+    "recognition": "find ?k, ?r, ?t where ?k indexed_rekogneszent ?r, ?k field_type ?t",
+    "witnesses": "find ?w, ?r, ?t where ?w indexed_zeuge ?r, ?w field_type ?t",
+}
+TRIAL_PAIR = ("I.2330", "R.210")
+SINGLE_ROLE = {"witnesses": "w", "recognition": "k"}
+
+
+def check_role_evidence(
+    finding: dict,
+    report: dict,
+    rows: dict[str, dict[str, str]],
+    labels: dict[str, list[str]],
+    name: str,
+    rules: tuple[str, ...],
+) -> None:
+    values = finding["values"]
+    r = values["r"]
+    claims = set()
+    applications = []
+    interpretations = report["interpretations"]
+    for rule in rules:
+        role = "zeuge" if rule.endswith("Witness") else "rekogneszent"
+        i = values["w" if role == "zeuge" or name == "same" else "k"]
+        link = f"Link.{i}.{r}"
+        position = labels[rule].index(rows[i]["role"])
+        claims.update([(rule, position), (link, 0)])
+        # Claim zero records the source. Nonempty columns follow in CSV order.
+        columns = [key for key, value in rows[i].items() if value.strip()]
+        fields = ["role"]
+        if name == "ids":
+            fields.append("id")
+        if name in SINGLE_ROLE:
+            fields.append("type")
+        for field in fields:
+            column = columns.index(field) + 1
+            claims.add((f"Read.{i}", column))
+            text = f"{i} field_{field} {json.dumps(rows[i][field], ensure_ascii=False)}"
+            require(
+                interpretations[f"Read.{i}"]["claims"][column]
+                == {"kind": "statement", "text": text},
+                f"Wrong {field} statement for {i}",
+            )
+        applications.append(
+            {
+                "at": [rule, position],
+                "bindings": {"i": i, "r": r},
+                "subject": i,
+                "property": f"indexed_{role}",
+                "value": r,
+                "denied": False,
+                "holds": "certain",
+                "within": [],
+            }
+        )
+        require(
+            interpretations[link]["agent"] == "CsvReader"
+            and interpretations[link]["claims"]
+            == [{"kind": "statement", "text": f"{i} candidate {r}"}]
+            and interpretations[link]["premises"] == [f"Read.{i}", f"Read.{r}"],
+            f"Wrong link for {i}, {r}",
+        )
+        for key in (i, r):
+            trace = report["traces"][key]
+            require(
+                trace["source"] == key[0]
+                and trace["locator"] == f"record {key[2:]}"
+                and json.loads(trace["content"]) == rows[key]
+                and interpretations[f"Read.{key}"]["agent"] == "CsvReader"
+                and interpretations[f"Read.{key}"]["traces"] == [key],
+                f"Wrong source for {key}",
+            )
+    if name == "ids":
+        bindings = dict(
+            values,
+            a=json.dumps(rows[values["w"]]["id"]),
+            b=json.dumps(rows[values["k"]]["id"]),
+        )
+        applications.append(
+            {"at": "question", "bindings": bindings, "holds": "certain", "within": []}
+        )
+    (proof,) = finding["witnesses"]
+    grounds = {key for key, _ in claims} | {f"Read.{r}"}
+    require(
+        finding["holds"] == ("possible" if name == "names" else "certain")
+        and not finding["within"]
+        and not proof["reported"]
+        and not finding["denied"]
+        and not finding["grounds_truncated"]
+        and not finding["by_combination"]
+        and finding["grounds"] == [sorted(grounds)]
+        and sorted(map(tuple, proof["claims"])) == sorted(claims)
+        and proof["applications"] == applications,
+        f"Wrong role evidence for {name} {rules} {values}",
+    )
+
+
+def check_role_answer(
+    report: dict,
+    rows: dict[str, dict[str, str]],
+    pairs: list[tuple[str, str]],
+    name: str,
+    at: int,
+) -> dict:
+    """Compare every occurrence and its evidence with the independently split CSV."""
+    operations = ["statement"] * (4 if name == "ids" else 2)
+    if name in ("ids", "names"):
+        operations.append("comparison")
+    require(
+        report["revision"] == at
+        and report["question"] == ROLE_QUESTIONS[name]
+        and report["operations"] == operations
+        and report["view"] == {"kind": "open", "agent": None, "without": []}
+        and not report["search"]["limit_reached"]
+        and report["agents"]["CsvReader"]["kind"] == "machine"
+        and not report["contradictions"]
+        and report["agents"]["RoleIndex"]["kind"] == "machine",
+        f"Unexpected role report for {name}",
+    )
+    if at == 5:
+        (action,) = report["decisions"]
+        require(
+            action["verdict"] == "withdraw"
+            and action["agent"] == "CsvReader"
+            and action["about"] == "Link." + ".".join(TRIAL_PAIR),
+            "Wrong trial link",
+        )
+    else:
+        require(not report["decisions"], "Unexpected role decision")
+    labels = {}
+    matches = {}
+    choices = {}
+    for kind, token, variable in [
+        ("Witness", "zeuge", "w"),
+        ("Recognition", "rekogneszent", "k"),
+    ]:
+        if name in SINGLE_ROLE and variable != SINGLE_ROLE[name]:
+            continue
+        members = ["Exact" + kind, "Token" + kind]
+        choices[kind + "Policy"] = members
+        group = report["alternatives"][kind + "Policy"]
+        require(
+            group["agent"] == "RoleIndex"
+            and group["binds"]
+            and group["exhaustive"]
+            and group["members"] == members,
+            f"Wrong alternatives for {kind}",
+        )
+        fields = sorted(
+            {
+                row["role"]
+                for key, row in rows.items()
+                if key.startswith("I.") and token in row["role"].split()
+            }
+        )
+        for rule in members:
+            index = defaultdict(set)
+            for i, r in pairs:
+                if at == 5 and (i, r) == TRIAL_PAIR:
+                    continue
+                field = rows[i]["role"]
+                if token in (field.split() if rule.startswith("Token") else [field]):
+                    index[r].add(i)
+            matches[rule] = index
+            labels[rule] = [token] if rule.startswith("Exact") else fields
+            reading = report["interpretations"][rule]
+            require(
+                reading["assumed"]
+                and reading["agent"] == "RoleIndex"
+                and reading["claims"]
+                == [
+                    {
+                        "kind": "rule",
+                        "operations": ["statement", "statement"],
+                        "text": f'?i indexed_{token} ?r if ?i field_role "{label}", ?i candidate ?r',
+                    }
+                    for label in labels[rule]
+                ],
+                f"Wrong vocabulary for {rule}",
+            )
+    require(report["alternatives"].keys() == choices.keys(), "Unexpected role choice")
+    policies = {tuple(sorted(p)): p for p in product(*choices.values())}
+    counts = {}
+    for outcome in report["outcomes"]:
+        require(
+            not outcome["gaps"]
+            and outcome["combinations"]
+            and outcome["under"] == outcome["combinations"],
+            "Incomplete role outcome",
+        )
+        for picks in outcome["combinations"]:
+            rules = policies.pop(tuple(sorted(p["member"] for p in picks)))
+            if name in SINGLE_ROLE:
+                (rule,) = rules
+                wanted = {
+                    (r, k, json.dumps(rows[k]["type"]))
+                    for r, entries in matches[rule].items()
+                    for k in entries
+                }
+                columns = ("r", SINGLE_ROLE[name], "t")
+            else:
+                witnesses, recognition = (matches[rule] for rule in rules)
+                columns = ("r", "w") if name == "same" else ("r", "w", "k")
+                wanted = set()
+                for r in witnesses.keys() & recognition.keys():
+                    for w, k in product(witnesses[r], recognition[r]):
+                        if name == "same":
+                            if w == k:
+                                wanted.add((r, w))
+                        elif name == "ids" and rows[w]["id"] == rows[k]["id"]:
+                            continue
+                        elif name != "names" or w != k:
+                            wanted.add((r, w, k))
+            counts["+".join(rules)] = {
+                "hits": len(wanted),
+                "regesta": len({v[0] for v in wanted}),
+            }
+            for finding in outcome["findings"]:
+                values = finding["values"]
+                require(set(values) == set(columns), "Wrong role projection")
+                wanted.remove(tuple(values[key] for key in columns))
+                check_role_evidence(finding, report, rows, labels, name, rules)
+            require(not wanted, f"Missing {name} findings under {rules}")
+    require(not policies, f"Missing {name} combinations")
+    return counts
+
+
+def check_roles(
+    program: Path,
+    dated: Path,
+    rows: dict[str, dict[str, str]],
+    pairs: list[tuple[str, str]],
+) -> dict:
+    trial = dated.with_name("roles.db")
+    shutil.copyfile(dated, trial)
+    case = (
+        Path(__file__).resolve().parents[1]
+        / "research-artefacts/cases/regesta-roles.ivory"
+    )
+    subprocess.run(
+        [program, "append", trial, case, "--at", "3"],
+        check=True,
+        stdout=subprocess.PIPE,
+    )
+    i, r = TRIAL_PAIR
+    questions = dict(ROLE_QUESTIONS, wording=f"find ?label where {i} field_role ?label")
+    commands = [
+        {"op": "watch", "name": name, "question": q} for name, q in questions.items()
+    ]
+    reports = [{"op": "report", "name": name} for name in questions]
+    link = "Link." + ".".join(TRIAL_PAIR)
+    edit = (
+        "on 2026-12-30\nwithdraw "
+        + link
+        + ' by CsvReader because "Trial exclusion of a candidate link"\ncommit "Check both roles after a link withdrawal"'
+    )
+    commands.extend([*reports, {"op": "append", "at": 4, "script": edit}, *reports])
+    stream = "".join(json.dumps(command) + "\n" for command in commands).encode()
+    reply = subprocess.run(
+        [program, "session", trial], input=stream, stdout=subprocess.PIPE, check=True
+    )
+    counts = {"before": {}, "after_trial_withdrawal": {}}
+    previous = {}
+    at = 4
+    saved = trial.with_suffix(".json")
+    for command, line in zip(commands, reply.stdout.splitlines(), strict=True):
+        result = json.loads(line)
+        require(result["ok"], result.get("error", "Role study failed"))
+        if command["op"] == "append":
+            at = 5
+            require(
+                result["revision"] == at
+                and not result["uncertain_grounds"]
+                and result["changed"] == sorted(ROLE_QUESTIONS),
+                "Wrong role revision",
+            )
+        elif command["op"] == "report":
+            name = command["name"]
+            report = result["report"]
+            require(
+                result["name"] == name
+                and report["revision"] == at
+                and report["question"] == questions[name],
+                "Wrong role question",
+            )
+            if name in ("wording", "names", "ids"):
+                relevant = set(report["relevant"])
+                if at == 4:
+                    previous[name] = (report["outcomes"], relevant)
+                else:
+                    outcomes, before = previous[name]
+                    removed = (
+                        set() if name == "wording" else {link, f"Read.{i}", f"Read.{r}"}
+                    )
+                    require(
+                        report["outcomes"] == outcomes
+                        and removed <= before
+                        and relevant == before - removed,
+                        f"Wrong impact on {name}",
+                    )
+            if name == "wording":
+                (outcome,) = report["outcomes"]
+                (hit,) = outcome["findings"]
+                require(
+                    hit["values"] == {"label": json.dumps(rows[i]["role"])}
+                    and hit["grounds"] == [[f"Read.{i}"]]
+                    and hit["holds"] == "certain"
+                    and not hit["denied"]
+                    and json.loads(report["traces"][i]["content"]) == rows[i],
+                    f"Lost original register occurrence {i}",
+                )
+                continue
+            phase = "before" if at == 4 else "after_trial_withdrawal"
+            counts[phase][name] = check_role_answer(report, rows, pairs, name, at)
+            if at == 4 and name == "joint":
+                saved.write_text(
+                    json.dumps(report, ensure_ascii=False), encoding="utf-8"
+                )
+    subprocess.run(
+        [program, "reproduce", trial, saved], check=True, stdout=subprocess.PIPE
+    )
+    return counts
+
+
 def run(args: argparse.Namespace, work: Path) -> dict:
     rows, pairs = reference(args.sources)
     program = args.ivory.resolve()
@@ -1118,6 +1447,8 @@ def run(args: argparse.Namespace, work: Path) -> dict:
     print(f"[OK] structured dates {dates}", file=sys.stderr, flush=True)
     year_keys = check_year_study(program, dated, rows, pairs, dates["reversed"])
     print(f"[OK] year searches {year_keys}", file=sys.stderr, flush=True)
+    roles = check_roles(program, dated, rows, pairs)
+    print(f"[OK] role searches {roles}", file=sys.stderr, flush=True)
     challenged = work / "challenged.db"
     shutil.copyfile(db, challenged)
     challenges = check_contradictions(program, challenged, rows, pairs)
@@ -1307,6 +1638,7 @@ commit "Compare the citation paths"
         "traces": len(rows),
         "date_checks": dates,
         "year_searches": year_keys,
+        "role_searches": roles,
         "candidate_pairs": len(pairs),
         "unmatched_regesta": len(
             {k for k in rows if k.startswith("R.")} - {r for _, r in pairs}

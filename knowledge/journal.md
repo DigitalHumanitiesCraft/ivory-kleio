@@ -43,6 +43,20 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Register roles
+
+The [role case](notation.md#inspect-register-roles) asks which regesta have both `zeuge` and `rekogneszent` in the register. For each role one policy requires the entire field, the other accepts it as a token in a combined label. I evaluated both policies for each role across the complete pinned delivery. These are experimental search criteria. No decision identifies a person or establishes joint action.
+
+With the whole field required twice I found 74 ordered pairs in 38 regesta. Allowing combined labels for the second role alone yielded 97 in 43, for the first alone 213 in 119 and for both 354 in 145. In the last set, 91 pairs used the same occurrence twice across 90 regesta. The remaining 263 pairs covered 131 regesta. In 14 regesta a single occurrence supplied the only pair. For this question in this delivery, unequal row names and unequal printed IDs selected the same pairs. The former comparison was possible and the latter certain.
+
+The separate searches found 306 witness occurrences and 833 recognition occurrences under the token policies. I.29682 in R.368 has type `ort` and role `rekogneszent`. I retained the register reading. The classification needs source review. Withdrawing only the candidate link for I.2330 and R.210 in the trial removed the sole pair for RI IV,2,1 n. 208. The raw entry remained. Both inequality searches kept every finding and lost three relevant interpretations. Reopening the trial reproduced the earlier joint report.
+
+The reviewer saw earlier coordination messages but no prior assessment of this case. I confirmed four gaps in the [check](testing.md#register-searches-by-role). The joint search could not test 109 witness occurrences in 83 regesta without the second role. Claim positions alone could point to altered statements. A missing change notice or loss of the withdrawn entry could pass, as could an added context. The revised check covers both single roles, resolves the statements, checks scope and operations, verifies the change notices and rereads the original entry. It rejected 15 altered reports and a case missing the witness rule for `zeuge rekogneszent`.
+
+I also checked the CSV dialect separately. Every backslash preceded a quote. I converted those escapes to doubled quotes in memory for two other readers. PowerShell `ConvertFrom-Csv` discarded leading spaces in 284 register fields across `origLabel`, `label` and `comment`. With whitespace trimming disabled, .NET `TextFieldParser` agreed with the Python reference on every decoded field in both exports. The automated test still uses Python for both reads.
+
+The standard search selected 1,751 of 82,719 available interpretations. Its findings matched the CSV enumeration for all four combinations. With each policy fixed separately, `--everything` agreed on the first three combinations and refused the two token policies together. It also refused the open question with `evaluation_limit`. A diagnostic copy counted 759,322 steps in the first round of rule evaluation and 1,518,644 cumulatively in the second, beyond the limit of one million. A separate local build with the limit doubled returned the same open report apart from effort and evaluation mode. The repository limit stays in force. This diagnostic comparison is separate from the [standard checks](engine-architecture.md#what-is-known-and-what-may-differ).
+
 ### 2026-12-30 Explanations of saved findings
 
 The [explanation command](notation.md#explain-a-saved-finding) reproduces the complete version 8 report before applying any display filter. It follows the original claim positions for each combination, including qualifications. The evaluator, database format and saved reports are unchanged.
