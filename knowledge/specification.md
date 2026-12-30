@@ -51,7 +51,7 @@ The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rul
 | H04 | Met | Several interpretations cite one trace and are evaluated separately |
 | H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
 | H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
-| H07 | Partly | An [open session](notation.md#keep-questions-open) lists changes to named questions. Earlier revisions remain available for comparison. The list ends with the session. |
+| H07 | Partly | A [session](notation.md#keep-questions-open) lists changes to registered questions. A [checkpoint](notation.md#resume-questions-after-closing-the-database) restores these questions and follows each intervening revision. Questions outside the saved set are beyond this check. |
 | H08 | Partly | Repeat a saved question at its revision with its perspective and exclusions. [Claim positions](notation.md#follow-a-derivation) identify the rules and inputs used for each displayed ground. The report omits intermediate bindings. The package version cannot distinguish every build. |
 | H09 | Partly | Machine and human authorship, declared requester, grounds and decisions are distinct. Model invocation details are missing. |
 | H10 | Open | Doubts are recorded as alternatives, ranges or grounds. Nothing says whether they come from an extraction or from the source. |
@@ -92,6 +92,10 @@ H07 and H08 require a researcher to see which questions a revision affects witho
 After each commit the answer at the new revision must equal a fresh evaluation, including any refusal, gaps, grounds for each alternative and current evidence. Report which questions required a new search, which required a new evaluation and which changed their findings, grounds, witnesses per combination, conflicts, gaps, relevant interpretations or refusal. Distinguish a changed refusal detected during validation alone. Updated attribution or search effort alone does not change the conclusion. A newly supplied premise can answer a previously empty question. A claim about another subject with the same property should leave a local lookup untouched when it cannot affect that subject.
 
 Count exact evaluations only when the exact pass starts. If either of two compared answers has shortened grounds, indicate that additional differences may be hidden even when the displayed lists agree.
+
+A researcher can save the definitions of all registered questions at a revision and restore them together in an empty session. Keep their names, original text, perspectives, exclusions and requesters. Check the saved definitions and the ordered history through that revision for accidental changes. Refuse an unreadable or incompatible checkpoint, a missing revision or a different history without changing the database or registering any questions.
+
+Recompute the baseline under the current evaluator and account for every subsequent commit in order, even when two edits cancel each other. Each event must agree with the corresponding update in a continuously open session. A named question must also be answerable at a specified earlier revision on the same terms as an independent request. A checkpoint records questions. Save original reports separately to establish what a particular run returned.
 
 ### General requirements
 
@@ -175,7 +179,7 @@ Acceptance criterion: after changing one assumption, for instance the calendar, 
 
 Status: proposal (agent), 2026-12-25. Occasion open.
 
-An [open session](notation.md#keep-questions-open) lists affected results among the questions registered before the edit. Save the original reports or use `compare` to inspect both revisions. The [delivery check](testing.md#complete-delivery) includes a loss of grounds that leaves the value unchanged.
+An [open session](notation.md#keep-questions-open) lists affected results among the questions registered before the edit. A saved set of questions can reconstruct these changes after reopening. Use `report` with `at` to compare revisions under the registered perspective and exclusions. Save the original reports for reproduction. The [delivery check](testing.md#complete-delivery) includes a loss of grounds that leaves the value unchanged.
 
 Derivation:
 - H03, H06, H07

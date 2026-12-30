@@ -160,6 +160,10 @@ def check_register(
         [outcome] = report["outcomes"]
         findings = outcome["findings"]
         for finding in findings:
+            require(
+                finding["holds"] == "certain" and finding["denied"] is False,
+                f"Expected a positive assertion for {i} {field} at {at}",
+            )
             check_witnesses(finding, rows, i, field)
         actual = {v["values"]["x"]: sorted(v["grounds"]) for v in findings}
         require(
@@ -173,9 +177,10 @@ def check_register(
     # text at every reference. Only a digest of each initial report is needed.
     before = {}
     changed = []
+    current = hashlib.sha256()
     with tempfile.TemporaryFile() as requests:
 
-        def send(**command: str | int) -> None:
+        def send(**command: object) -> None:
             requests.write((json.dumps(command) + "\n").encode())
 
         for name, (i, field) in questions.items():
@@ -186,6 +191,7 @@ def check_register(
             )
         for revision in (1, 2):
             if revision == 2:
+                send(op="checkpoint")
                 send(op="append", script="\n".join(script), at=1)
             for name in questions:
                 send(op="report", name=name)
@@ -198,15 +204,23 @@ def check_register(
                 raise RuntimeError("Missing session output")
 
             def receive(at: int) -> dict:
-                result = json.loads(output.readline())
+                line = output.readline()
+                result = json.loads(line)
                 require(result["ok"], result.get("error", "Session failed"))
                 require(result["revision"] == at, "Unexpected register revision")
+                if at == 2 and "report" in result:
+                    current.update(line)
                 return result
 
             for name in questions:
                 require(receive(1)["name"] == name, "Wrong registration")
             for revision in (1, 2):
                 if revision == 2:
+                    checkpoint = receive(1)["checkpoint"]
+                    require(
+                        len(checkpoint["questions"]) == len(questions),
+                        "Missing questions",
+                    )
                     event = receive(2)
                     for key in ("changed", "recomputed", "reselected"):
                         require(
@@ -235,6 +249,33 @@ def check_register(
             require(
                 not output.read() and process.wait() == 0,
                 "Unexpected session output or failure",
+            )
+        # Replay the edit in another process. Check the entire ordered stream,
+        # including the revision number, attribution, evidence and effort.
+        requests.seek(0)
+        requests.truncate()
+        send(op="resume", checkpoint=checkpoint)
+        for name in questions:
+            send(op="report", name=name)
+        requests.seek(0)
+        with subprocess.Popen(
+            [program, "session", db], stdin=requests, stdout=subprocess.PIPE
+        ) as process:
+            output = process.stdout
+            if output is None:
+                raise RuntimeError("Missing resumed output")
+            restored = json.loads(output.readline())
+            require(restored.get("ok") and restored["revision"] == 2, "Resume failed")
+            require(
+                restored["events"] == [{k: v for k, v in event.items() if k != "ok"}],
+                "Lost revision event",
+            )
+            replay = hashlib.sha256()
+            for line in output:
+                replay.update(line)
+            require(
+                process.wait() == 0 and replay.digest() == current.digest(),
+                "Resumed reports differ",
             )
     require(
         sorted(changed) == expected,
@@ -356,7 +397,7 @@ def run(args: argparse.Namespace, work: Path) -> dict:
     shutil.copyfile(db, register)
     register_questions = check_register(program, register, rows, pairs)
     print(
-        f"[OK] {register_questions} questions across the register",
+        f"[OK] {register_questions} register questions checked live and after restart",
         file=sys.stderr,
         flush=True,
     )

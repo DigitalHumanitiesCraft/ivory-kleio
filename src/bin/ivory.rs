@@ -9,7 +9,7 @@ use ivory_kleio::answer::{ask, ask_everything};
 use ivory_kleio::index::{Pattern, Use};
 use ivory_kleio::record::{Claim, Id, Origin, Record, Statement, TraceKind, Verdict};
 use ivory_kleio::script;
-use ivory_kleio::session::Session;
+use ivory_kleio::session::{Checkpoint, Session};
 use ivory_kleio::state::State;
 use ivory_kleio::store::Store;
 use ivory_kleio::text::{parse_claim, parse_question, show_answer, show_claim};
@@ -21,7 +21,7 @@ use serde_json::json;
 const USAGE: &str = "Usage:
   ivory check SCRIPT...                      ask the questions of scripts and compare the answers
   ivory load SCRIPT DATABASE                 create a database from the records of a script
-  ivory session DATABASE                     watch, report, append or forget via JSON lines
+  ivory session DATABASE                     watch, report, checkpoint, resume, append or forget via JSON lines
   ivory append DATABASE SCRIPT --at N        add one commit if the latest revision is N
   ivory compare DATABASE FROM TO QUESTION [--as AGENT]
                                              compare findings and their grounds as JSON
@@ -286,6 +286,11 @@ enum Request {
     },
     Report {
         name: String,
+        at: Option<usize>,
+    },
+    Checkpoint {},
+    Resume {
+        checkpoint: Checkpoint,
     },
     Append {
         script: String,
@@ -312,9 +317,14 @@ fn request(session: &mut Session, line: &[u8]) -> Result<serde_json::Value, Stri
             session.watch(&name, &question, perspective, excluded, by.map(Id::from))?;
             Ok(json!({"name":name}))
         }
-        Request::Report { name } => {
+        Request::Checkpoint {} => Ok(json!({"checkpoint":session.checkpoint()})),
+        Request::Resume { checkpoint } => Ok(json!({"events":session.resume(checkpoint)?})),
+        Request::Report { name, at } => {
             let mut reply = json!({"name":name});
-            reply["report"] = session.report(&name)?;
+            reply["report"] = match at {
+                Some(revision) => session.report_at(&name, revision)?,
+                None => session.report(&name)?,
+            };
             Ok(reply)
         }
         Request::Append { script, at } => session.append(&script, at),

@@ -23,7 +23,7 @@ This document describes how the native engine stores claims, finds them, selects
 
 ## What native means
 
-The engine is native once the following operations work on historical information directly. All of them exist except for the second half of "Change". The evaluation itself still works in memory and computes each question anew.
+The table gives the target operations of the native engine. The evaluation works in memory. An [open session](#changes) can reuse earlier answers. Its dependency checks can still trigger a fresh evaluation that leaves the answer unchanged.
 
 | Operation | What the engine has to know |
 |---|---|
@@ -182,7 +182,11 @@ An [open session](notation.md#keep-questions-open) owns the locked file. Each qu
 3. If the selected inputs are unchanged, reuse the answer and update search effort. For a variable unit, a new context can change the first pass. Even if that pass widens the search, reuse the exact result when the relevant records, ordered choices, reported statements and calendar checks still agree. Record contents are immutable.
 4. Compare the updated answer by findings, grounds and [witnesses](notation.md#follow-a-derivation) per combination, conflicts, gaps, relevant interpretations and refusals. Enumeration order alone is immaterial. The [limits on grounds](#what-is-known-and-what-may-differ) still apply. On request, rebuild the evidence with current decisions and attribution. This can look up candidates again.
 
-The session checks every registered question. It can repeat a search or an evaluation that ultimately leaves the answer unchanged. The [tests](testing.md#prototype-acceptance) distinguish these costs. Ending the session discards the registrations. M8 examines the cost of reopening and rebuilding indexes.
+The session checks every registered question. It can repeat a search or an evaluation that ultimately leaves the answer unchanged. The [tests](testing.md#prototype-acceptance) distinguish these costs. M8 examines the cost of reopening and rebuilding indexes.
+
+A [checkpoint](notation.md#resume-questions-after-closing-the-database) saves definitions outside the database. Version 1 checks the ordered history through the saved revision using CRC-64/XZ over the native text export. A second checksum covers the version, revision, history checksum and question definitions. A copy with the same history can resume the same questions. An empty history has no distinguishing records. The checks address accidental damage. A caller can construct a valid checkpoint and must have permission to query the database.
+
+Restoration computes each initial answer at the saved revision, then passes every later commit through the same dependency checks as a live update. All registrations stay local until the whole request succeeds. The last update uses the current state of the store. A long history can require an intermediate state alongside it, and checking the history materialises its text export. The event lists describe the intervening updates. They exclude the work of rebuilding the baseline.
 
 ## All readings in one pass
 

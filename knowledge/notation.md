@@ -95,7 +95,16 @@ The reply to a successful `append` gives sorted lists of question names.
 - `changed` names differences in findings, displayed grounds and witnesses per combination, relevant readings, gaps, contradictions or refusal. A change to attribution, enumeration order or effort alone does not count.
 - `uncertain_grounds` names recomputed pairs of answers where either side has a shortened list of grounds. Further changes can be hidden even if the name is absent from `changed`.
 
-The current report includes updated decisions and evidence even when the answer was reused. End of input releases the file lock and discards the question names. Confirmed edits remain in the database.
+The current report includes updated decisions and evidence even when the answer was reused. End of input releases the file lock and discards the in-memory registrations. Confirmed edits remain in the database.
+
+### Resume questions after closing the database
+
+1. In the example above, send `{"op":"checkpoint"}` immediately after registering `closure`. Save the `checkpoint` object from the successful reply. It contains the registered questions, their perspectives, exclusions and requesters, the revision and checksums. The caller chooses where to store it. Treat the question texts and names as research data.
+2. After the withdrawal, open a new session on the same history. Send an object with `op` set to `resume` and `checkpoint` set to the saved object. Use a session with no registered questions. A damaged checkpoint, an unsupported version or a different history through the saved revision fails the request.
+3. Read `events` in revision order. Each element gives the revision and the same lists as a live update. The withdrawal at revision 3 changes `closure`. At the original revision the list of events would be empty. Restoring questions never submits an edit.
+4. Send `{"op":"report","name":"closure","at":2}` for the earlier answer and omit `at` for the current one. The outer `revision` gives the database head. The nested `report.revision` identifies the requested state. If the named requester did not yet exist at that revision, the request fails.
+
+The checkpoint is a snapshot of the questions at the time of saving. Save a new one after adding or forgetting questions. Earlier copies remain usable with their own question sets. Reopening recalculates the baseline and intervening results with the current evaluator. Keep the original reports for [reproduction](#inspect-and-revise-a-result). Checksums detect accidental changes and cannot establish authorship.
 
 ## Entries
 

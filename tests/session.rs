@@ -48,12 +48,15 @@ commit "Readings""#
     );
     s.append(&script, 0).unwrap();
     watch(&mut s, "all", "find ?x where a p ?x");
+    let checkpoint = s.checkpoint();
     let event = s
         .append("reported Q s q v\ncommit \"Further attestation\"", 1)
         .unwrap();
     assert_eq!(event["recomputed"], json!(["all"]));
     assert_eq!(event["changed"], json!([]));
     assert_eq!(event["uncertain_grounds"], json!(["all"]));
+    s.forget("all").unwrap();
+    assert_eq!(s.resume(checkpoint).unwrap(), vec![event]);
 }
 
 #[test]
@@ -85,18 +88,30 @@ fn all_case_questions_follow_every_revision_including_early_refusals() {
                 .unwrap();
             names.push(name);
         }
+        let checkpoint = s.checkpoint();
+        let mut events = Vec::new();
         for (at, (note, records)) in case.commits.into_iter().enumerate() {
             let write = script::write(&[Commit {
                 revision: at + 1,
                 note,
                 records,
             }]);
-            s.append(&write, at).unwrap();
+            events.push(s.append(&write, at).unwrap());
             for name in &names {
                 evidence::reproduce(s.store(), &s.report(name).unwrap())
                     .unwrap_or_else(|e| panic!("{}:{name} at {}: {e}", path.display(), at + 1));
                 checked += 1;
             }
+        }
+        for name in &names {
+            s.forget(name).unwrap();
+        }
+        assert_eq!(s.resume(checkpoint).unwrap(), events, "{}", path.display());
+        for name in &names {
+            assert_eq!(
+                s.report(name).unwrap(),
+                s.report_at(name, s.revision()).unwrap()
+            );
         }
     }
     assert!(checked > 0);

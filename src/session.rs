@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::answer::{self, Answer, Question, Refusal};
@@ -12,11 +13,54 @@ use crate::state::State;
 use crate::store::Store;
 use crate::text::parse_question;
 use crate::view::{Choice, Perspective, View};
-use crate::{evidence, revision};
+use crate::{evidence, log, revision, script};
 
 pub struct Session {
     store: Store,
     questions: BTreeMap<String, Watch>,
+}
+
+/// Portable definitions only. The store is authoritative for both history and answers.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Checkpoint {
+    version: u32,
+    revision: usize,
+    history: String,
+    questions: Vec<Definition>,
+    checksum: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Definition {
+    name: String,
+    question: String,
+    #[serde(rename = "as")]
+    viewer: Option<String>,
+    without: Vec<String>,
+    by: Option<String>,
+}
+
+impl Checkpoint {
+    // CRCs detect accidental damage and wrong histories, never authorship.
+    fn checksum(&self) -> String {
+        let bytes =
+            serde_json::to_vec(&(self.version, self.revision, &self.history, &self.questions))
+                .expect("checkpoint fields have JSON representations");
+        format!("{:016x}", log::checksum(&bytes))
+    }
+
+    fn history(store: &Store, revision: usize) -> Result<String, String> {
+        let commits = store
+            .commits()
+            .get(..revision)
+            .ok_or("missing checkpoint revision")?;
+        Ok(format!(
+            "{:016x}",
+            log::checksum(script::write(commits).as_bytes())
+        ))
+    }
 }
 
 struct Watch {
@@ -121,6 +165,40 @@ fn differs(left: &Result<Answer, Refusal>, right: &Result<Answer, Refusal>) -> b
 }
 
 impl Watch {
+    fn new(
+        state: &State,
+        revision: usize,
+        text: &str,
+        perspective: Perspective,
+        without: BTreeSet<Id>,
+        by: Option<Id>,
+    ) -> Result<Self, String> {
+        if let Some(id) = &by
+            && state.agent(id).is_none()
+        {
+            return Err(format!("no requesting agent {id} at revision {revision}"));
+        }
+        let question = parse_question(text)?;
+        let view = View::without(state, &perspective, &without);
+        let mut inputs = None;
+        let answer = answer::check(&view, &question).and_then(|()| {
+            let mut current = Inputs::new(&view, &question);
+            let result = answer::reach(state, &current.selection, &question)
+                .and_then(|r| current.evaluate(&view, &question, r));
+            inputs = Some(current);
+            result
+        });
+        Ok(Self {
+            text: text.into(),
+            question,
+            perspective,
+            without,
+            by,
+            inputs,
+            answer,
+        })
+    }
+
     fn refresh(&mut self, state: &State, records: &[Record]) -> Work {
         let view = View::without(state, &self.perspective, &self.without);
         if let Err(reason) = answer::check(&view, &self.question) {
@@ -223,38 +301,112 @@ impl Session {
         if name.trim().is_empty() || self.questions.contains_key(name) {
             return Err("use a new, non-empty question name".into());
         }
-        let state = self.store.state();
-        if let Some(id) = &by
-            && state.agent(id).is_none()
-        {
-            return Err(format!(
-                "no requesting agent {id} at revision {}",
-                self.revision()
-            ));
-        }
-        let question = parse_question(text)?;
-        let view = View::without(state, &perspective, &without);
-        let mut inputs = None;
-        let answer = answer::check(&view, &question).and_then(|()| {
-            let mut current = Inputs::new(&view, &question);
-            let result = answer::reach(state, &current.selection, &question)
-                .and_then(|r| current.evaluate(&view, &question, r));
-            inputs = Some(current);
-            result
-        });
-        self.questions.insert(
-            name.into(),
-            Watch {
-                text: text.into(),
-                question,
-                perspective,
-                without,
-                by,
-                inputs,
-                answer,
-            },
-        );
+        let watch = Watch::new(
+            self.store.state(),
+            self.revision(),
+            text,
+            perspective,
+            without,
+            by,
+        )?;
+        self.questions.insert(name.into(), watch);
         Ok(())
+    }
+
+    pub fn checkpoint(&self) -> Checkpoint {
+        let questions = self
+            .questions
+            .iter()
+            .map(|(name, watch)| Definition {
+                name: name.clone(),
+                question: watch.text.clone(),
+                viewer: match &watch.perspective {
+                    Perspective::Open => None,
+                    Perspective::AdoptedBy(id) => Some(id.to_string()),
+                },
+                without: watch.without.iter().map(Id::to_string).collect(),
+                by: watch.by.as_ref().map(Id::to_string),
+            })
+            .collect();
+        let mut saved = Checkpoint {
+            version: 1,
+            revision: self.revision(),
+            history: Checkpoint::history(&self.store, self.revision()).expect("current revision"),
+            questions,
+            checksum: String::new(),
+        };
+        saved.checksum = saved.checksum();
+        saved
+    }
+
+    /// Rebuild without applying a saved edit or trusting cached results.
+    /// Return the individual changes even if the endpoints agree.
+    pub fn resume(&mut self, saved: Checkpoint) -> Result<Vec<Value>, String> {
+        if !self.questions.is_empty() {
+            return Err("resume requires a session without registered questions".into());
+        }
+        if saved.version != 1 || saved.checksum() != saved.checksum {
+            return Err("unsupported or damaged checkpoint".into());
+        }
+        let at = saved.revision;
+        if saved.history != Checkpoint::history(&self.store, at)? {
+            return Err("checkpoint belongs to a different history".into());
+        }
+        let earlier = (at < self.revision()).then(|| self.store.at(at).expect("checked revision"));
+        let state = earlier.as_ref().unwrap_or_else(|| self.store.state());
+        let mut questions = BTreeMap::new();
+        for definition in saved.questions {
+            let name = definition.name;
+            if name.trim().is_empty() || questions.contains_key(&name) {
+                return Err("duplicate or empty question name in checkpoint".into());
+            }
+            let watch = Watch::new(
+                state,
+                at,
+                &definition.question,
+                definition
+                    .viewer
+                    .map_or(Perspective::Open, |id| Perspective::AdoptedBy(id.into())),
+                definition.without.into_iter().map(Id::from).collect(),
+                definition.by.map(Id::from),
+            )?;
+            questions.insert(name, watch);
+        }
+        let mut events = Vec::new();
+        if let Some(mut state) = earlier {
+            for commit in &self.store.commits()[at..] {
+                let current = if commit.revision == self.revision() {
+                    self.store.state()
+                } else {
+                    for record in &commit.records {
+                        state.apply(record.clone()).expect("confirmed record");
+                    }
+                    &state
+                };
+                events.push(Self::update(
+                    &mut questions,
+                    current,
+                    commit.revision,
+                    &commit.records,
+                ));
+            }
+        }
+        self.questions = questions;
+        Ok(events)
+    }
+
+    /// Evaluate the registered request at another revision without advancing it.
+    pub fn report_at(&self, name: &str, revision: usize) -> Result<Value, String> {
+        let kept = self.questions.get(name).ok_or("no such question")?;
+        evidence::query(
+            &self.store,
+            revision,
+            &kept.perspective,
+            &kept.without,
+            &kept.text,
+            false,
+            kept.by.as_ref(),
+        )
     }
 
     pub fn report(&self, name: &str) -> Result<Value, String> {
@@ -284,13 +436,27 @@ impl Session {
         let revision =
             revision::append(&mut self.store, text, expected).map_err(|e| e.to_string())?;
         let records = &self.store.commits()[revision - 1].records;
+        Ok(Self::update(
+            &mut self.questions,
+            self.store.state(),
+            revision,
+            records,
+        ))
+    }
+
+    fn update(
+        questions: &mut BTreeMap<String, Watch>,
+        state: &State,
+        revision: usize,
+        records: &[Record],
+    ) -> Value {
         let mut reselected = Vec::new();
         let mut rechecked = Vec::new();
         let mut recomputed = Vec::new();
         let mut uncertain_grounds = Vec::new();
         let mut changed = Vec::new();
-        for (name, kept) in &mut self.questions {
-            let differs = match kept.refresh(self.store.state(), records) {
+        for (name, kept) in questions {
+            let differs = match kept.refresh(state, records) {
                 Work::Reused => false,
                 Work::RefusalChanged => {
                     rechecked.push(name);
@@ -313,10 +479,10 @@ impl Session {
                 changed.push(name);
             }
         }
-        Ok(json!({
+        json!({
             "revision":revision, "rechecked":rechecked, "reselected":reselected,
             "recomputed":recomputed, "changed":changed, "uncertain_grounds":uncertain_grounds
-        }))
+        })
     }
 }
 

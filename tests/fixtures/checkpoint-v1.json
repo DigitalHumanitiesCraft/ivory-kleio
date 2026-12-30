@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "revision": 1,
+  "history": "3f2e5ca25a5f45de",
+  "questions": [
+    {
+      "name": "editor",
+      "question": "find ?who where sale buyer ?who",
+      "as": "A",
+      "without": [
+        "Charter"
+      ],
+      "by": "B"
+    }
+  ],
+  "checksum": "2f63c2a4cff55689"
+}

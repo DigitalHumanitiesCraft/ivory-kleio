@@ -148,7 +148,7 @@ Exit condition. The measurement and the decision are in the journal.
 | M6 | partially tested | [Q2 refusals](journal.md#2026-12-30-sums-by-reference) and [separate revisions](journal.md#2026-12-30-stagville-revisions) have executable checks. The [readings and questions](#proposed-review-of-the-stagville-page) await human review. |
 | M7 and M8 | pending | Proposed on 2026-12-27 |
 
-The [native delivery run](journal.md#2026-12-30-native-revision-and-evidence) tested revision by reevaluating a given question. M4 adds selective reuse within a session. The CLI reports cover parts of M5. The harness comparison and human review in M6 remain outstanding.
+The [native delivery run](journal.md#2026-12-30-native-revision-and-evidence) tested revision by reevaluating a given question. M4 adds selective reuse within a session. [Saved questions](notation.md#resume-questions-after-closing-the-database) extend this check across sessions. The CLI reports cover parts of M5. The harness comparison and human review in M6 remain outstanding.
 
 ## Work beside the engine
 

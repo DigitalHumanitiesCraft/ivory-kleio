@@ -37,6 +37,55 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "only the latest commit identifies the history",
+        "src/session.rs",
+        "log::checksum(script::write(commits).as_bytes())",
+        "log::checksum(script::write(&commits[commits.len().saturating_sub(1)..]).as_bytes())",
+        "checkpoint",
+    ),
+    Fault(
+        "an unknown checkpoint version with a valid checksum is accepted",
+        "src/session.rs",
+        "saved.version != 1 || ",
+        "",
+        "checkpoint",
+    ),
+    Fault(
+        "historical reports forget a registered exclusion",
+        "src/session.rs",
+        "&kept.without,\n            &kept.text,",
+        "&BTreeSet::new(),\n            &kept.text,",
+        "checkpoint",
+    ),
+    Fault(
+        "a checkpoint accepts another history at the same revision",
+        "src/session.rs",
+        "if saved.history != Checkpoint::history(&self.store, at)? {",
+        "if at > self.revision() {",
+        "checkpoint",
+    ),
+    Fault(
+        "a checkpoint accepts a changed question",
+        "src/session.rs",
+        " || saved.checksum() != saved.checksum",
+        "",
+        "checkpoint",
+    ),
+    Fault(
+        "resuming skips the first intervening revision",
+        "src/session.rs",
+        "for commit in &self.store.commits()[at..] {",
+        "for commit in self.store.commits()[at..].iter().skip(1) {",
+        "checkpoint",
+    ),
+    Fault(
+        "resuming drops the exclusions",
+        "src/session.rs",
+        "definition.without.into_iter().map(Id::from).collect(),",
+        "BTreeSet::new(),",
+        "checkpoint",
+    ),
+    Fault(
         "the projection leaks into sum membership",
         "src/evaluate.rs",
         "let mut rows = self.solve(of, inner, gaps);",

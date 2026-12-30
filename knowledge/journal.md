@@ -43,6 +43,30 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Resuming registered questions
+
+The [process tests](../tests/checkpoint.rs) initially failed because the session did not recognise a checkpoint. The [operation](notation.md#resume-questions-after-closing-the-database) now saves definitions at a revision. The caller retains the checkpoint separately. The database continues to store the historical records and the decisions about them.
+
+In the synthetic sale, a charter and a letter name the same buyer. Rejecting the charter in one perspective and adopting it again left the buyer unchanged. Restoring the questions in a new process reported both changes to the grounds in that perspective. A later commit answered a previously refused question. The restored session continued to track new edits. Its read-only replay left the file byte-identical.
+
+Review identified a gap in checking a format solely by writing and reading it with the same code. The [version 1 example](../tests/fixtures/checkpoint-v1.json) fixes the sale question, the editor's perspective, the omitted charter and the machine requester. A separate bitwise calculation of CRC-64/XZ used the hand-written canonical export of the sale and the compact JSON tuple of version, revision, history checksum and definitions. The test also rejects an unsupported version with a matching checksum. The fixture establishes compatibility for this example and makes no claim about a past release.
+
+The [catalogue](../tests/session.rs) reproduced 1,238 reports across revisions. Restoring the registrations at revision zero gave the same events as the live session for each case. The tests also preserved an undecided comparison of shortened grounds. These checks use the same evaluator on both sides. A saved definition cannot establish which result an earlier build displayed.
+
+In a separate process check, all 15 [ledger questions](../cases/basic-money.ivory) were registered together at revision 3 with their exclusions. The caller saved the checkpoint to a file, submitted a withdrawal of `Pairings` and discarded the reply. After export and reload, restoring the checkpoint reported one commit affecting the purchase count and both reference checks. Retrying the write at revision 3 failed as stale. All 30 reports at revisions 3 and 4 matched individual CLI requests. The check simulated a missed reply after a confirmed write. It did not interrupt a disk write.
+
+A separate finite check used the same synthetic sale. At each of four steps the editor reversed the decision on either the charter or the letter. For all 16 sequences the expected grounds were the admitted readings minus the exclusions. The open view kept both. The five questions covered that view and the editor's view with neither, one or both readings omitted. All 64 revision events and 400 reports agreed with the independently computed sets.
+
+The [complete delivery check](testing.md#complete-delivery) saved 75,532 locality and date questions on the full Regesta database. Removing one candidate per ambiguous register entry changed exactly 24 answers. A new process restored the questions after the edit. The event matched the live update and the ordered streams of all current replies had equal SHA-256 digests, including effort and attribution. A second full register run additionally required every field assertion to be certain and positive under the machine reading. Both revisions and the resumed reports passed.
+
+The same executable preserved all 41,348 source occurrences after all 37,778 links were withdrawn. Replaying the original revision, checking the file, reloading the export and reproducing the earlier report passed. The second export matched byte for byte.
+
+The local run in Ubuntu under WSL passed formatting, Clippy, 227 Rust tests and the temporal round trip. All 81 planted faults were detected across the 74 unaffected checks and seven checkpoint checks. Ruff, the website tests, build and link verification passed. The native Windows binary and hosted workflows remain untested.
+
+The additional automatic audit targeted the checkpoint methods and the process tests. Of 18 mutations, 16 were detected and one failed to compile because `Checkpoint` has no default. The remaining variant rebuilt the current state from the log even when the checkpoint revision equalled the current one. Both branches evaluate the same revision and have no intervening commits in that case. The extra work lies outside the event counts. With this mutation in an isolated copy, all 1,238 catalogue reports at the saved revision matched their counterparts before restoration.
+
+The final review added two cases. Histories with an identical last commit but different first readings failed the history check. A requester introduced at revision 2 could ask at that revision. Retrieving the report under that name at revision 1 failed as required.
+
 ### 2026-12-30 Sums by reference
 
 The [operation](specification.md#a-sum-checked-against-a-reference) asks whether every selected entry can contribute once per purchase under a particular interpretation. The first [tests](../tests/reference_sums.rs) failed at the question syntax. Under the proposed Stagville readings, the answer now identifies four repeated targets and two incompatible units. After conversion it still identifies the same four pairs. Without the pairings it reports eight unresolved references. The evidence includes the positions of both links for each pair. The historical identifications remain open.
