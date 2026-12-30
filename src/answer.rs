@@ -381,6 +381,7 @@ fn relevant(
         return Err(Refusal::EndlessRules);
     }
     let mut choices: Vec<Choice> = Vec::new();
+    let mut search = model.effort();
     loop {
         let before = (found.len(), choices.len());
         for choice in &selection.choices {
@@ -395,19 +396,38 @@ fn relevant(
         // contradicted elsewhere. Merely sharing a premise with a dispute does not
         // affect it. For the members of a choice even that matters, because a
         // contradiction can rule them out.
+        let mut unresolved = false;
         for dispute in &model.disputes {
             let members = choices.iter().flat_map(|choice| &choice.members);
-            if dispute.follow_from(&found)
+            if dispute.supports().iter().any(|way| way.is_subset(&found))
                 || members
                     .into_iter()
                     .any(|id| dispute.everything().contains(id))
             {
                 found.extend(dispute.everything().iter().cloned());
+            } else if dispute.truncated() && !dispute.everything().is_disjoint(&found) {
+                unresolved = true;
             }
         }
-        if before == (found.len(), choices.len()) {
-            return Ok((found, choices, model.effort()));
+        if before != (found.len(), choices.len()) {
+            continue;
         }
+        // A shared premise hints at a hidden way but cannot establish it.
+        // Check all such ways together once the visible ways stop adding scope.
+        if unresolved {
+            let replay = Evaluator::replay(state, &selection.usable, reported, &found)?
+                .derive(&mut ignored)?;
+            search += replay.effort();
+            for dispute in &replay.disputes {
+                if dispute.covered {
+                    found.extend(dispute.everything().iter().cloned());
+                }
+            }
+            if found.len() != before.0 {
+                continue;
+            }
+        }
+        return Ok((found, choices, search));
     }
 }
 

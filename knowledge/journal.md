@@ -24,7 +24,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 ## Open
 
 - The [core principle](specification.md#adr-08-occurrence-content-and-reference) is settled. Its [proposed representation](interpretation-result.md#proposed-representation-of-reference) and *AI Agency* remain proposals. The [revision checks](#2026-12-30-questions-across-revisions) leave the historical reference of the ambiguous entries open.
-- The [human review](plan.md#proposed-review-of-the-stagville-page) is prepared for M6. When work begins, mark the [Q2 and Q5 limits](../research-artefacts/cases/stagville-currency.md#executable-case) in the case file.
+- M6 awaits [human review](plan.md#proposed-review-of-the-stagville-page). The [separate revisions](#2026-12-30-stagville-revisions) exercise Q5. Q2 still returns gaps for incompatible units and possible double counting. The [contract](../research-artefacts/cases/stagville-currency.md#executable-case) requires a formal refusal.
 - The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - Complete the [inventory](../research-artefacts/corpus.csv) for works cited only in the [December review](../research-artefacts/reading-notes/initial-source-record.md#model-review). Check the 2020 Appendix II formulae against images and read the separate 1993 tutorial.
 - The user stories in the [specification](specification.md#epics-and-user-stories) are proposals of agents. Which historians are asked about them, and when, is open.
@@ -32,7 +32,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - Whoever has released alternatives for their own view cannot be bound by them again. The owner decides whether a later adoption should do that.
 - The evaluation itself is slow where very many claims meet, and the selection does not help there. Examples are a count over thousands of things, a rule that identifies everyone of the same surname, and thousands of alternatives that overlap in a chain. This belongs to M8.
 - `log` receives an error type of its own when `script` is divided in M5.
-- Whether the second possible difference between selection and whole collection is acceptable, described in the [engine architecture](engine-architecture.md#what-is-known-and-what-may-differ), is the owner's decision.
+- The [aggregate example](engine-architecture.md#what-is-known-and-what-may-differ) tests the scope of an interpretation containing both a statement and a rule. Assess whether the two should be disputed separately in the research task.
 - Before a rule for records becomes stricter, a file that violates it has to be told apart from a damaged one.
 - Two sets of documents could be reduced, which deletes files and therefore needs the owner's agreement.
   - The [design](design.md) and the [website specification](website-specification.md) could become one document `website.md`. From the design it would take fonts, palette, form of the controls and the note that the interface for agents needs its own design. From the website specification it would take the table of sections, the rules for the temporal example and the list for acceptance.
@@ -42,6 +42,36 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [core model](core-model.md) and cases still await scholarly review.
 
 ## Entries
+
+### 2026-12-30 Stagville revisions
+
+The [test](../tests/stagville.rs) starts twice from the same proposed readings of page 75. It checks eleven questions against explicit expectations and reproduces the earlier reports. Withdrawing Ditto alone changes three answers. The descriptions no longer give a total. S1 remains as a partial result and S2 to S4 lack a unit. The raw and converted sums give different gaps. The purchase count stays at four. Each of the eight entry links is checked separately.
+
+Replacing the rate alone changes five answers. The description total, balance, tobacco description and S1 comparison change numerically. The converted sum still has no value and depends on a different rate. Its sixteen pairs of possible duplicates are unchanged. The [revision comparison](../src/revision.rs) initially flagged a change in gaps because two entries could trade places within a pair. It now compares possible identity symmetrically and preserves each report as recorded.
+
+The S1 query subtracts the written dollar figure from the calculated value. The difference is 1/400 dollar at the proposed rate and −90321/1600 at the hypothetical rate. The former is within half a cent. The latter is a numerical discrepancy between two properties. It does not settle the reading. The [independent calculation](../research-artefacts/cases/check_stagville_currency.py) checks the figures in the [contract](../research-artefacts/cases/stagville-currency.md). Neither calculation verifies the transcription, currency attribution or identity of purchases.
+
+The revised test caught a swap of the column links for S2 and S3 in a temporary copy. Counting purchases alone had left that case open. The test also checks the pairs remaining in each sum when the repeated marks no longer supply a unit. The raw query still includes the entries. The converted query has only the description of S1 to compare with the four columns.
+
+In a separate temporary database the fictitious reader in the case adopted AsSlip, ColumnsRate and Conversion with stated reasons. That view returned only the emended valuation. The open view kept both valuations before and after the edit. The report distinguished the machine author, the requester and the adoption decisions. All three reports reproduced. This simulated adoption leaves human review open.
+
+### 2026-12-30 Disputes beyond the displayed grounds
+
+The [M3 comparison](#2026-12-27-indexes-and-selection) missed a wrong answer. At `aba3e7c`, Base supports a statement, each of 32 other readings presupposes Base and asserts a second statement, and another reading denies the second statement. Asked about the first statement, selection returned yes and the whole collection returned a contradiction. Both returned yes with 31 dependent readings. The first pass had treated any shared premise as sufficient after the 32nd path. No exception to equivalence was granted.
+
+The [repair](engine-architecture.md#what-is-known-and-what-may-differ) checks hidden paths without enumerating their products. Three initial regression tests failed on the old code. The [extended set](../tests/disputes.rs) includes a rule with 64 possible paths and a second dispute unlocked only by the first. A separate counterexample changed the reported conflict from {X, Z} to {W, Z} when a shorter path arrived earlier. Both pairs suffice. Evaluation now processes interpretations by ID before limiting grounds. The log retains insertion order.
+
+The [aggregate example](engine-architecture.md#what-is-known-and-what-may-differ) was reproduced with both search modes, with and without the purchase. Separating the rule and the statement into two interpretations kept the answer positive in both modes even with the purchase present. The [grouping of claims](core-model.md#present-prototype) therefore affects which conclusions a dispute can displace.
+
+A separate local check varied which of two readings of each condition also supports the question. For five, six and seven conditions, it tried every binary assignment, then omitted the middle condition from the question's grounds. Both search modes found contradictions in all 224 complete cases and returned the positive statement with exactly the expected relevant interpretations in all 224 incomplete cases.
+
+The CLI repeated the shared premise example with 30, 31, 32, 33 and 64 dependent readings. All ten new reports reproduced. The strict comparison rejected the three incorrect earlier whole-collection reports at and above 32 dependent readings and reproduced the other seven. The file format and the original reports remain unchanged.
+
+The executable saved at `aba3e7c` supplied 469 version 2 catalogue reports, including two refusals. All reproduced. The separate run of 960 generated sequences again matched fresh queries across 16,440 commits and 1,652 refusals. The mutation audit caught all 65 faults after the M3 changes. After the Stagville fix it caught all three faults in the revision comparison and append code, including the new operand-order fault.
+
+The final [register comparison](testing.md#complete-delivery) covered all 75,532 questions before and after the withdrawal of the 12 candidate links. Only the expected 24 reports changed after excluding the revision counter. Selection and whole evaluation agreed on the 37,778 candidate pairs. This run checks the supplied delivery. The synthetic disputes above test the display limit independently.
+
+The local WSL run passed formatting, Clippy, 207 Rust tests and the temporal round trip. Ruff and the website tests, build and link checks passed. The native Windows build and hosted workflows remain untested.
 
 ### 2026-12-30 Claim evidence in answers
 
@@ -69,7 +99,7 @@ The run checked all 41,348 occurrences and 37,778 candidate pairs. Each withdraw
 
 Across 24 generated sequences, a separate store gave the same 2,155 reports after 385 accepted and 46 refused edits with five questions per step. Of 1,925 question updates following accepted edits, 260 entered exact evaluation. The rest include validation refusals. A separate run in a scratch copy of `tests/session_changes.rs` with seed `0x3030_2026` and 960 rounds matched all 90,460 reports after 16,440 accepted and 1,652 refused edits. The case catalogue reproduced 1,232 reports across its revisions. These comparisons use the same evaluator and can miss shared errors.
 
-Review exposed five boundaries. A validation refusal can change before any search. Reordering the same combinations leaves their conclusions intact. A new denial can widen selection without changing the exact inputs. A long chain can exceed the first pass limit before exact evaluation. A reported statement can add a ground beyond the displayed 32 without changing the visible answer. Regression tests cover each distinction. The last case now appears in `uncertain_grounds`. The [M3 comparison limit](engine-architecture.md#what-is-known-and-what-may-differ) remains open.
+Review exposed five boundaries. A validation refusal can change before any search. Reordering the same combinations leaves their conclusions intact. A new denial can widen selection without changing the exact inputs. A long chain can exceed the first pass limit before exact evaluation. A reported statement can add a ground beyond the displayed 32 without changing the visible answer. Regression tests cover each distinction. The last case now appears in `uncertain_grounds`. A [later test](#2026-12-30-disputes-beyond-the-displayed-grounds) examined the separate M3 comparison limit.
 
 Local checks under Linux on WSL passed formatting, Clippy, 185 Rust tests and the temporal example. Cargo found no documentation tests. Tests detected all 57 planted faults. The [session example](notation.md#keep-questions-open) reproduced both intervals. Ruff and the website checks passed. Native Windows execution of the kernel and hosted workflows remain unobserved.
 

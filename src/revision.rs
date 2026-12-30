@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use crate::answer::{Answer, Found, Pick, ask};
 use crate::evaluate::{Gap, Support, Witness};
 use crate::evidence::report;
+use crate::record::Id;
 use crate::script::{self, ScriptError};
 use crate::store::{Store, StoreError};
 use crate::text::parse_question;
@@ -139,18 +140,33 @@ pub fn compare(
 // reported supports, including across outcomes of the same revision.
 type Reported<'a> = (&'a [Support], bool);
 
+// An amount can change the order in which the sum encounters two entries.
+// Compare the symmetric pair without rewriting either original report.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum GapKey<'a> {
+    Pair(&'a Id, &'a Id),
+    Other(&'a Gap),
+}
+
+fn gap_key(gap: &Gap) -> GapKey<'_> {
+    match gap {
+        Gap::PossiblySame(a, b) => GapKey::Pair(a.min(b), a.max(b)),
+        other => GapKey::Other(other),
+    }
+}
+
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Membership<'a> {
     combinations: BTreeSet<&'a BTreeSet<Pick>>,
     findings: Vec<&'a Found>,
-    gaps: &'a BTreeSet<Gap>,
+    gaps: BTreeSet<GapKey<'a>>,
 }
 
 #[derive(Default, PartialEq, Eq)]
 struct Summary<'a> {
     findings: BTreeMap<&'a Found, BTreeSet<Reported<'a>>>,
     conditional: BTreeMap<&'a Found, BTreeSet<(&'a BTreeSet<Pick>, Reported<'a>)>>,
-    gaps: BTreeSet<&'a Gap>,
+    gaps: BTreeSet<GapKey<'a>>,
     alternatives: BTreeSet<Membership<'a>>,
     witnesses: BTreeSet<(&'a Found, &'a BTreeSet<Pick>, &'a [Witness])>,
 }
@@ -176,12 +192,12 @@ fn summary(answer: &Answer) -> Summary<'_> {
                 }
             }
         }
-        result.gaps.extend(&outcome.gaps);
+        result.gaps.extend(outcome.gaps.iter().map(gap_key));
         if outcome.combinations.iter().any(|picks| !picks.is_empty()) {
             result.alternatives.insert(Membership {
                 combinations: outcome.combinations.iter().collect(),
                 findings: outcome.found.iter().map(|(found, _)| found).collect(),
-                gaps: &outcome.gaps,
+                gaps: outcome.gaps.iter().map(gap_key).collect(),
             });
         }
     }

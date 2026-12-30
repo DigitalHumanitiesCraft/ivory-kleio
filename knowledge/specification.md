@@ -59,6 +59,14 @@ The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rul
 
 ## Operation requirements
 
+### Relevance of a dispute
+
+During the [first pass](engine-architecture.md#selection), a dispute outside the open choices requires at least one complete path to a side through interpretations already in scope. Sharing a premise alone is insufficient. A complete path still counts when it falls beyond the displayed grounds. Apply the same test again when another dispute expands the relevant interpretations. For a choice already in scope, keep every dispute involving one of its members, since it can rule that member out.
+
+Completeness here concerns paths in the first pass. That pass treats numbers as unknown and collects possible contributors to a sum as context. The exact calculation has to establish the value separately. The [aggregate example](engine-architecture.md#what-is-known-and-what-may-differ) shows the consequence of recording a rule and a statement in one interpretation.
+
+Selection, evaluation of the whole collection and a question kept across revisions must agree on relevant interpretations, conflicts and findings whenever all can answer. Changing the order of independent records must preserve those results.
+
 ### Evidence for each finding
 
 For each displayed set of grounds, record one witness to the derivation. It identifies the claims used in that derivation by interpretation and zero-based position, plus any reported statements used directly. A rule belongs to this witness only through a successful conclusion. Neither an unused claim in the same interpretation nor the claims of a declared premise automatically belong to it. The interpretation still names its premises, sources and agent. Reported content alone supplies no author or endorsement.
@@ -68,6 +76,8 @@ Keep a separate witness for each combination when equal findings are merged. A c
 When a completeness claim supports a denial and a recorded range makes the opposite possible, identify the evidence for that qualification separately. The range weakens the denial. It supplies no additional reason to deny the statement.
 
 ### Questions kept across revisions
+
+When comparing gaps, possible identity is symmetric. Reporting that two entries may refer to one purchase in reverse order leaves the gap unchanged. A change of rate can still change the relevant interpretations. Preserve the reported order in each original answer.
 
 H07 and H08 require a researcher to see which questions a revision affects without losing the previous result. Within a session a name fixes a question, perspective, omitted interpretations and optional requester. Only a successful commit advances the set of answers. A stale or refused edit leaves every answer and the revision unchanged. Reopening starts a new session.
 

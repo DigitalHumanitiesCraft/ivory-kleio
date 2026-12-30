@@ -163,10 +163,11 @@ A new form of claim or condition, or a change in [evaluate.rs](../src/evaluate.r
 
 Whether a name, a context or an agent is known is decided by the complete index and never by the selection.
 
-The comparison with the whole collection has one agreed exception and one open question.
+The selection can answer a question for which the evaluation of the whole collection would exceed its limits. The owner agreed to this. The reverse is an error. When both evaluations answer, the [comparison](../tests/selection.rs) requires equal findings, grounds, conflicts, gaps and relevant interpretations.
 
-- The selection can answer a question for which the evaluation of the whole collection would exceed its limits. The owner agreed to this. The reverse is an error.
-- If more than 32 separate sets of grounds lead to one conclusion, the first pass over the whole collection may include interpretations absent from the selection. The lists of relevant interpretations can then differ. An extra interpretation could introduce a contradiction. The recorded random comparisons have shown no such case. Whether the findings always agree remains open. The [comparison](../tests/selection.rs) still requires equal lists when both evaluations answer.
+The [first pass](../src/answer.rs) keeps at most 32 explicit paths per conclusion or dispute. If a dispute shares a premise with the question and none of its visible paths suffices, an omitted path might still suffice. Once visible paths and choices stop adding interpretations, the [evaluator](../src/evaluate.rs) repeats the search over the same inputs for all such disputes together. For each interpretation it checks whether the current scope contains the interpretation and its premises. A conjunction requires both paths. An alternative requires one. Background evidence leaves this test unchanged. The result participates in the rule fixed point. If the scope grows, the search resumes. The additional lookups count towards search effort.
+
+An aggregate can still widen the scope. Suppose R asserts a statement and defines a rule that sums purchases. U supplies one purchase at price 1. A third interpretation denies that the total is 1. Asking about the statement in R also brings in the disputed sum. The first pass treats the contributors as background. The exact evaluation uses U and finds the contradiction. With U omitted there is no sum and the statement stands. The [boundary tests](../tests/disputes.rs) check the effect of shortening paths. They cannot establish that the scope of every aggregate matches the historian's intention.
 
 Units recorded exactly are an exception to the unknown numbers, for the reason given in [ADR-04](specification.md#adr-04-a-recorded-unit-survives-the-first-pass).
 

@@ -72,6 +72,9 @@ pub struct Reasons {
     all: Arc<Support>,
     /// Whether further ways were left out.
     cut: bool,
+    /// During a reach replay, at least one complete way uses only the
+    /// interpretations in scope. Outside a replay all ways are in scope.
+    pub(crate) covered: bool,
     witnesses: Arc<Vec<Witness>>,
 }
 
@@ -81,6 +84,7 @@ impl Reasons {
             ways: Arc::new(vec![support.clone()]),
             all: Arc::new(support),
             cut: false,
+            covered: true,
             witnesses: Arc::new(vec![Witness::default()]),
         }
     }
@@ -131,7 +135,7 @@ impl Reasons {
             .chain(other.paths())
             .map(|(s, w)| (s.clone(), w, None))
             .collect();
-        self.joined(other, ways)
+        self.joined(other, ways, self.covered || other.covered)
     }
 
     fn and(&self, other: &Self) -> Self {
@@ -147,7 +151,7 @@ impl Reasons {
                     .map(move |(b, right)| (a | b, left, Some(right)))
             })
             .collect();
-        self.joined(other, ways)
+        self.joined(other, ways, self.covered && other.covered)
     }
 
     /// Adds what could change the fact without being needed for it.
@@ -158,13 +162,12 @@ impl Reasons {
         self
     }
 
-    /// Whether one of the ways is open to someone who accepts these interpretations.
-    pub(crate) fn follow_from(&self, accepted: &Support) -> bool {
-        self.ways.iter().any(|way| way.is_subset(accepted))
-            || (self.cut && !self.all.is_disjoint(accepted))
-    }
-
-    fn joined(&self, other: &Self, mut ways: Vec<(Support, &Witness, Option<&Witness>)>) -> Self {
+    fn joined(
+        &self,
+        other: &Self,
+        mut ways: Vec<(Support, &Witness, Option<&Witness>)>,
+        covered: bool,
+    ) -> Self {
         ways.sort_by(|a, b| a.0.len().cmp(&b.0.len()).then_with(|| a.0.cmp(&b.0)));
         let mut kept: Vec<Support> = Vec::new();
         let mut witnesses = Vec::new();
@@ -194,6 +197,7 @@ impl Reasons {
             witnesses: Arc::new(witnesses),
             all: Arc::new(&*self.all | &*other.all),
             cut,
+            covered,
         }
     }
 }
@@ -322,6 +326,27 @@ impl<'a> Evaluator<'a> {
         reported: Option<&BTreeSet<Id>>,
         exact: bool,
     ) -> Result<Self, Endless> {
+        Self::prepare(state, active, reported, exact, None)
+    }
+
+    /// Keep the entire search, including both sides of each dispute. Restrict
+    /// only which ways can establish a side, before alternatives are joined.
+    pub(crate) fn replay(
+        state: &'a State,
+        active: &BTreeSet<Id>,
+        reported: Option<&BTreeSet<Id>>,
+        scope: &Support,
+    ) -> Result<Self, Endless> {
+        Self::prepare(state, active, reported, false, Some(scope))
+    }
+
+    fn prepare(
+        state: &'a State,
+        active: &BTreeSet<Id>,
+        reported: Option<&BTreeSet<Id>>,
+        exact: bool,
+        scope: Option<&Support>,
+    ) -> Result<Self, Endless> {
         let mut found = Self {
             state,
             exact,
@@ -358,8 +383,14 @@ impl<'a> Evaluator<'a> {
                 });
             }
         }
-        for interpretation in state.in_order(active) {
-            let basis = Reasons::one(state.closure(&interpretation.id));
+        // A shorter way can subsume several retained ones after another
+        // way has been dropped. Fold in stable ID order so independent
+        // insertions cannot change the chosen witness of a contradiction.
+        for interpretation in active.iter().filter_map(|id| state.interpretation(id)) {
+            let mut basis = Reasons::one(state.closure(&interpretation.id));
+            if let Some(scope) = scope {
+                basis.covered = basis.first().is_subset(scope);
+            }
             for (at, claim) in interpretation.claims.iter().enumerate() {
                 let reasons = if exact {
                     basis
@@ -488,6 +519,7 @@ impl<'a> Evaluator<'a> {
                             && a.reasons.ways == b.reasons.ways
                             && a.reasons.all == b.reasons.all
                             && a.reasons.cut == b.reasons.cut
+                            && a.reasons.covered == b.reasons.covered
                     })
                 {
                     gaps.extend(open);

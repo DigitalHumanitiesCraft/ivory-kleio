@@ -37,6 +37,41 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "possible identity depends on operand order",
+        "src/revision.rs",
+        "GapKey::Pair(a.min(b), a.max(b))",
+        "GapKey::Pair(a, b)",
+        "stagville",
+    ),
+    Fault(
+        "an earlier insertion can change the chosen conflict",
+        "src/evaluate.rs",
+        "for interpretation in active.iter().filter_map(|id| state.interpretation(id)) {",
+        "for interpretation in state.in_order(active) {",
+        "disputes",
+    ),
+    Fault(
+        "a common premise suffices for a shortened dispute",
+        "src/answer.rs",
+        "if dispute.covered {",
+        "if !dispute.everything().is_disjoint(&found) {",
+        "disputes",
+    ),
+    Fault(
+        "the search ignores every hidden way",
+        "src/answer.rs",
+        "if unresolved {",
+        "if unresolved && false {",
+        "disputes",
+    ),
+    Fault(
+        "one condition covers the entire rule",
+        "src/evaluate.rs",
+        "self.covered && other.covered",
+        "self.covered || other.covered",
+        "disputes",
+    ),
+    Fault(
         "the first claim is always used",
         "src/evaluate.rs",
         "Input::Claim(interpretation.id.clone(), at)",

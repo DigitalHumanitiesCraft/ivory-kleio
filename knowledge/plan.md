@@ -64,7 +64,7 @@ The first native prototype is finished when
 | Growth | M7 One pass | open choices that do not affect each other no longer multiply the work |
 | Growth | M8 Size | measured decision about the next step |
 
-The first native prototype consists of M0 to M6. M0 to M3 passed their recorded checks. A [later review](engine-architecture.md#what-is-known-and-what-may-differ) identified a limit to the evidence for M3. [Engine architecture](engine-architecture.md#checks) defines the checks for M4 and M7.
+The first native prototype consists of M0 to M6. M0 to M3 passed their recorded checks. A [later boundary test](journal.md#2026-12-30-disputes-beyond-the-displayed-grounds) found a case outside the original M3 comparisons. [Engine architecture](engine-architecture.md#checks) defines the checks for M4 and M7.
 
 ### M0 to M3, finished
 
@@ -73,7 +73,7 @@ The first native prototype consists of M0 to M6. M0 to M3 passed their recorded 
 | M0 Test bench | Random collections with all kinds of claims, a second evaluation to compare with, planted faults, measurements that count steps | [Testing](testing.md) names what the second evaluation does not know |
 | M1 Native file | A [log](engine-architecture.md#log) of our own with recovery, `verify` and `export` | none |
 | M2 Indexes | [Searches](engine-architecture.md#indexes) for claims, rules, dates and uses | none |
-| M3 Selection | The [selection](engine-architecture.md#selection) passed the comparisons recorded in the [journal](journal.md#2026-12-27-indexes-and-selection). | Above 32 sets of grounds for one conclusion, the lists of relevant interpretations may differ. The effect on findings is unresolved. No exception has been agreed for this case. M6 examines how much a real question selects. |
+| M3 Selection | The [original comparisons](journal.md#2026-12-27-indexes-and-selection) now have separate [boundary tests](../tests/disputes.rs) for omitted grounds and record order. | The [evidence](engine-architecture.md#what-is-known-and-what-may-differ) covers the tested collections. M6 examines how much a real question selects. |
 
 ### M4 Changes
 
@@ -144,7 +144,9 @@ Exit condition. The measurement and the decision are in the journal.
 |---|---|---|
 | M0 to M3 | completed | 2026-12-27, [recorded checks](journal.md#2026-12-27-indexes-and-selection) and [M3 evidence limit](engine-architecture.md#what-is-known-and-what-may-differ) |
 | M4 | implemented and tested | [Random edits, case catalogue and complete delivery](journal.md#2026-12-30-questions-across-revisions). Selectivity is measured for the specified changes. |
-| M5 to M8 | pending | Proposed on 2026-12-27 |
+| M5 | pending | [Interface choices](agent-interface-specification.md#open-decisions) remain open |
+| M6 | partially tested | [Separate revisions](journal.md#2026-12-30-stagville-revisions) and [remaining checks](../research-artefacts/cases/stagville-currency.md#executable-case). The Q2 refusal and human review remain open. |
+| M7 and M8 | pending | Proposed on 2026-12-27 |
 
 The [native delivery run](journal.md#2026-12-30-native-revision-and-evidence) tested revision by reevaluating a given question. M4 adds selective reuse within a session. The CLI reports cover parts of M5. The harness comparison and human review in M6 remain outstanding.
 

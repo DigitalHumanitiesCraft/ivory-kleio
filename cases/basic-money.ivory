@@ -2,6 +2,9 @@
 # The readings are described in research-artefacts/cases/stagville-currency.md.
 # No person has verified them. Amounts are written in pence, 12 to the shilling
 # and 240 to the pound.
+# Not covered in this file. Q2 reports gaps instead of a formal refusal.
+# Q5 uses a temporary exclusion at the original rate. tests/stagville.rs
+# records each change separately and compares S1 with its written price.
 
 on 2026-12-27
 agent Author machine "LLM agent that wrote the cases"

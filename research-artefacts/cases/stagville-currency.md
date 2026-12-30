@@ -94,15 +94,15 @@ The column amount in Q3 changes as well. The column routes of Q1 and Q4 do not. 
 
 ## Executable case
 
-The [case file](../../cases/basic-money.ivory) uses this draft's proposed readings. It names no expected sets of grounds in the answers. The [checker](../../knowledge/testing.md#prototype-acceptance) therefore leaves those sets untested here. Historical review remains open.
+The [case file](../../cases/basic-money.ivory) uses this draft's proposed readings. It names no expected sets of grounds in the answers. The [separate revision test](../../tests/stagville.rs) specifies grounds and exact values for the principal findings. It uses the two edits in the case file independently on copies of the initial reading. It also exposes the written dollar figure in S1 as a reading of the existing trace. Historical review remains open.
 
 | Question | What the case checks | What remains open |
 |---|---|---|
-| Q1 | Separate totals for descriptions and columns | Check the readings and the grounds for both routes. |
+| Q1 | Separate totals and grounds for descriptions and columns | Check the entries and the written total on the page. |
 | Q2 | The raw sum gives no value and reports incompatible units and possible overlap. Conversion leaves possible overlap. A separate count finds four purchases with `Pairings` and no count without it. | The sum cannot infer the counting unit from an arbitrary relation. It reports gaps instead of the required formal refusal. |
 | Q3 | A calculated equivalent is available. The query for a recorded column amount returns `nothing`. | Only inspection of the image can establish whether the column is blank. |
 | Q4 | Compare the description with each of the two proposed column readings. | Assess the written digit and the proposed correction separately. |
-| Q5 | At the original rate, `without Ditto` temporarily excludes R3. At the changed rate the case compares the S1 routes, then records withdrawal of R3 and asks for the description total. | Compare all affected and unaffected answers for each change separately, including a recorded withdrawal at the original rate. Report the discrepancy with the written dollar figure. |
+| Q5 | The case uses a temporary exclusion at the original rate. The revision test records the withdrawal at that rate and changes the rate in a separate run. It compares the answers, the affected questions and the difference between the calculated and written S1 amounts. | Judge the subtotal, the discrepancy and the grounds for retaining R3 under another rate. The numerical difference leaves the interpretation open. |
 
 The [M6 review](../../knowledge/plan.md#proposed-review-of-the-stagville-page) calls for comparisons across revisions. [M4](../../knowledge/plan.md#m4-changes) concerns the automatic identification of affected answers.
 

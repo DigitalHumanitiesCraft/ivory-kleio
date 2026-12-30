@@ -141,6 +141,39 @@ fn compare_random(seed: u64, rounds: usize) {
 }
 
 #[test]
+fn many_ways_with_aliases_choices_and_mixed_records() {
+    let mut seen = Seen::default();
+    let question = parse_question("whether item marker label").unwrap();
+    for seed in 0..24 {
+        let mut mixed = Mixed::new(seed);
+        mixed.begin();
+        let mut store = stored(&mixed.commits()).unwrap();
+        let mut claims = String::from(
+            "on 2026-12-30\nclaim Base by A assumed because \"alias\"\n  item is alias\n  alias marker label\n",
+        );
+        for i in 0..30 + seed % 6 {
+            claims += &format!(
+                "claim Path{i} by A given Base because \"reading\"\n  item dispute result\n"
+            );
+        }
+        claims += "claim Denial by A assumed because \"opposite\"\n  not alias dispute result\nclaim Z by A given Base because \"last path\"\n  item dispute result\n";
+        if seed % 2 == 0 {
+            claims += "  alias marker label\n";
+        }
+        claims += "claim Other by A assumed because \"another reading\"\n  item marker alternative\nchoice CX by A one of Z, Other because \"compare\"\ncommit \"paths\"\n";
+        for (note, records) in script::parse(&claims).unwrap().commits {
+            store.commit(&note, records).unwrap();
+        }
+        let view = View::new(store.state(), &Perspective::Open);
+        if let Some(diff) = difference(&view, &question, &mut seen) {
+            panic!("seed {seed}\n{diff}");
+        }
+    }
+    assert_eq!(seen.answers, 24);
+    assert!(seen.contradictions > 0 && seen.partly > 0);
+}
+
+#[test]
 fn random_collections_first() {
     compare_random(1, 1000);
 }
