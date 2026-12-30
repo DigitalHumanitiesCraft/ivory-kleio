@@ -23,7 +23,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- Review [occurrence identity](interpretation-result.md#occurrence-identity) across the [whole corpus](plan.md#material-for-model-review). Distinguish the address of an occurrence from disputed identifications of its referent. The formalism and *AI Agency* remain proposals.
+- The [core principle](specification.md#adr-08-occurrence-content-and-reference) is settled. Its [proposed representation](interpretation-result.md#proposed-representation-of-reference) and *AI Agency* remain proposals. The [corpus check](#2026-12-30-reference-revision-check) leaves verification of revision behaviour in the native kernel open.
 - The [human review](plan.md#proposed-review-of-the-stagville-page) is prepared for M6. When work begins, mark the [Q2 and Q5 limits](../research-artefacts/cases/stagville-currency.md#executable-case) in the case file.
 - The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - Complete the [inventory](../research-artefacts/corpus.csv) for works cited only in the [December review](../research-artefacts/reading-notes/initial-source-record.md#model-review). Check the 2020 Appendix II formulae against images and read the separate 1993 tutorial.
@@ -42,6 +42,29 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [core model](core-model.md) and cases still await scholarly review.
 
 ## Entries
+
+### 2026-12-30 Reference revision check
+
+The editor checked both [complete exports](#2026-12-30-regesta-and-register) in memory. Both input hashes matched the edition profile. A source address combined the file hash with the logical CSV record number, header counted as 1. The check compared addresses and every parsed field with a separate read of the CSVs, and checked row positions and identifiers against the edition's generated regesta and occurrences. This tests one fixed delivery.
+
+Exact citation matching produced 37,778 candidate pairs. Every register row had at least one candidate. Of the 3,582 regesta, 37 had no incoming candidate. All remained in the comparison. The following views simulated changes to candidate availability without asserting any historical identification.
+
+| Candidate pairs retained | Pairs | Register rows without a candidate |
+|---|---:|---:|
+| All | 37,778 | 0 |
+| Exclude UID 134544 for the ambiguous citation | 37,766 | 0 |
+| Exclude UID 134545 instead | 37,766 | 0 |
+| Exclude both | 37,754 | 12 |
+| Exclude all pairs across the delivery | 0 | 37,766 |
+| Restore the original set | 37,778 | 0 |
+
+All 41,348 source addresses and their field values survived every comparison. The two single exclusions left different targets for exactly the same 12 rows, while every other row retained its candidates. Restoring the initial set reproduced every candidate list. Counting distinct field tuples would lose six register occurrences. Recovering occurrences through surviving links alone would lose all register rows in the empty view.
+
+The test checks the separation of source positions and candidate links. It establishes neither which regest a row denotes nor how the native kernel stores grounds, rejections or historical revisions. No database import or historical adjudication took place.
+
+### 2026-12-30 Occurrence content and reference
+
+The owner accepted the proposal through Mission Control. [ADR-08](specification.md#adr-08-occurrence-content-and-reference) distinguishes occurrence, content and reference. Identifications are grounded, revisable interpretations. Even the rejection of every identification preserves the occurrence and its provenance. [ADR-07](specification.md#adr-07-occurrences-and-new-content) continues to govern comparison of content.
 
 ### 2026-12-30 Regesta and register
 

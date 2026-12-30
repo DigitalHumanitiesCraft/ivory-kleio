@@ -29,7 +29,7 @@ Ivory KLEIO develops an embedded database management system in Rust. Its central
 
 Historical information derives directly or indirectly from a historical source. An AI transcription can qualify before anyone reviews it. The [source criterion](specification.md#adr-06-source-derivation-defines-historical-information) extends the [dissertation account](interpretation-result.md#earlier-definition) of critical human interpretation. Context, competing perspectives and uncertainty matter when assessing a reading. Evidence can rule one out without uniquely determining another.
 
-Each occurrence retains its own provenance. [New content depends on the question](specification.md#adr-07-occurrences-and-new-content). Two researchers may read the same mark as the same letter. The second reading adds evidence of agreement while leaving the recorded wording unchanged.
+Each occurrence retains its own provenance. [New content depends on the question](specification.md#adr-07-occurrences-and-new-content). Two researchers may read the same mark as the same letter. The second reading adds evidence of agreement while leaving the recorded wording unchanged. [What a passage refers to](specification.md#adr-08-occurrence-content-and-reference) remains open to revision. Even if every proposed identification fails, the passage remains identifiable.
 
 The first product runs locally on a database file. The kernel executes its own operations directly, without SQL or SPARQL at any stage. Comparisons with other systems are separate experiments. An agent may propose readings and translate a question into inspectable notation. The kernel computes the answer under explicit assumptions. Researchers decide which interpretations to adopt.
 

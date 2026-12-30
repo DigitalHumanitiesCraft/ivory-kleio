@@ -19,7 +19,7 @@ related: [project, requirements-integration, core-model, research-methodology]
 
 # Historical information as an interpretation result
 
-The owner settled the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information) and the [distinction between occurrences and content](specification.md#adr-07-occurrences-and-new-content) on 2026-12-30. The formalisation below is a proposal. The [core model](core-model.md) describes the running program.
+The [source criterion](specification.md#adr-06-source-derivation-defines-historical-information), [question-relative novelty](specification.md#adr-07-occurrences-and-new-content) and [distinction between occurrence, content and reference](specification.md#adr-08-occurrence-content-and-reference) are settled. The formalisation below is a proposal. The [core model](core-model.md#present-prototype) distinguishes agreed behaviour from the running program.
 
 ## Definition and evidence
 
@@ -174,4 +174,12 @@ Every pair of exactly repeated register rows in this delivery points to the same
 | Which regest does the row refer to? | Both candidates remain. Two rows and two targets do not imply a one-to-one assignment. |
 | How many independent historical attestations exist? | The export alone cannot settle this. Repetition may arise in transmission, editorial work or export. |
 
-**Proposal for the [core model](core-model.md#what-can-be-disputed-independently).** Give an occurrence an address in a particular representation. Give each proposed identification its own grounds. A revised identification leaves the occurrence available for other readings. If the same file is read twice, both processing acts can be recorded without duplicating its source rows. An address in a different version needs a documented correspondence before it can stand for the earlier address.
+### Proposed representation of reference
+
+Apply [ADR-08](specification.md#adr-08-occurrence-content-and-reference) to a fixed source version. Let Ω = Bₒ ⊔ U, where Bₒ ⊆ B addresses the source occurrences distinguished for this inquiry and U contains recorded result occurrences. Include Ω in the comparison domain V. Let Tᵣ be the possible targets. An identification i ∈ U expresses a typed claim refers(o,t) with o ∈ Ω and t ∈ Tᵣ. Separate claims about the same target can have different grounds and histories.
+
+For a revision and view v, let Iᵥ be the identifications that hold there. Then Targetsᵥ(o) = {t ∈ Tᵣ | ∃ i ∈ Iᵥ, content(i) = refers(o,t)}. Keep the claims and their grounds alongside this projection. An empty set alone cannot distinguish an unexamined citation from one whose proposed identifications were all rejected.
+
+The identity of o is independent of Targetsᵥ(o). In the [whole corpus check](journal.md#2026-12-30-reference-revision-check), a question about the citation reads the exported string even after all links are set aside. A question about which regest it denotes requires interpretation. A match of strings supplies a candidate. It cannot settle that interpretation on its own.
+
+Reading the same file twice can yield two processing acts while preserving the original row addresses. Relating addresses across versions requires separate evidence.

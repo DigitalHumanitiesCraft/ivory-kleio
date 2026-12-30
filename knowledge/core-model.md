@@ -29,9 +29,19 @@ Events with several participants, corrections inside a text, disputed identity i
 
 Under the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information), a transcription can itself be historical information and serve as input to another reading. [Each occurrence retains its provenance](specification.md#adr-07-occurrences-and-new-content). Whether a second reading adds content depends on the question.
 
-The [record definitions](../src/record.rs) give a trace a source, locator, kind and content. Two interpretations can cite that trace under separate identifiers with their own agents and grounds. A trace has no separate field for the act that produced its wording. Each interpretation groups claims that stand or fall together.
+### Agreed principle
 
-The [register comparison](interpretation-result.md#occurrence-identity) raises the next question. Can an occurrence remain identifiable when every proposed link to a regest is withdrawn? The following mapping is a proposal for joint review based on the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).
+Under [ADR-08](specification.md#adr-08-occurrence-content-and-reference), the identity of an occurrence survives the rejection of every proposed referent. Keep the occurrence, what it expresses and the grounds for each identification distinguishable. Equal content alone cannot merge occurrences. Several proposed targets cannot multiply the underlying occurrence.
+
+The [register comparison](interpretation-result.md#occurrence-identity) illustrates the test. Start with a citation that matches two regesta. Reject one identification, then the other. The same row, its wording and its provenance must remain accessible at each revision. A surviving candidate still needs its own grounds. With both rejected, report no established target in that view. Preserve the earlier proposals and their rejection for inspection. Absence of an accepted identification leaves the existence of a referent open.
+
+### Present prototype
+
+The [record definitions](../src/record.rs) give a trace a source, locator, kind and content. Two interpretations can cite that trace under separate identifiers with their own agents and grounds. A trace has no separate field for the act that produced its wording. Each interpretation groups claims that stand or fall together. The [corpus check](journal.md#2026-12-30-reference-revision-check) exercised a separate representation in memory. It leaves end-to-end verification in the native kernel open.
+
+### Proposed mapping
+
+The following mapping applies the principle to the [source readings](../research-artefacts/reading-notes/initial-source-record.md#model-review).
 
 1. Locate a region in a particular representation of a source. The location should survive a change of transcription.
 2. Attribute the reading of the marks to an agent. The same region can support competing transcriptions. A transcription becomes evidence for a further interpretation.

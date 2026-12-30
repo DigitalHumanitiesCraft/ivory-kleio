@@ -290,6 +290,18 @@ Two independent transcriptions that agree on a word remain separately identifiab
 
 The [proposed comparison](interpretation-result.md#comparing-contents) makes the question and the basis of comparison explicit. This decision leaves the choice of representation and comparison procedure open.
 
+### ADR-08 Occurrence, content and reference
+
+The owner [confirmed on 2026-12-30](journal.md#2026-12-30-occurrence-content-and-reference) that the core model distinguishes three things.
+
+- An **occurrence** is an identifiable instance in a source representation or a result of a particular act. Each keeps its own provenance.
+- **Content** is what the occurrence expresses. The question determines which distinctions matter when comparing contents under [ADR-07](#adr-07-occurrences-and-new-content).
+- **Reference** is a grounded, revisable interpretation of what the occurrence refers to. Each proposed identification can be examined on its grounds.
+
+Rejecting every identification leaves the occurrence identifiable. A register row still gives a citation even when the target of that citation is unresolved. A question about the wording can still have an answer. A question about a particular target needs a surviving warrant.
+
+The [core model](core-model.md#what-can-be-disputed-independently) specifies the expected behaviour. The [formal representation](interpretation-result.md#occurrence-identity) remains a proposal.
+
 ## Ownership of subjects
 
 Requirement candidates become a domain baseline through the source-analysis and review procedure in [Research methodology](research-methodology.md). Implementation evidence alone does not adopt a general historical model. The bounded temporal experiment is authorized as an executable research hypothesis.

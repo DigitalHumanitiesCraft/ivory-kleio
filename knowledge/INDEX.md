@@ -20,7 +20,7 @@ related: [project, research-methodology, requirements-integration, interpretatio
 
 # Index
 
-Ivory KLEIO is a native database management system for historical information. Start with the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information) and the [decision on occurrences and content](specification.md#adr-07-occurrences-and-new-content). Compare the [proposed representation](interpretation-result.md#a-finite-representation) with what the [prototype represents](core-model.md#what-can-be-disputed-independently).
+Ivory KLEIO is a native database management system for historical information. Start with the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information), [provenance and new content](specification.md#adr-07-occurrences-and-new-content) and [occurrence, content and reference](specification.md#adr-08-occurrence-content-and-reference). Compare the [proposed representation](interpretation-result.md#a-finite-representation) with what the [prototype represents](core-model.md#present-prototype).
 
 ## Core knowledge
 
