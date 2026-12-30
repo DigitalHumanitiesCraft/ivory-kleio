@@ -33,7 +33,7 @@ commit "Readings""#
         .unwrap()
     };
     let result = ask(false);
-    assert_eq!(result["version"], 2);
+    assert_eq!(result["version"], 3);
     assert_eq!(result["outcomes"], ask(true)["outcomes"]);
     reproduce(&store, &result).unwrap();
     let mut changed = result.clone();
@@ -145,7 +145,8 @@ claim Separate by A assumed because "Two payments"
     assert_eq!(finding["grounds"], json!([["List", "Separate"]]));
     assert_eq!(
         finding["witnesses"],
-        json!([{"claims":[["List",0],["List",1],["List",2],["List",3],["Separate",0]],"reported":[]}])
+        json!([{"claims":[["List",0],["List",1],["List",2],["List",3],["Separate",0]],"reported":[],
+        "calculations":[{"at":"question","operation":"sum","items":["a","b"],"operands":["3","5"],"result":"8"}]}])
     );
 }
 
@@ -267,7 +268,13 @@ fn a_rule_cycle_does_not_replace_an_existing_derivation() {
   a seed b
   a left b if a right b
   a left b if a seed b
-  a right b if a left b"#;
+  a right b if a left b
+  a tail b if a right b"#;
+    let left = report(text, "whether a left b");
+    assert_eq!(
+        left["outcomes"][0]["findings"][0]["witnesses"][0]["claims"],
+        json!([["Path", 0], ["Path", 2]])
+    );
     let result = report(text, "whether a right b");
     assert_eq!(
         result["outcomes"][0]["findings"][0]["witnesses"][0]["claims"],

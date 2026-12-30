@@ -116,7 +116,9 @@ impl Extent {
         let mut joined: Vec<Interval> = Vec::new();
         for next in self.0 {
             match joined.last_mut() {
-                Some(last) if matches!((last.high, next.low), (Some(a), Some(b)) if b.checked_sub(&a).is_some_and(|gap| gap <= Number::from_integer(1))) =>
+                Some(last)
+                    if matches!((last.high, next.low), (Some(a), Some(b))
+                    if a.is_integer() && b.is_integer() && b.checked_sub(&a) == Some(Number::from_integer(1))) =>
                 {
                     last.high = next.high;
                 }

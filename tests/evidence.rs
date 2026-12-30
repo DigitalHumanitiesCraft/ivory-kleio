@@ -277,7 +277,8 @@ claim Convert by A given Reading because "calculate"
     assert_eq!(f["grounds"], json!([["Convert", "Reading"]]));
     assert_eq!(
         f["witnesses"],
-        json!([{"claims":[["Convert",1],["Reading",0]],"reported":[]}])
+        json!([{"claims":[["Convert",1],["Reading",0]],"reported":[],
+        "calculations":[{"at":["Convert",1],"operation":"multiply","operands":["3","12"],"result":"36"}]}])
     );
 }
 

@@ -5,7 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::evaluate::{
-    CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, SumCauses, Support, opposite,
+    CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, SumCauses, Support, WitnessOrder,
+    opposite,
 };
 use crate::extent::Holds;
 use crate::index::{self, Pattern};
@@ -171,15 +172,13 @@ impl From<Endless> for Refusal {
 
 /// Looks up what can affect the answer and evaluates only that.
 pub fn ask(view: &View, question: &Question) -> Result<Answer, Refusal> {
-    check(view, question)?;
-    answer(view, question, &Selection::of(view, question))
+    ask_in(view, question, false, WitnessOrder::First)
 }
 
 /// Evaluates the whole collection. The answer has to be the same as that of [`ask`],
 /// which is how the selection is tested.
 pub fn ask_everything(view: &View, question: &Question) -> Result<Answer, Refusal> {
-    check(view, question)?;
-    answer(view, question, &Selection::everything(view))
+    ask_in(view, question, true, WitnessOrder::First)
 }
 
 pub(crate) fn check(view: &View, question: &Question) -> Result<(), Refusal> {
@@ -202,9 +201,27 @@ pub(crate) fn check(view: &View, question: &Question) -> Result<(), Refusal> {
     check_names(state, &question.probes())
 }
 
-fn answer(view: &View, question: &Question, selection: &Selection) -> Result<Answer, Refusal> {
-    let reach = reach(view.state(), selection, question)?;
-    exact(view, question, selection, reach, &mut BTreeMap::new())
+pub(crate) fn ask_in(
+    view: &View,
+    question: &Question,
+    whole: bool,
+    order: WitnessOrder,
+) -> Result<Answer, Refusal> {
+    check(view, question)?;
+    let selection = if whole {
+        Selection::everything(view)
+    } else {
+        Selection::of(view, question)
+    };
+    let reach = reach(view.state(), &selection, question)?;
+    exact(
+        view,
+        question,
+        &selection,
+        reach,
+        &mut BTreeMap::new(),
+        order,
+    )
 }
 
 /// Gap suppression is the one lookup outside the selected interpretations.
@@ -259,6 +276,7 @@ pub(crate) fn exact(
     selection: &Selection,
     reach: Reach,
     calendars: &mut BTreeMap<Id, bool>,
+    order: WitnessOrder,
 ) -> Result<Answer, Refusal> {
     #[cfg(test)]
     EVALUATIONS.set(EVALUATIONS.get() + 1);
@@ -287,7 +305,14 @@ pub(crate) fn exact(
             continue;
         };
         effort.combinations += 1;
-        match evaluate(state, &active, selection, question, &mut effort.steps)? {
+        match evaluate(
+            state,
+            &active,
+            selection,
+            question,
+            &mut effort.steps,
+            order,
+        )? {
             Ok(mut part) => {
                 // What was left out as irrelevant is no gap.
                 part.1
@@ -328,10 +353,11 @@ fn evaluate(
     selection: &Selection,
     question: &Question,
     steps: &mut usize,
+    order: WitnessOrder,
 ) -> Result<Result<Part, Support>, Refusal> {
     let mut gaps = BTreeSet::new();
     let reported = selection.reported.as_ref();
-    let model = Evaluator::new(state, active, reported, true)?.derive(&mut gaps)?;
+    let model = Evaluator::new(state, active, reported, true)?.derive_in(&mut gaps, order)?;
     if let Some(conflict) = model.conflicts.first() {
         *steps += model.effort();
         return Ok(Err(conflict.clone()));

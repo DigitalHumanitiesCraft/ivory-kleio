@@ -37,6 +37,55 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "the calculated filter of a proven zero is lost",
+        "src/evaluate.rs",
+        ".map(|reasons| reasons.and(&filter.reasons))",
+        "",
+        "calculations",
+    ),
+    Fault(
+        "a shift by whole years discards a fraction of a day",
+        "src/evaluate.rs",
+        ".checked_add(&day.fract())",
+        ".checked_add(&Number::zero())",
+        "calculations",
+    ),
+    Fault(
+        "an old cycle uses the current choice of witness",
+        "src/evidence.rs",
+        "WitnessOrder::Version2",
+        "WitnessOrder::First",
+        "calculations",
+    ),
+    Fault(
+        "a later cycle replaces a direct witness",
+        "src/evaluate.rs",
+        "derived[at].reasons.or(&fact.reasons)",
+        "fact.reasons.or(&derived[at].reasons)",
+        "witnesses",
+    ),
+    Fault(
+        "comparison evidence uses the other bound",
+        "src/evaluate.rs",
+        "Calculation::Compare(comparison, known.0, known.1, holds)",
+        "Calculation::Compare(comparison, known.1, known.0, holds)",
+        "calculations",
+    ),
+    Fault(
+        "a calculation loses its second operand",
+        "src/evaluate.rs",
+        "operands.push(second);",
+        "",
+        "calculations",
+    ),
+    Fault(
+        "selection skips calculated rules",
+        "src/select/lookup.rs",
+        "self.ask_rule(place, row, accepts);",
+        "if !matches!(rule.value, Expression::Apply(..)) { self.ask_rule(place, row, accepts); }",
+        "calculations",
+    ),
+    Fault(
         "only the latest commit identifies the history",
         "src/session.rs",
         "log::checksum(script::write(commits).as_bytes())",

@@ -99,7 +99,14 @@ impl Inputs {
         reach: answer::Reach,
     ) -> Result<Answer, Refusal> {
         self.choices = reach.choices.clone();
-        answer::exact(view, question, &self.selection, reach, &mut self.calendars)
+        answer::exact(
+            view,
+            question,
+            &self.selection,
+            reach,
+            &mut self.calendars,
+            crate::evaluate::WitnessOrder::First,
+        )
     }
 
     fn same_reports(&self, next: &Self, records: &[Record]) -> bool {

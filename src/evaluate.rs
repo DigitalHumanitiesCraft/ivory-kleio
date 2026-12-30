@@ -11,7 +11,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use num_traits::Zero;
+use num_traits::{CheckedAdd, Zero};
 
 use crate::calendar::{Calendar, FIRST_DAY, LAST_DAY, NewYear};
 use crate::extent::{Comparison, Extent, Holds, Interval, Number};
@@ -55,12 +55,42 @@ pub(crate) enum Input {
     Reported(Id),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Calculation {
+    Apply(Function, Vec<Value>, Value),
+    InUnit(Value, Id, Value),
+    Compare(Comparison, Value, Value, Holds),
+    Sum(Vec<(Id, Value)>, Value),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Step {
+    pub rule: Option<(Id, usize)>,
+    pub calculation: Calculation,
+}
+
+// A value can be used both to select an item and to add it. Retain the
+// distinct computations of the witness in first-use order.
+fn include(steps: &mut Vec<Arc<Step>>, added: &[Arc<Step>]) {
+    if steps.is_empty() {
+        steps.extend_from_slice(added);
+        return;
+    }
+    for step in added {
+        if !steps.contains(step) {
+            steps.push(step.clone());
+        }
+    }
+}
+
 /// One successful way to use the displayed grounds. Additional inputs can
 /// limit the context or certainty without supplying the value itself.
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Witness {
     pub inputs: BTreeSet<Input>,
     pub qualified_by: BTreeSet<Input>,
+    pub calculations: Vec<Arc<Step>>,
+    pub qualifications: Vec<Arc<Step>>,
 }
 
 /// Separate ways to one fact. None contains another.
@@ -107,6 +137,8 @@ impl Reasons {
         for w in Arc::make_mut(&mut self.witnesses) {
             w.qualified_by.extend(source.inputs.iter().cloned());
             w.qualified_by.extend(source.qualified_by.iter().cloned());
+            include(&mut w.qualifications, &source.calculations);
+            include(&mut w.qualifications, &source.qualifications);
         }
     }
 
@@ -185,6 +217,8 @@ impl Reasons {
             let mut witness = left.clone();
             if let Some(right) = right {
                 witness.inputs.extend(right.inputs.iter().cloned());
+                include(&mut witness.calculations, &right.calculations);
+                include(&mut witness.qualifications, &right.qualifications);
                 witness
                     .qualified_by
                     .extend(right.qualified_by.iter().cloned());
@@ -230,6 +264,7 @@ impl Fact {
 /// One way to meet all conditions.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Row {
+    rule: Option<(Id, usize)>,
     pub values: BTreeMap<String, Value>,
     /// Contexts to which the statements used are limited.
     pub within: BTreeSet<Id>,
@@ -288,6 +323,12 @@ pub enum Endless {
     Rules,
     /// A rule counts something that depends on its own result.
     Count,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum WitnessOrder {
+    First,
+    Version2,
 }
 
 pub struct Evaluator<'a> {
@@ -499,6 +540,14 @@ impl<'a> Evaluator<'a> {
     }
 
     pub fn derive(&self, gaps: &mut BTreeSet<Gap>) -> Result<Model<'a>, Endless> {
+        self.derive_in(gaps, WitnessOrder::First)
+    }
+
+    pub(crate) fn derive_in(
+        &self,
+        gaps: &mut BTreeSet<Gap>,
+        order: WitnessOrder,
+    ) -> Result<Model<'a>, Endless> {
         // Gaps of an unfinished round can close in a later one, so only those of the
         // last round count.
         let mut unread = BTreeSet::new();
@@ -519,7 +568,10 @@ impl<'a> Evaluator<'a> {
                     if let Ok(at) = derived.binary_search_by(|before| before.key().cmp(&fact.key()))
                         && derived[at].holds == fact.holds
                     {
-                        fact.reasons = fact.reasons.or(&derived[at].reasons);
+                        fact.reasons = match order {
+                            WitnessOrder::First => derived[at].reasons.or(&fact.reasons),
+                            WitnessOrder::Version2 => fact.reasons.or(&derived[at].reasons),
+                        };
                     }
                 }
                 steps += model.steps.get();
@@ -565,6 +617,10 @@ impl<'a> Evaluator<'a> {
                 continue;
             }
             let start = Row {
+                rule: match reasons.witnesses[0].inputs.first() {
+                    Some(Input::Claim(id, at)) => Some((id.clone(), *at)),
+                    _ => None,
+                },
                 values: BTreeMap::new(),
                 within: rule.within.clone(),
                 holds: Holds::Yes,
@@ -575,7 +631,7 @@ impl<'a> Evaluator<'a> {
                 let conclusion = model.settle(&rule.value, &mut row);
                 let (Some(Value::Thing(subject)), Some(value)) = (
                     model.term(&rule.subject, &row),
-                    model.compute(&conclusion, &row, gaps),
+                    model.computed(&conclusion, &mut row, gaps),
                 ) else {
                     continue;
                 };
@@ -1138,8 +1194,10 @@ impl Model<'_> {
                     next.extend(self.compare(left, *comparison, right, row, keep_failed, gaps));
                 }
                 Condition::Named(name, value) => {
-                    if let Some(value) = self.compute(value, row, gaps) {
-                        next.push(row.with(name, value));
+                    let mut row = row.clone();
+                    if let Some(value) = self.computed(value, &mut row, gaps) {
+                        row.values.insert(name.clone(), value);
+                        next.push(row);
                     }
                 }
                 Condition::Count {
@@ -1219,6 +1277,7 @@ impl Model<'_> {
         let Some(shown) = rows.first().map(|row| row.shown.clone()) else {
             return rows;
         };
+        let rule = rows[0].rule.clone();
         let mut found: BTreeMap<Key, (Holds, Reasons)> = BTreeMap::new();
         for row in rows {
             found
@@ -1238,6 +1297,7 @@ impl Model<'_> {
         found
             .into_iter()
             .map(|((values, within), (holds, reasons))| Row {
+                rule: rule.clone(),
                 values,
                 within,
                 holds,
@@ -1454,9 +1514,11 @@ impl Model<'_> {
             return;
         };
         let subject = self.term(subject, row);
-        let (Some(Value::Thing(id)), Some(wanted)) =
-            (&subject, self.compute(value, row, &mut BTreeSet::new()))
-        else {
+        let mut candidate = row.clone();
+        let (Some(Value::Thing(id)), Some(wanted)) = (
+            &subject,
+            self.computed(value, &mut candidate, &mut BTreeSet::new()),
+        ) else {
             return;
         };
         for fact in self.about(property, false, subject.as_ref()) {
@@ -1476,7 +1538,7 @@ impl Model<'_> {
             {
                 continue;
             }
-            let mut row = row.clone();
+            let mut row = candidate.clone();
             if within.is_none() {
                 if let Some(reasons) = self.never_together(&row.within, &fact.within) {
                     if self.exact {
@@ -1596,8 +1658,11 @@ impl Model<'_> {
                 (_, reasons) => (!self.exact).then_some(reasons),
             },
         };
-        let mut ignored = BTreeSet::new();
-        let wanted = self.compute(value, row, &mut ignored);
+        // A complete list can establish a denial or a zero count. Attach
+        // the calculated filter to that proof only if a list covers it.
+        let mut filter = row.clone();
+        filter.reasons = Reasons::one(Support::new());
+        let wanted = self.computed(value, &mut filter, &mut BTreeSet::new());
         let claims = self.complete.iter().filter_map(|complete| {
             if complete.property != property {
                 return None;
@@ -1619,7 +1684,9 @@ impl Model<'_> {
             let same = subject.into_iter().chain(value).chain(both);
             Some(same.fold(complete.reasons.clone(), |all, one| all.and(&one)))
         });
-        claims.reduce(|a, b| a.or(&b))
+        claims
+            .reduce(|a, b| a.or(&b))
+            .map(|reasons| reasons.and(&filter.reasons))
     }
 
     /// Notes why a date as written cannot be used. Returns whether it is one.
@@ -1784,7 +1851,8 @@ impl Model<'_> {
                 _ => None,
             },
             Expression::Apply(..) => {
-                let computed = self.compute(expression, &row, gaps)?;
+                let mut row = row;
+                let computed = self.computed(expression, &mut row, gaps)?;
                 self.unify(&Term::Fixed(computed), value, row, gaps)
             }
         }
@@ -1798,16 +1866,45 @@ impl Model<'_> {
         Some(if self.exact { value } else { coarse(value) })
     }
 
+    // Probes for missing values never become evidence of a derivation.
     fn compute(
         &self,
         expression: &Expression,
         row: &Row,
         gaps: &mut BTreeSet<Gap>,
     ) -> Option<Value> {
+        self.expression_value(expression, row, gaps, &mut |_| {})
+    }
+
+    fn computed(
+        &self,
+        expression: &Expression,
+        row: &mut Row,
+        gaps: &mut BTreeSet<Gap>,
+    ) -> Option<Value> {
+        if !self.exact || matches!(expression, Expression::Term(_)) {
+            return self.compute(expression, row, gaps);
+        }
+        let mut calculations = Vec::new();
+        let value =
+            self.expression_value(expression, row, gaps, &mut |step| calculations.push(step))?;
+        for calculation in calculations {
+            row.record(calculation);
+        }
+        Some(value)
+    }
+
+    fn expression_value(
+        &self,
+        expression: &Expression,
+        row: &Row,
+        gaps: &mut BTreeSet<Gap>,
+        record: &mut impl FnMut(Calculation),
+    ) -> Option<Value> {
         match expression {
             Expression::Term(term) => self.term(term, row),
             Expression::InUnit(number, unit) => {
-                let value = self.compute(number, row, gaps)?;
+                let value = self.expression_value(number, row, gaps, record)?;
                 // A unit bound to an unknown value is itself unknown.
                 let unit = self.term(unit, row);
                 match (value, unit) {
@@ -1817,10 +1914,18 @@ impl Model<'_> {
                         Some(Value::Unknown)
                     }
                     (Value::Quantity { number, unit: None }, Some(Value::Thing(unit))) => {
-                        Some(Value::Quantity {
-                            number,
-                            unit: Some(unit),
-                        })
+                        let result = Value::Quantity {
+                            number: number.clone(),
+                            unit: Some(unit.clone()),
+                        };
+                        if self.exact {
+                            record(Calculation::InUnit(
+                                Value::Quantity { number, unit: None },
+                                unit,
+                                result.clone(),
+                            ));
+                        }
+                        Some(result)
                     }
                     (_, Some(_)) if !self.exact => Some(Value::Unknown),
                     (value, unit) => {
@@ -1830,18 +1935,22 @@ impl Model<'_> {
                 }
             }
             Expression::Apply(function, arguments) => {
-                let first = self.compute(&arguments[0], row, gaps)?;
+                let first = self.expression_value(&arguments[0], row, gaps, record)?;
                 let second = match arguments.get(1) {
-                    Some(argument) => self.compute(argument, row, gaps)?,
+                    Some(argument) => self.expression_value(argument, row, gaps, record)?,
                     None => first.clone(),
                 };
                 if !self.exact {
                     return Some(Value::Unknown);
                 }
                 let result = calculate(*function, &first, &second);
-                if result.is_none()
-                    && !(self.note_undated(&first, gaps) | self.note_undated(&second, gaps))
-                {
+                if let Some(value) = &result {
+                    let mut operands = vec![first];
+                    if arguments.len() == 2 {
+                        operands.push(second);
+                    }
+                    record(Calculation::Apply(*function, operands, value.clone()));
+                } else if !(self.note_undated(&first, gaps) | self.note_undated(&second, gaps)) {
                     gaps.insert(Gap::Incalculable(first, second));
                 }
                 result
@@ -1858,8 +1967,9 @@ impl Model<'_> {
         keep_failed: bool,
         gaps: &mut BTreeSet<Gap>,
     ) -> Option<Row> {
-        let mut a = self.compute(left, row, gaps)?;
-        let mut b = self.compute(right, row, gaps)?;
+        let mut row = row.clone();
+        let mut a = self.computed(left, &mut row, gaps)?;
+        let mut b = self.computed(right, &mut row, gaps)?;
         if !self.exact {
             // Amounts in different units leave a gap, which has to be reported.
             for value in [&mut a, &mut b] {
@@ -1877,7 +1987,6 @@ impl Model<'_> {
             return None;
         }
         let known = (a.clone(), b.clone());
-        let mut row = row.clone();
         let holds = if let (Value::Thing(a), Value::Thing(b)) = (&a, &b)
             && matches!(comparison, Comparison::Equal | Comparison::Different)
         {
@@ -1937,6 +2046,9 @@ impl Model<'_> {
                     row.values.insert(name.clone(), narrowed);
                 }
             }
+        }
+        if self.exact && known.0.is_range() && known.1.is_range() {
+            row.record(Calculation::Compare(comparison, known.0, known.1, holds));
         }
         (keep_failed || holds != Holds::No).then_some(row)
     }
@@ -2139,6 +2251,7 @@ impl Model<'_> {
         let mut missing = BTreeSet::new();
         let mut incompatible_units = BTreeSet::new();
         let mut operands = BTreeMap::new();
+        let mut amounts = Vec::new();
         for id in items {
             let name = "\0amount".to_string();
             let wanted = Condition::Stated {
@@ -2171,6 +2284,7 @@ impl Model<'_> {
                 }
             };
             let value = &found.values[&name];
+            amounts.push((id.clone(), value.clone()));
             if check.is_some()
                 && let Value::Quantity { unit, .. } = value
             {
@@ -2231,7 +2345,10 @@ impl Model<'_> {
             gaps.insert(Gap::Incomplete { sum, missing });
             return None;
         }
-        sum.map(|sum| out.with(result, sum))
+        sum.map(|sum| {
+            out.record(Calculation::Sum(amounts, sum.clone()));
+            out.with(result, sum)
+        })
     }
 
     fn check_targets(
@@ -2355,12 +2472,23 @@ impl Model<'_> {
 }
 
 impl Row {
+    fn record(&mut self, calculation: Calculation) {
+        let step = Arc::new(Step {
+            rule: self.rule.clone(),
+            calculation,
+        });
+        for w in Arc::make_mut(&mut self.reasons.witnesses) {
+            include(&mut w.calculations, std::slice::from_ref(&step));
+        }
+    }
+
     pub fn showing(variables: &[String]) -> Self {
         Self {
             values: BTreeMap::new(),
             within: BTreeSet::new(),
             holds: Holds::Yes,
             reasons: Reasons::one(Support::new()),
+            rule: None,
             shown: Arc::new(variables.iter().cloned().collect()),
         }
     }
@@ -2636,9 +2764,12 @@ fn range(function: Function, a: &Extent, b: &Extent) -> Option<Extent> {
 
 fn shift_years(days: &Extent, years: &Extent, shown: Calendar) -> Option<Extent> {
     let end = |day: Option<Number>, by: Option<Number>| match (day, by) {
-        (Some(day), Some(by)) if by.is_integer() => shown
-            .shift_years(day.to_integer(), by.to_integer())
-            .map(|day| Some(Number::from_integer(day))),
+        (Some(day), Some(by)) if by.is_integer() => {
+            let shifted = shown.shift_years(day.to_integer(), by.to_integer())?;
+            Number::from_integer(shifted)
+                .checked_add(&day.fract())
+                .map(Some)
+        }
         (Some(_), Some(_)) => None,
         _ => Some(None),
     };

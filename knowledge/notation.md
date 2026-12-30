@@ -60,16 +60,19 @@ The comparison reports a change of causes under their respective combinations in
 
 ### Follow a derivation
 
-Version 2 of the answer report pairs each `grounds[i]` with `witnesses[i]`. The latter records one derivation for that set of grounds. Open the corresponding branch in `by_combination` to check a particular reading.
+Since version 2 the answer report pairs each `grounds[i]` with `witnesses[i]`. The latter records one derivation for that set of grounds. When several readings give the same finding, open the corresponding branch in `by_combination` to check a particular reading.
 
 1. Follow each pair `[id, n]` in `claims` to `interpretations[id].claims[n]`. Positions start at zero. The claim text gives the statement, rule or constraint used. A rule lists the operations written in its conditions and conclusion. The question has its own list of operations.
 2. Follow `interpretations[id].agent` to the author. A premise can explain why a reading is available without any of its own claims being evaluated for this result. Follow `premises` and `traces` separately.
 3. Read `reported` as IDs of statements used as reported content. The witness of a derivation is a record of the computation. It gives no assurance that anyone witnessed the historical event.
 4. If present, `qualified_by` identifies additional inputs that limit the scope of a value or the certainty of a denial. One statement can supply a value and also weaken a denial in another condition.
+5. In version 3, read `calculations` on the witness and separately under `qualified_by` where present. Each entry gives `at` as `question` or a claim position, the `operation`, its `operands` and the `result`. For a sum, `items[i]` identifies the entry supplying `operands[i]`. A comparison shows the bounds before it narrows them. A computed date can include a fraction such as `1700-01-01 + 0.5 [day]`.
+
+In the [rye case](../cases/quantities-5-rye.ivory), ask how much can be converted. At the first revision the conversion uses a ratio of 4/5. The program writes it as `0.8`. The two purchases supply 40 and 48 Arnsee scheffel. The later reading divides 4/5 by 9/10, so the second purchase supplies 160/3 and the total becomes 280/3. Both membership and addition use this conversion. The witness lists each distinct calculation once. Asking for all purchases leaves a gap for the third purchase. The subtotal in that gap has no calculation witness of its own.
 
 In the workshop example below, the first answer uses claims 0 and 1 of `Calendar`, claim 0 of `DeathAfter1705` and claim 0 of `Workshop`. After the edit, `Death1702` supplies the death date. A rule that was merely considered can still appear in the search context. The witness does not enumerate every proof, intermediate value or evaluation step.
 
-In a revision comparison, `changes.witnesses` compares the assignment of these witnesses to findings and combinations. It can change while the interpretation IDs remain the same. Reproduction checks every original field of a version 1 answer against a fresh answer with the new witness fields omitted. It does not infer a historical record of execution for the older report.
+In a revision comparison, `changes.witnesses` compares the assignment of these witnesses to findings and combinations. It can change while the interpretation IDs remain the same. Reproduction checks every original field. Version 1 predates witnesses. Version 2 uses its original choice of claim positions across rule rounds and omits calculations. Version 3 keeps the first witness for unchanged grounds. A corrected value or a more precise date can still cause an older report to fail reproduction.
 
 ## Keep questions open
 

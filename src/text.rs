@@ -29,7 +29,7 @@ const SIGNS: [&str; 19] = [
     "-",
 ];
 
-const COMPARISONS: [(&str, Comparison); 6] = [
+pub(crate) const COMPARISONS: [(&str, Comparison); 6] = [
     ("<", Comparison::Less),
     ("<=", Comparison::AtMost),
     ("=", Comparison::Equal),
@@ -695,7 +695,11 @@ pub fn show(value: &Value) -> String {
         Value::Days { number, shown } => {
             let day = |number: Number| {
                 let date = shown.date(number.to_integer());
-                format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+                let mut label = format!("{:04}-{:02}-{:02}", date.year, date.month, date.day);
+                if !number.is_integer() {
+                    let _ = write!(label, " + {} [day]", show_number(number.fract()));
+                }
+                label
             };
             let days = extent(number, day);
             match shown {

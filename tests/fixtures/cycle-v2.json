@@ -1,0 +1,147 @@
+{
+    "agents": {
+        "A": {
+            "kind": "person",
+            "name": "Editor"
+        }
+    },
+    "alternatives": {},
+    "contexts": {},
+    "contradictions": [],
+    "decisions": [],
+    "effort": {
+        "combinations": 1,
+        "search": 50,
+        "selected": 1,
+        "steps": 25
+    },
+    "engine": {
+        "name": "ivory-kleio",
+        "version": "0.1.0"
+    },
+    "evaluation": "selection",
+    "interpretations": {
+        "Path": {
+            "agent": "A",
+            "assumed": true,
+            "claims": [
+                {
+                    "kind": "statement",
+                    "text": "a seed b"
+                },
+                {
+                    "kind": "rule",
+                    "operations": [
+                        "statement"
+                    ],
+                    "text": "a left b if a right b"
+                },
+                {
+                    "kind": "rule",
+                    "operations": [
+                        "statement"
+                    ],
+                    "text": "a left b if a seed b"
+                },
+                {
+                    "kind": "rule",
+                    "operations": [
+                        "statement"
+                    ],
+                    "text": "a right b if a left b"
+                },
+                {
+                    "kind": "rule",
+                    "operations": [
+                        "statement"
+                    ],
+                    "text": "a tail b if a right b"
+                }
+            ],
+            "exclusion": null,
+            "grounds": "Cycle",
+            "made_on": "2026-12-30",
+            "premises": [],
+            "supersedes": null,
+            "traces": []
+        }
+    },
+    "operations": [
+        "statement"
+    ],
+    "outcomes": [
+        {
+            "combinations": [
+                []
+            ],
+            "findings": [
+                {
+                    "by_combination": [],
+                    "denied": false,
+                    "grounds": [
+                        [
+                            "Path"
+                        ]
+                    ],
+                    "grounds_truncated": false,
+                    "holds": "certain",
+                    "text": "yes",
+                    "values": {},
+                    "within": [],
+                    "witnesses": [
+                        {
+                            "claims": [
+                                [
+                                    "Path",
+                                    0
+                                ],
+                                [
+                                    "Path",
+                                    1
+                                ],
+                                [
+                                    "Path",
+                                    2
+                                ],
+                                [
+                                    "Path",
+                                    3
+                                ]
+                            ],
+                            "reported": []
+                        }
+                    ]
+                }
+            ],
+            "gaps": [],
+            "under": [
+                []
+            ]
+        }
+    ],
+    "question": "whether a left b",
+    "releases": [],
+    "relevant": [
+        "Path"
+    ],
+    "reported": {},
+    "requested_by": null,
+    "revision": 1,
+    "search": {
+        "candidate_rules": [
+            "Path"
+        ],
+        "candidates_truncated": false,
+        "excluded_candidates": [],
+        "limit_reached": false
+    },
+    "sources": {},
+    "text": "always: yes\n  yes because Path\n",
+    "traces": {},
+    "version": 2,
+    "view": {
+        "agent": null,
+        "kind": "open",
+        "without": []
+    }
+}

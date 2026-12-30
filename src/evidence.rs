@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use crate::answer::{Answer, Outcome, Pick, Question, ask, ask_everything};
-use crate::evaluate::{Gap, Input, Reasons, SumCause};
+use crate::answer::{Answer, Outcome, Pick, Question, ask_in};
+use crate::evaluate::{Calculation, Gap, Input, Reasons, Step, SumCause, WitnessOrder};
 use crate::extent::Holds;
 use crate::index::Use;
 use crate::record::*;
@@ -78,14 +78,79 @@ fn inputs(used: &BTreeSet<Input>) -> Value {
     json!({"claims":claims,"reported":reported})
 }
 
+fn function_name(function: &Function) -> &'static str {
+    match function {
+        Function::Add => "add",
+        Function::Subtract => "subtract",
+        Function::Multiply => "multiply",
+        Function::Divide => "divide",
+        Function::Span => "span",
+        Function::From => "from",
+        Function::Until => "until",
+        Function::Or => "or",
+    }
+}
+
+fn calculation(step: &Step) -> Value {
+    let mut entry = match &step.calculation {
+        Calculation::Apply(op, args, result) => {
+            json!({"operation":function_name(op),"operands":args.iter().map(show).collect::<Vec<_>>(),"result":show(result)})
+        }
+        Calculation::InUnit(number, unit, result) => {
+            json!({"operation":"in_unit","operands":[show(number),unit.as_str()],"result":show(result)})
+        }
+        Calculation::Compare(op, a, b, holds) => {
+            let sign = crate::text::COMPARISONS
+                .iter()
+                .find(|(_, cmp)| cmp == op)
+                .unwrap()
+                .0;
+            let result = match holds {
+                Holds::Yes => "yes",
+                Holds::No => "no",
+                Holds::Possibly => "possibly",
+            };
+            json!({"operation":sign,"operands":[show(a),show(b)],"result":result})
+        }
+        Calculation::Sum(values, result) => {
+            let (items, operands): (Vec<_>, Vec<_>) = values
+                .iter()
+                .map(|(id, value)| (id.as_str(), show(value)))
+                .unzip();
+            json!({"operation":"sum","items":items,"operands":operands,"result":show(result)})
+        }
+    };
+    entry["at"] = match &step.rule {
+        Some((id, i)) => json!([id.as_str(), i]),
+        None => json!("question"),
+    };
+    entry
+}
+
 fn witnesses(reasons: &Reasons) -> Vec<Value> {
     reasons
         .witnesses()
         .iter()
         .map(|w| {
             let mut result = inputs(&w.inputs);
-            if !w.qualified_by.is_empty() {
+            if !w.calculations.is_empty() {
+                result["calculations"] = json!(
+                    w.calculations
+                        .iter()
+                        .map(|s| calculation(s))
+                        .collect::<Vec<_>>()
+                );
+            }
+            if !w.qualified_by.is_empty() || !w.qualifications.is_empty() {
                 result["qualified_by"] = inputs(&w.qualified_by);
+                if !w.qualifications.is_empty() {
+                    result["qualified_by"]["calculations"] = json!(
+                        w.qualifications
+                            .iter()
+                            .map(|s| calculation(s))
+                            .collect::<Vec<_>>()
+                    );
+                }
             }
             result
         })
@@ -200,16 +265,7 @@ fn expression(value: &Expression, contexts: &mut BTreeSet<Id>, names: &mut Vec<&
         Expression::Term(Term::Fixed(value)) => contexts.extend(value.context().cloned()),
         Expression::Term(Term::Variable(_)) => {}
         Expression::Apply(function, arguments) => {
-            names.push(match function {
-                Function::Add => "add",
-                Function::Subtract => "subtract",
-                Function::Multiply => "multiply",
-                Function::Divide => "divide",
-                Function::Span => "span",
-                Function::From => "from",
-                Function::Until => "until",
-                Function::Or => "or",
-            });
+            names.push(function_name(function));
             for argument in arguments {
                 expression(argument, contexts, names);
             }
@@ -269,6 +325,26 @@ pub fn query(
     whole: bool,
     requested_by: Option<&Id>,
 ) -> Result<Value, String> {
+    query_in(
+        store,
+        revision,
+        perspective,
+        without,
+        question,
+        (whole, WitnessOrder::First),
+        requested_by,
+    )
+}
+
+fn query_in(
+    store: &Store,
+    revision: usize,
+    perspective: &Perspective,
+    without: &BTreeSet<Id>,
+    question: &str,
+    (whole, order): (bool, WitnessOrder),
+    requested_by: Option<&Id>,
+) -> Result<Value, String> {
     let earlier;
     let state = if revision == store.revision() {
         store.state()
@@ -277,7 +353,6 @@ pub fn query(
         &earlier
     };
     let view = View::without(state, perspective, without);
-    let evaluate = if whole { ask_everything } else { ask };
     match parse_question(question) {
         Err(message) => render(
             &view,
@@ -288,7 +363,7 @@ pub fn query(
             Err(("syntax", message)),
         ),
         Ok(parsed) => {
-            let result = evaluate(&view, &parsed);
+            let result = ask_in(&view, &parsed, whole, order);
             render(
                 &view,
                 revision,
@@ -327,7 +402,7 @@ pub(crate) fn render(
             Perspective::AdoptedBy(id) => Some(id.as_str()),
         };
         json!({
-            "version":2,"question":question,"revision":revision,"agents":{},
+            "version":3,"question":question,"revision":revision,"agents":{},
             "view":{"agent":agent,"kind":if agent.is_some() {"adopted_by"} else {"open"},
                 "without":ids(view.set_aside())},
             "refusal":{"kind":kind,"text":message},
@@ -373,19 +448,37 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
         .iter()
         .map(|v| v.as_str().map(Id::from).ok_or(invalid))
         .collect::<Result<BTreeSet<_>, _>>()?;
-    let mut current = query(
+    let order = if saved["version"] == 2 {
+        WitnessOrder::Version2
+    } else {
+        WitnessOrder::First
+    };
+    let mut current = query_in(
         store,
         revision,
         &perspective,
         &without,
         question,
-        whole,
+        (whole, order),
         by.as_ref(),
     )?;
-    // Version 1 reported grounds without claim positions. Project the fresh
-    // result only, so extra or altered fields in a saved file still fail.
-    if saved["version"] == 1 && current.get("once_per").is_none() {
-        current["version"] = json!(1);
+    // Project the fresh result only. Extra or altered fields in a saved
+    // file still fail. Version 1 predates reference-checked sums.
+    let original = saved["version"] == 1 && current.get("once_per").is_none();
+    if original || saved["version"] == 2 {
+        current["version"] = saved["version"].clone();
+        let project = |part: &mut Value| {
+            if original {
+                part.as_object_mut().unwrap().remove("witnesses");
+            } else {
+                for witness in part["witnesses"].as_array_mut().unwrap() {
+                    witness.as_object_mut().unwrap().remove("calculations");
+                    if let Some(q) = witness.get_mut("qualified_by") {
+                        q.as_object_mut().unwrap().remove("calculations");
+                    }
+                }
+            }
+        };
         for outcome in current
             .get_mut("outcomes")
             .and_then(Value::as_array_mut)
@@ -393,9 +486,14 @@ pub fn reproduce(store: &Store, saved: &Value) -> Result<(), String> {
             .flatten()
         {
             for finding in outcome["findings"].as_array_mut().unwrap() {
-                finding.as_object_mut().unwrap().remove("witnesses");
+                project(finding);
                 for branch in finding["by_combination"].as_array_mut().unwrap() {
-                    branch.as_object_mut().unwrap().remove("witnesses");
+                    project(branch);
+                }
+            }
+            if let Some(refusal) = outcome.get_mut("refusal") {
+                for cause in refusal["causes"].as_array_mut().unwrap() {
+                    project(cause);
                 }
             }
         }
@@ -423,7 +521,7 @@ pub(crate) fn report(
     };
     let mut agents: BTreeSet<Id> = viewer.into_iter().cloned().collect();
     let invalid = |message: String| {
-        json!({"version":2,"revision":revision,"question":question,
+        json!({"version":3,"revision":revision,"question":question,
         "error":{"kind":"invalid_question","text":message}})
     };
     let mut contexts = BTreeSet::new();
@@ -579,7 +677,7 @@ pub(crate) fn report(
         .collect();
     let effort = answer.effort;
     let mut result = json!({
-        "version":2,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
+        "version":3,"revision":revision,"question":question,"operations":operations(&parsed.conditions,&mut contexts),
         "view":{
             "kind":if viewer.is_some() {"adopted_by"} else {"open"},
             "agent":viewer.map(Id::as_str),"without":ids(view.set_aside()),

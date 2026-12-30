@@ -1,0 +1,151 @@
+{
+    "agents": {
+        "A": {
+            "kind": "person",
+            "name": "Editor"
+        }
+    },
+    "alternatives": {},
+    "contexts": {},
+    "contradictions": [],
+    "decisions": [],
+    "effort": {
+        "combinations": 1,
+        "search": 21,
+        "selected": 2,
+        "steps": 7
+    },
+    "engine": {
+        "name": "ivory-kleio",
+        "version": "0.1.0"
+    },
+    "evaluation": "selection",
+    "interpretations": {
+        "Rate": {
+            "agent": "A",
+            "assumed": true,
+            "claims": [
+                {
+                    "kind": "rule",
+                    "operations": [
+                        "statement",
+                        "multiply"
+                    ],
+                    "text": "?e worth ?n * 240 if ?e paid ?n"
+                }
+            ],
+            "exclusion": null,
+            "grounds": "Conversion",
+            "made_on": "2026-12-30",
+            "premises": [],
+            "supersedes": null,
+            "traces": []
+        },
+        "Read": {
+            "agent": "A",
+            "assumed": false,
+            "claims": [
+                {
+                    "kind": "statement",
+                    "text": "e paid 3"
+                }
+            ],
+            "exclusion": null,
+            "grounds": "Reading",
+            "made_on": "2026-12-30",
+            "premises": [],
+            "supersedes": null,
+            "traces": [
+                "t"
+            ]
+        }
+    },
+    "operations": [
+        "statement",
+        "comparison",
+        "add"
+    ],
+    "outcomes": [
+        {
+            "combinations": [
+                []
+            ],
+            "findings": [
+                {
+                    "by_combination": [],
+                    "denied": false,
+                    "grounds": [
+                        [
+                            "Rate",
+                            "Read"
+                        ]
+                    ],
+                    "grounds_truncated": false,
+                    "holds": "certain",
+                    "text": "?n = 720",
+                    "values": {
+                        "n": "720"
+                    },
+                    "within": [],
+                    "witnesses": [
+                        {
+                            "claims": [
+                                [
+                                    "Rate",
+                                    0
+                                ],
+                                [
+                                    "Read",
+                                    0
+                                ]
+                            ],
+                            "reported": []
+                        }
+                    ]
+                }
+            ],
+            "gaps": [],
+            "under": [
+                []
+            ]
+        }
+    ],
+    "question": "find ?n where e worth ?n, ?n + 1 > 0",
+    "releases": [],
+    "relevant": [
+        "Rate",
+        "Read"
+    ],
+    "reported": {},
+    "requested_by": null,
+    "revision": 1,
+    "search": {
+        "candidate_rules": [
+            "Rate"
+        ],
+        "candidates_truncated": false,
+        "excluded_candidates": [],
+        "limit_reached": false
+    },
+    "sources": {
+        "S": {
+            "origin": "synthetic",
+            "title": "Guild register"
+        }
+    },
+    "text": "always: ?n = 720\n  ?n = 720 because Rate Read\n",
+    "traces": {
+        "t": {
+            "content": "3",
+            "kind": "wording",
+            "locator": "entry",
+            "source": "S"
+        }
+    },
+    "version": 2,
+    "view": {
+        "agent": null,
+        "kind": "open",
+        "without": []
+    }
+}
