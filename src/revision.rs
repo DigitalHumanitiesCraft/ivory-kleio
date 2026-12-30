@@ -146,7 +146,7 @@ struct Membership<'a> {
     gaps: &'a BTreeSet<Gap>,
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq, Eq)]
 struct Summary<'a> {
     findings: BTreeMap<&'a Found, BTreeSet<Reported<'a>>>,
     conditional: BTreeMap<&'a Found, BTreeSet<(&'a BTreeSet<Pick>, Reported<'a>)>>,
@@ -184,6 +184,14 @@ fn summary(answer: &Answer) -> Summary<'_> {
         }
     }
     result
+}
+
+/// A second statement of an existing choice can change enumeration order.
+/// Compare each combination with its own grounds independently of that order.
+pub(crate) fn differs(a: &Answer, b: &Answer) -> bool {
+    a.conflicts != b.conflicts
+        || a.relevant != b.relevant
+        || (a.outcomes != b.outcomes && summary(a) != summary(b))
 }
 
 fn changes(a: &Answer, b: &Answer) -> Value {

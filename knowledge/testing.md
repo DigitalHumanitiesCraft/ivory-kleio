@@ -66,6 +66,7 @@ The three arguments are an input snapshot, an integer query year and a new outpu
 | Process | The built `ivory` program | [program.rs](../tests/program.rs) |
 | Evidence | Resolve grounds, alternatives, exclusions, agents and source addresses. Check agreement under mutually exclusive readings, incomplete evidence, expressions and nested reports. | [evidence.rs](../tests/evidence.rs) |
 | Revision | Refuse stale and malformed changes. Distinguish changed answers, changed grounds, different choice records and an inconclusive comparison. | [revision.rs](../tests/revision.rs) |
+| Session | Register the case questions before the first record and reproduce each report after each commit. Compare random edits and refusals with fresh queries in a separate store. Check exact calls independently, including a refusal before the exact pass. Exercise the live protocol and reopen the database. | [session.rs](../tests/session.rs), [session changes](../tests/session_changes.rs), [call counters](../src/session.rs), [session program](../tests/session_program.rs) |
 
 The random collections come from a fixed seed. For the evaluation and the selection the variable `IVORY_SEED` gives another one, to search further. The tests also stop if an answer rests on an interpretation that the selection had not accepted, because this shows an oversight even where the answers are equal. If selection and whole collection give different answers, the test leaves out every line that is not needed for the difference and shows the rest.
 
@@ -119,7 +120,11 @@ The [synthetic check](../scripts/check_csv_reader.py) covers identical copies, r
 3. Use a hypothetical rule to read the citation of each possible target of one ambiguous row. Preview exclusion of the second target and of both targets across the delivery. Withdraw the first target's links in a new revision. For that row expect the same citation with fewer grounds. Check the surviving pairs across the collection.
 4. Withdraw every remaining link. Expect no target-derived citation, an intact register reading and byte-identical trace output. Reevaluate the original revision, verify the file, reload the export and compare the new export. Reproduce the saved report against the restored revision.
 
-Any mismatch fails the run. Timings cover separate local processes including file opening, index construction and output. A citation match is a candidate. The check cannot settle identity, the historical independence of two mentions or editorial accuracy.
+On a copy of the first revision, register a locality and a date question for every register row. Withdraw the links to the first of the two ambiguous targets. Require the sets of repeated searches, exact evaluations and changes to equal the questions for the affected rows. For every question, check both reports against the values and grounds derived directly from the CSVs. Compare SHA-256 digests of the full reports with sorted keys after removing the revision number. Require the observed differences to match exactly the expected questions.
+
+For each withdrawal in the citation experiment, open a [session](notation.md#keep-questions-open). Register the target and original wording questions for every ambiguous register row and one unambiguous control, plus the derived citation. Derive the expected set of changed questions from the withdrawn pairs. Require exact evaluation of just those questions, complete displayed grounds and no changed validation refusals. Compare all remaining target values with the CSV matches, independent reports field by field apart from revision, and the derived report with a fresh process.
+
+Any mismatch fails the run. Timings include file opening, index construction and output. Each session timing covers registration, both sets of reports and the write. A citation match is a candidate. The check cannot settle identity, the historical independence of two mentions or editorial accuracy.
 
 ### Planted faults
 

@@ -37,6 +37,48 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "a failed first pass counts as exact work",
+        "src/session.rs",
+        "let evaluated = reach.is_ok();",
+        "let evaluated = true;",
+        "lib",
+    ),
+    Fault(
+        "shortened grounds are treated as complete",
+        "src/session.rs",
+        "truncated(a) || truncated(b)",
+        "false",
+        "session",
+    ),
+    Fault(
+        "wider search repeats an unchanged exact evaluation",
+        "src/session.rs",
+        "&& answer.relevant == reach.relevant",
+        "&& false && answer.relevant == reach.relevant",
+        "session",
+    ),
+    Fault(
+        "empty searches never become productive",
+        "src/select/lookup.rs",
+        "probes.insert(pattern);",
+        "if !self.state.statements(&pattern).is_empty() { probes.insert(pattern); }",
+        "session",
+    ),
+    Fault(
+        "a withdrawal cannot affect a kept answer",
+        "src/select.rs",
+        "visited(&d.about) || state.choice(&d.about).is_some()",
+        "state.choice(&d.about).is_some()",
+        "session",
+    ),
+    Fault(
+        "an unrelated change reevaluates every question",
+        "src/session.rs",
+        "if let Some(old) = &mut self.inputs {",
+        "if let Some(old) = self.inputs.as_mut().filter(|_| false) {",
+        "lib",
+    ),
+    Fault(
         "agreement reuses the first reading's grounds",
         "src/answer.rs",
         "outcome.by_combination.push(grounds(&part.0));",
@@ -304,8 +346,8 @@ FAULTS = [
     Fault(
         "the search does not say what it did before it gave up",
         "src/select.rs",
-        "                steps: search.steps,\n                ..Self::everything(view)",
-        "                ..Self::everything(view)",
+        "                steps: search.steps,\n                ..Self::everything(search.view)",
+        "                ..Self::everything(search.view)",
         "lib",
     ),
     # The file

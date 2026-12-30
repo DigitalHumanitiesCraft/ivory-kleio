@@ -23,7 +23,7 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Open
 
-- The [core principle](specification.md#adr-08-occurrence-content-and-reference) is settled. Its [proposed representation](interpretation-result.md#proposed-representation-of-reference) and *AI Agency* remain proposals. The [native check](#2026-12-30-native-revision-and-evidence) leaves the historical reference of the ambiguous entries open.
+- The [core principle](specification.md#adr-08-occurrence-content-and-reference) is settled. Its [proposed representation](interpretation-result.md#proposed-representation-of-reference) and *AI Agency* remain proposals. The [revision checks](#2026-12-30-questions-across-revisions) leave the historical reference of the ambiguous entries open.
 - The [human review](plan.md#proposed-review-of-the-stagville-page) is prepared for M6. When work begins, mark the [Q2 and Q5 limits](../research-artefacts/cases/stagville-currency.md#executable-case) in the case file.
 - The [agent interface](agent-interface-specification.md) still has three open decisions before M5.
 - Complete the [inventory](../research-artefacts/corpus.csv) for works cited only in the [December review](../research-artefacts/reading-notes/initial-source-record.md#model-review). Check the 2020 Appendix II formulae against images and read the separate 1993 tutorial.
@@ -42,6 +42,22 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 - The [core model](core-model.md) and cases still await scholarly review.
 
 ## Entries
+
+### 2026-12-30 Questions across revisions
+
+The [session](notation.md#keep-questions-open) updates named questions after each confirmed edit. M4 tests whether the engine can keep an answer without repeating the exact evaluation and whether a researcher sees the loss of one of several grounds. The [complete delivery](testing.md#complete-delivery) remained the source of the historical test.
+
+On a copy of the initial database, two questions for each of the 37,766 register rows asked for the locality and date strings of its possible targets. Of 75,532 questions, exactly the expected 24 entered a new search and exact evaluation after withdrawal of the 12 links to UID 134544. Each affected locality retained the wording Città di Castello and lost one ground. Each affected date lost the string `1165 November` and retained `1165 November -`. These paths share a register entry. Their number does not establish independent testimony or a historical date.
+
+The initial delivery run read back the affected reports. A separate check on the full database then compared all 151,064 reports with the CSV values and expected grounds. The other 75,508 pairs of reports matched by digest after removal of the revision number. The [delivery script](../scripts/check_regesta.py) now includes this complete comparison.
+
+The run checked all 41,348 occurrences and 37,778 candidate pairs. Each withdrawal followed 27 questions. These concerned the targets and wording of the 12 ambiguous register rows and an unambiguous control, plus the citation inferred for I.4966. Removing the 12 links to UID 134544 changed 13 answers. The inferred citation retained its value and lost one ground. Withdrawing all 37,766 remaining links changed 14 answers. The inferred citation disappeared. In each session only the changed questions entered exact evaluation. The 13 wording reports stayed equal apart from revision. Both citation reports matched fresh queries. The trace stream was unchanged. Verification, replay at the earlier revision, export, reload and reproduction passed.
+
+Across 24 generated sequences, a separate store gave the same 2,155 reports after 385 accepted and 46 refused edits with five questions per step. Of 1,925 question updates following accepted edits, 260 entered exact evaluation. The rest include validation refusals. A separate run in a scratch copy of `tests/session_changes.rs` with seed `0x3030_2026` and 960 rounds matched all 90,460 reports after 16,440 accepted and 1,652 refused edits. The case catalogue reproduced 1,232 reports across its revisions. These comparisons use the same evaluator and can miss shared errors.
+
+Review exposed five boundaries. A validation refusal can change before any search. Reordering the same combinations leaves their conclusions intact. A new denial can widen selection without changing the exact inputs. A long chain can exceed the first pass limit before exact evaluation. A reported statement can add a ground beyond the displayed 32 without changing the visible answer. Regression tests cover each distinction. The last case now appears in `uncertain_grounds`. The [M3 comparison limit](engine-architecture.md#what-is-known-and-what-may-differ) remains open.
+
+Local checks under Linux on WSL passed formatting, Clippy, 185 Rust tests and the temporal example. Cargo found no documentation tests. Tests detected all 57 planted faults. The [session example](notation.md#keep-questions-open) reproduced both intervals. Ruff and the website checks passed. Native Windows execution of the kernel and hosted workflows remain unobserved.
 
 ### 2026-12-30 Native revision and evidence
 

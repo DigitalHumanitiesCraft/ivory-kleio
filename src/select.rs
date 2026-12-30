@@ -94,10 +94,28 @@ impl Selection {
     fn within(view: &View, question: &Question, limit: usize) -> Self {
         let mut search = Search::new(view, limit);
         search.ask(&question.conditions);
-        if search.steps > limit {
+        Self::finish(search)
+    }
+
+    /// Also remember unsuccessful probes. Ordinary one-shot questions do not
+    /// allocate a read set. A fallback depends on the entire collection.
+    pub(crate) fn tracked(view: &View, question: &Question) -> (Self, Reads) {
+        let mut search = Search::new(view, worthwhile(view.state().interpretations().count()));
+        search.probes = Some(BTreeSet::new());
+        search.ask(&question.conditions);
+        let reads = Reads {
+            probes: search.probes.take().unwrap(),
+            excluded: search.standing.exclusions().keys().cloned().collect(),
+            contested: std::mem::take(&mut search.contested),
+        };
+        (Self::finish(search), reads)
+    }
+
+    fn finish(search: Search<'_>) -> Self {
+        if search.steps > search.limit {
             return Self {
                 steps: search.steps,
-                ..Self::everything(view)
+                ..Self::everything(search.view)
             };
         }
         Self {
@@ -106,6 +124,62 @@ impl Selection {
             accepted: Some(search.accepted),
             choices: search.standing.choices(),
             steps: search.steps,
+        }
+    }
+}
+
+pub(crate) struct Reads {
+    probes: BTreeSet<Pattern>,
+    excluded: BTreeSet<Id>,
+    contested: BTreeSet<Id>,
+}
+
+impl Reads {
+    /// Ordinary additions and decisions can be tested against exact probes and
+    /// the records inspected by Standing. Changes to other indexes (rules,
+    /// possible conflicts, names, calendars, contexts) repeat selection.
+    pub(crate) fn touched(&self, selected: &Selection, state: &State, record: &Record) -> bool {
+        if selected.accepted.is_none() {
+            return true;
+        }
+        let visited = |id: &Id| selected.usable.contains(id) || self.excluded.contains(id);
+        match record {
+            Record::Source(_) | Record::Agent(_) | Record::Trace(_) => false,
+            Record::Decision(d) => visited(&d.about) || state.choice(&d.about).is_some(),
+            Record::Alternatives(choice) => choice.members.iter().any(visited),
+            Record::Interpretation(item) => {
+                item.supersedes.as_ref().is_some_and(visited)
+                    || !self.contested.is_disjoint(&item.premises)
+                    || item.claims.iter().any(|claim| match claim {
+                        Claim::Statement(s)
+                            if !s.denied
+                                && s.property != IS
+                                && !matches!(
+                                    s.value,
+                                    Value::Dates { .. } | Value::Absent(Absence::NotApplicable)
+                                ) =>
+                        {
+                            [None, Some(s.subject.clone())].into_iter().any(|subject| {
+                                let mut probe = Pattern {
+                                    property: Some(s.property.clone()),
+                                    denied: Some(false),
+                                    subject,
+                                    value: None,
+                                };
+                                if self.probes.contains(&probe) {
+                                    return true;
+                                }
+                                if !matches!(s.value, Value::Thing(_) | Value::Text(_)) {
+                                    return false;
+                                }
+                                probe.value = Some(s.value.clone());
+                                self.probes.contains(&probe)
+                            })
+                        }
+                        _ => true,
+                    })
+            }
+            Record::Reported { .. } | Record::Context(_) | Record::Release(_) => true,
         }
     }
 }
@@ -271,6 +345,7 @@ enum Step<'a> {
 }
 
 struct Search<'a> {
+    probes: Option<BTreeSet<Pattern>>,
     view: &'a View<'a>,
     state: &'a State,
     index: &'a Index,
@@ -333,6 +408,7 @@ impl<'a> Search<'a> {
     fn new(view: &'a View<'a>, limit: usize) -> Self {
         let state = view.state();
         Self {
+            probes: None,
             view,
             state,
             index: state.index(),

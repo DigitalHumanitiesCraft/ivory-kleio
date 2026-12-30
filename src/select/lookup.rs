@@ -131,6 +131,9 @@ impl<'a> Search<'a> {
                     self.steps += 1;
                     self.pick(&id, accepts);
                 }
+                if let Some(probes) = &mut self.probes {
+                    probes.insert(pattern);
+                }
             }
         }
         if REPORTS.contains(property) && !denied {

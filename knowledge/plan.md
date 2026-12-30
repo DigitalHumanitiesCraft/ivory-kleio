@@ -28,7 +28,7 @@ The order agreed on 2026-12-30 governs the work. Milestone numbers identify tech
 1. Review the [core model](core-model.md#what-can-be-disputed-independently) together. Apply the [source criterion](specification.md#adr-06-source-derivation-defines-historical-information), [provenance and new content](specification.md#adr-07-occurrences-and-new-content) and [reference as an interpretation](specification.md#adr-08-occurrence-content-and-reference). Use the [corpus check](journal.md#2026-12-30-reference-revision-check) to examine which conclusions retain independent grounds after a [correction](interpretation-result.md#correction-without-retrospective-adoption).
 2. Complete [Stagville](../research-artefacts/cases/stagville-currency.md) in M6. Check the image, the proposed readings and all five questions, including the two independent changes in Q5. Distinguish two records of one transaction from two transactions of equal value.
 3. Give agents access in M5. Check natural language translation separately from execution and scholarly adoption.
-4. Implement M4. When a reading changes, check both the value and its grounds. An independent derivation may preserve the value.
+4. Review the [M4 checks](journal.md#2026-12-30-questions-across-revisions). When a reading changes, check both the value and its grounds. An independent derivation may preserve the value.
 5. Compare equivalent questions and evidence in separate experiments. Measure modelling effort, silent errors, traceability, revision behaviour and execution cost. No comparison system is a runtime dependency.
 6. Test M7 and M8 on larger collections. Check which distinctions generalise to disputed identities, dates in correspondence and competing event reconstructions. Record where a domain rule suffices and where the kernel needs to change.
 
@@ -79,8 +79,7 @@ The first native prototype consists of M0 to M6. M0 to M3 passed their recorded 
 
 Entry condition. M3.
 
-- Keep answers with the places that were searched for them.
-- List the answers that a withdrawal or replacement affects.
+The [session](notation.md#keep-questions-open) keeps answers with the places searched for them. It lists the registered questions affected by a withdrawal or replacement. A [comparison](engine-architecture.md#changes) can identify a changed answer even when its value is unchanged. Check shortened lists of grounds separately.
 
 Exit condition. After every step of random changes, kept answers equal new ones, and counters show that unaffected answers were not computed again.
 
@@ -144,9 +143,10 @@ Exit condition. The measurement and the decision are in the journal.
 | Milestone | Status | Notes |
 |---|---|---|
 | M0 to M3 | completed | 2026-12-27, [recorded checks](journal.md#2026-12-27-indexes-and-selection) and [M3 evidence limit](engine-architecture.md#what-is-known-and-what-may-differ) |
-| M4 to M8 | pending | Proposed on 2026-12-27 |
+| M4 | implemented and tested | [Random edits, case catalogue and complete delivery](journal.md#2026-12-30-questions-across-revisions). Selectivity is measured for the specified changes. |
+| M5 to M8 | pending | Proposed on 2026-12-27 |
 
-The [native delivery run](journal.md#2026-12-30-native-revision-and-evidence) tests revision by reevaluating a given question. M4 additionally requires selective reuse of earlier work. The CLI reports cover parts of M5. The harness comparison and human review in M6 remain outstanding.
+The [native delivery run](journal.md#2026-12-30-native-revision-and-evidence) tested revision by reevaluating a given question. M4 adds selective reuse within a session. The CLI reports cover parts of M5. The harness comparison and human review in M6 remain outstanding.
 
 ## Work beside the engine
 

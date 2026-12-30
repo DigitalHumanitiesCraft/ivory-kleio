@@ -13,6 +13,7 @@ import argparse
 import csv
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -102,6 +103,125 @@ def check_pairs(answer: bytes, pairs: list[tuple[str, str]]) -> None:
         )
 
 
+def check_register(
+    program: Path,
+    db: Path,
+    rows: dict[str, dict[str, str]],
+    pairs: list[tuple[str, str]],
+) -> int:
+    """Compare locality and date reports for every row after a disputed link changes."""
+    targets: dict[str, list[str]] = defaultdict(list)
+    for i, r in pairs:
+        targets[i].append(r)
+    dropped = [(i, r) for i, r in pairs if rows[r]["uid"] == "134544"]
+    ambiguous = {i for i, _ in dropped}
+    require(len(ambiguous) == len(dropped) == 12, "Unexpected reference paths")
+    questions = {
+        f"{i}.{field}": (i, field)
+        for i in rows
+        if i.startswith("I.")
+        for field in ("locality_string", "date_string")
+    }
+    expected = sorted(name for name, (i, _) in questions.items() if i in ambiguous)
+    script = ["on 2026-12-30"]
+    script.extend(
+        f'withdraw Link.{i}.{r} by CsvReader because "Compare two questions"'
+        for i, r in dropped
+    )
+    script.append('commit "Compare answers across the register"')
+
+    def check_fields(report: dict, i: str, field: str, at: int) -> None:
+        wanted = defaultdict(list)
+        for r in targets[i]:
+            value = rows[r][field]
+            if value.strip() and (at == 1 or (i, r) not in dropped):
+                wanted[json.dumps(value, ensure_ascii=False)].append(
+                    sorted([f"Link.{i}.{r}", f"Read.{i}", f"Read.{r}"])
+                )
+        [outcome] = report["outcomes"]
+        findings = outcome["findings"]
+        actual = {v["values"]["x"]: sorted(v["grounds"]) for v in findings}
+        require(
+            len(actual) == len(findings)
+            and actual == wanted
+            and not any(v["grounds_truncated"] for v in findings),
+            f"Wrong {field} or grounds for {i}",
+        )
+
+    # Stream the reports. Holding both revisions in memory duplicates the source
+    # text at every reference. Only a digest of each initial report is needed.
+    before = {}
+    changed = []
+    with tempfile.TemporaryFile() as requests:
+
+        def send(**command: str | int) -> None:
+            requests.write((json.dumps(command) + "\n").encode())
+
+        for name, (i, field) in questions.items():
+            send(
+                op="watch",
+                name=name,
+                question=f"find ?x where {i} candidate ?r, ?r field_{field} ?x",
+            )
+        for revision in (1, 2):
+            if revision == 2:
+                send(op="append", script="\n".join(script), at=1)
+            for name in questions:
+                send(op="report", name=name)
+        requests.seek(0)
+        with subprocess.Popen(
+            [program, "session", db], stdin=requests, stdout=subprocess.PIPE
+        ) as process:
+            output = process.stdout
+            if output is None:
+                raise RuntimeError("Missing session output")
+
+            def receive(at: int) -> dict:
+                result = json.loads(output.readline())
+                require(result["ok"], result.get("error", "Session failed"))
+                require(result["revision"] == at, "Unexpected register revision")
+                return result
+
+            for name in questions:
+                require(receive(1)["name"] == name, "Wrong registration")
+            for revision in (1, 2):
+                if revision == 2:
+                    event = receive(2)
+                    for key in ("changed", "recomputed", "reselected"):
+                        require(
+                            event[key] == expected,
+                            f"Unexpected register impact in {key}",
+                        )
+                    require(
+                        not event["uncertain_grounds"] and not event["rechecked"],
+                        "Incomplete register impact",
+                    )
+                for name, (i, field) in questions.items():
+                    reply = receive(revision)
+                    require(reply["name"] == name, f"Wrong reply for {name}")
+                    report = reply["report"]
+                    require(
+                        report.pop("revision") == revision, f"Stale report for {name}"
+                    )
+                    check_fields(report, i, field, revision)
+                    digest = hashlib.sha256(
+                        json.dumps(report, ensure_ascii=False, sort_keys=True).encode()
+                    ).digest()
+                    if revision == 1:
+                        before[name] = digest
+                    elif digest != before[name]:
+                        changed.append(name)
+            require(
+                not output.read() and process.wait() == 0,
+                "Unexpected session output or failure",
+            )
+    require(
+        sorted(changed) == expected,
+        "Report differences disagree with the expected impact",
+    )
+    return len(questions)
+
+
 def run(args: argparse.Namespace, work: Path) -> dict:
     rows, pairs = reference(args.sources)
     program = args.ivory.resolve()
@@ -110,23 +230,74 @@ def run(args: argparse.Namespace, work: Path) -> dict:
     revision = work / "revision.ivory"
     times = {}
 
-    def measure(name: str, *command: str | Path) -> bytes:
+    def measure(name: str, *command: str | Path, stream: bytes | None = None) -> bytes:
         start = perf_counter()
-        result = subprocess.run(command, stdout=subprocess.PIPE, check=True)
+        result = subprocess.run(
+            command, input=stream, stdout=subprocess.PIPE, check=True
+        )
         times[name] = round(perf_counter() - start, 3)
         print(f"[OK] {name} {times[name]} s", file=sys.stderr, flush=True)
         return result.stdout
 
-    def withdraw(at: int, remove: list[tuple[str, str]]) -> None:
-        with revision.open("w", encoding="utf-8") as out:
-            print("on 2026-12-30", file=out)
-            for i, r in remove:
-                print(
-                    f'withdraw Link.{i}.{r} by CsvReader because "Counterfactual test"',
-                    file=out,
+    def withdraw(at: int, remove: list[tuple[str, str]]) -> dict:
+        # Compare the impact on every ambiguous row, an unambiguous row,
+        # the wording of each, and a conclusion with two possible grounds.
+        commands = [
+            {"op": "watch", "name": name, "question": q, "by": "Experiment"}
+            for name, q in watches.items()
+        ]
+        commands.extend({"op": "report", "name": name} for name in watches)
+        body = ["on 2026-12-30"]
+        body.extend(
+            f'withdraw Link.{i}.{r} by CsvReader because "Counterfactual test"'
+            for i, r in remove
+        )
+        body.append('commit "Simulated withdrawal"')
+        commands.append({"op": "append", "at": at, "script": "\n".join(body)})
+        commands.extend({"op": "report", "name": name} for name in watches)
+        stream = "".join(json.dumps(command) + "\n" for command in commands).encode()
+        replies = measure(
+            f"session_at_{at}", program, "session", db, stream=stream
+        ).splitlines()
+        previous = {}
+        derived = None
+        affected = {i for i, _ in remove}
+        expected = sorted(["derived", *(i for i in watched_rows if i in affected)])
+        for request, line in zip(commands, replies, strict=True):
+            reply = json.loads(line)
+            require(reply["ok"], reply.get("error", "Session failed"))
+            if request["op"] == "append":
+                require(
+                    reply["revision"] == at + 1
+                    and reply["uncertain_grounds"] == []
+                    and reply["rechecked"] == []
+                    and reply["recomputed"] == reply["changed"] == expected,
+                    f"Unexpected changes at {at}",
                 )
-            print('commit "Simulated withdrawal"', file=out)
-        measure(f"withdraw_at_{at}", program, "append", db, revision, "--at", str(at))
+            elif request["op"] == "report":
+                name = request["name"]
+                result = reply["report"]
+                if name not in previous:
+                    require(result["revision"] == at, "Missing initial revision")
+                    previous[name] = result
+                else:
+                    require(result["revision"] == at + 1, f"Wrong revision for {name}")
+                    if name not in expected:
+                        require(
+                            result == {**previous[name], "revision": at + 1},
+                            f"Independent report changed for {name}",
+                        )
+                    elif name != "derived":
+                        actual = [
+                            f["values"]["r"] for f in result["outcomes"][0]["findings"]
+                        ]
+                        targets = [r for i, r in kept if i == name] if at == 2 else []
+                        require(actual == targets, f"Wrong targets for {name}")
+                    else:
+                        derived = result
+        if derived is None:
+            raise ValueError("Missing updated citation")
+        return derived
 
     measure(
         "prepare",
@@ -158,6 +329,15 @@ def run(args: argparse.Namespace, work: Path) -> dict:
         measure("whole_collection", program, "ask", db, PAIRS, "--everything")
         == original,
         "Selection differs",
+    )
+    # Keep the original revision for the separate citation experiment.
+    register = work / "register.db"
+    shutil.copyfile(db, register)
+    register_questions = check_register(program, register, rows, pairs)
+    print(
+        f"[OK] {register_questions} questions across the register",
+        file=sys.stderr,
+        flush=True,
     )
     revision.write_text(
         """on 2026-12-30
@@ -193,7 +373,35 @@ commit "Compare the citation paths"
             else:
                 expected_pairs.append((i, r))
         check_pairs(measure(label, program, "ask", db, PAIRS, *options), expected_pairs)
-    withdraw(2, dropped)
+    watched_rows = sorted(
+        {i for i, _ in dropped}
+        | {next(i for i, r in kept if rows[r]["uid"] != "134545")}
+    )
+    watches = {i: f"find ?r where {i} candidate ?r" for i in watched_rows}
+    watches.update(
+        {
+            f"wording.{i}": f"find ?n where {i} field_regestaIdentifier ?n"
+            for i in watched_rows
+        }
+    )
+    watches["derived"] = QUESTION
+    revision_three = withdraw(2, dropped)
+    require(
+        revision_three
+        == json.loads(
+            measure(
+                "fresh_three",
+                program,
+                "ask",
+                db,
+                QUESTION,
+                "--json",
+                "--by",
+                "Experiment",
+            )
+        ),
+        "Kept and fresh citation differ",
+    )
     diff = json.loads(measure("same_value", program, "compare", db, "2", "3", QUESTION))
     require(
         diff["changes"]["findings"] is False and diff["changes"]["supports"] is True,
@@ -220,7 +428,23 @@ commit "Compare the citation paths"
             "Rule attribution lost",
         )
     check_pairs(measure("remaining_pairs", program, "ask", db, PAIRS), kept)
-    withdraw(3, kept)
+    revision_four = withdraw(3, kept)
+    require(
+        revision_four
+        == json.loads(
+            measure(
+                "fresh_four",
+                program,
+                "ask",
+                db,
+                QUESTION,
+                "--json",
+                "--by",
+                "Experiment",
+            )
+        ),
+        "Kept and fresh empty results differ",
+    )
     check_pairs(measure("no_pairs", program, "ask", db, PAIRS), [])
     final = json.loads(
         measure("consequence", program, "compare", db, "3", "4", QUESTION)
@@ -275,6 +499,8 @@ commit "Compare the citation paths"
             {k for k in rows if k.startswith("R.")} - {r for _, r in pairs}
         ),
         "pairs_after_first_withdrawal": len(kept),
+        "watched_questions": len(watches),
+        "register_questions": register_questions,
         "pairs_after_final_withdrawal": 0,
         "initial_database_bytes": size,
         "elapsed_seconds": times,

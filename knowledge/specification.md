@@ -51,13 +51,23 @@ The assessment of 2026-12-27 draws on the code and its [rule tests](../tests/rul
 | H04 | Met | Several interpretations cite one trace and are evaluated separately |
 | H05 | Partly | Counting, sums, comparison and arithmetic keep ranges. Two rules about one unknown number are treated as independent. |
 | H06 | Met for declared premises and choices | Combinations that cannot hold together are excluded and explained |
-| H07 | Partly | Compare findings and grounds across revisions for a named question. The engine does not yet list all affected questions. |
+| H07 | Partly | An [open session](notation.md#keep-questions-open) lists changes to named questions. Earlier revisions remain available for comparison. The list ends with the session. |
 | H08 | Partly | Repeat a saved question report at its revision with its perspective and exclusions. The package version identifies a release series. It cannot distinguish every build. |
 | H09 | Partly | Machine and human authorship, declared requester, grounds and decisions are distinct. Model invocation details are missing. |
 | H10 | Open | Doubts are recorded as alternatives, ranges or grounds. Nothing says whether they come from an extraction or from the source. |
 | H11 | Partly | The [commands](notation.md#inspect-and-revise-a-result) support JSON questions, refusals and comparisons. Cross-harness evaluation and restricted writes remain open under [M5](agent-interface-specification.md). |
 
 ## Operation requirements
+
+### Questions kept across revisions
+
+H07 and H08 require a researcher to see which questions a revision affects without losing the previous result. Within a session a name fixes a question, perspective, omitted interpretations and optional requester. Only a successful commit advances the set of answers. A stale or refused edit leaves every answer and the revision unchanged. Reopening starts a new session.
+
+After each commit the answer at the new revision must equal a fresh evaluation, including any refusal, gaps, grounds for each alternative and current evidence. Report which questions required a new search, which required a new evaluation and which changed their findings, grounds, conflicts, gaps, relevant interpretations or refusal. Distinguish a changed refusal detected during validation alone. Updated attribution or search effort alone does not change the conclusion. A newly supplied premise can answer a previously empty question. A claim about another subject with the same property should leave a local lookup untouched when it cannot affect that subject.
+
+Count exact evaluations only when the exact pass starts. If either of two compared answers has shortened grounds, indicate that additional differences may be hidden even when the displayed lists agree.
+
+### General requirements
 
 Each operation needs preconditions, a result vocabulary and failure behavior. Its explicit inputs, its context and the version of the evaluation determine the result. Unsupported or invalid input must remain distinguishable from a valid negative answer.
 
@@ -139,7 +149,7 @@ Acceptance criterion: after changing one assumption, for instance the calendar, 
 
 Status: proposal (agent), 2026-12-25. Occasion open.
 
-Today: partly met. The same question can be asked before and after the change. Which results are affected is not listed, since results are not kept. This is milestone M4 of the [plan](plan.md).
+An [open session](notation.md#keep-questions-open) lists affected results among the questions registered before the edit. Save the original reports or use `compare` to inspect both revisions. The [delivery check](testing.md#complete-delivery) includes a loss of grounds that leaves the value unchanged.
 
 Derivation:
 - H03, H06, H07

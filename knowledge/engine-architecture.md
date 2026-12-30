@@ -19,7 +19,7 @@ related: [plan, agent-interface-specification, core-model, notation, architectur
 
 # Engine architecture
 
-This document describes the native engine of Ivory KLEIO, namely how it stores claims, finds them, selects what a question needs and is checked. Log, indexes and selection are built. [Changes](#changes) and the [one pass over all readings](#all-readings-in-one-pass) are proposals. [Core model](core-model.md) states what records and answers mean, [Agent interface](agent-interface-specification.md) how agents use the program, and the [plan](plan.md) the order of work.
+This document describes how the native engine stores claims, finds them, selects what a question needs and updates answers after [changes](#changes). The [one pass over all readings](#all-readings-in-one-pass) remains a proposal. [Core model](core-model.md) states what records and answers mean, [Agent interface](agent-interface-specification.md) how agents use the program, and the [plan](plan.md) the order of work.
 
 ## What native means
 
@@ -41,7 +41,7 @@ The engine is native once the following operations work on historical informatio
    translates a request into the notation             |
                       |                               |
  +--------------------v-------------------------------v---------+
- | Command line            text for people (JSON is planned)    |
+ | Command line            text, JSON and open sessions         |
  | Notation                questions and records                |
  | Evaluation              readings, grounds, contradictions    |
  | Selection               which records can affect a question  |
@@ -172,9 +172,14 @@ Units recorded exactly are an exception to the unknown numbers, for the reason g
 
 ## Changes
 
-An answer kept for later use stores which places in the indexes were searched, including those where nothing was found. A new commit makes the answer outdated only if it adds something at one of these places. The same information lists the answers that a withdrawal affects, which H07 in the [specification](specification.md) asks for.
+An [open session](notation.md#keep-questions-open) owns the locked file. Each question keeps its perspective, exclusions, requester and answer or refusal in memory. The [session](../src/session.rs) updates these only after a confirmed commit. An earlier state can be reconstructed from the log.
 
-Kept answers live as long as the program that holds the database. The command line opens the file for every question, reads the log and builds the indexes again. The gain therefore first shows in a program that stays open. Whether the command line needs a running program behind it or indexes on disk is decided by measurement in milestone M8.
+1. Validate each question again. A new name may resolve a refusal. Check the calendar lookups that can suppress gaps outside the selected readings.
+2. The [selection](../src/select.rs) remembers statement lookups, including empty ones, the usable and excluded readings and contested premises. Compare ordinary additions and decisions against these dependencies. Changes such as a new rule, identity, denial or context can require a wider search. A fallback to the whole collection repeats selection on each commit.
+3. If the selected inputs are unchanged, reuse the answer and update search effort. For a variable unit, a new context can change the first pass. Even if that pass widens the search, reuse the exact result when the relevant records, ordered choices, reported statements and calendar checks still agree. Record contents are immutable.
+4. Compare the updated answer by findings and grounds per combination, conflicts, gaps, relevant interpretations and refusals. Enumeration order alone is immaterial. The [limits on grounds](#what-is-known-and-what-may-differ) still apply. On request, rebuild the evidence with current decisions and attribution. This can look up candidates again.
+
+The session checks every registered question. It can repeat a search or an evaluation that ultimately leaves the answer unchanged. The [tests](testing.md#prototype-acceptance) distinguish these costs. Ending the session discards the registrations. M8 examines the cost of reopening and rebuilding indexes.
 
 ## All readings in one pass
 

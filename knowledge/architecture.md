@@ -30,7 +30,8 @@ This document describes the code as it is. The Rust library contains a prototype
 | Persistence | A log of our own to which commits are only ever added | Prototype |
 | Query notation | Records and questions as text | Prototype |
 | Indexes and selection | Finding records and collecting what can affect a question | Prototype |
-| Changes and one pass | Keeping answers valid after a commit, and evaluating all readings at once | Proposed in [Engine architecture](engine-architecture.md) |
+| Changes | Updating named questions after a commit | [Prototype](engine-architecture.md#changes) |
+| One pass | Evaluating all readings at once | [Proposal](engine-architecture.md#all-readings-in-one-pass) |
 | Evidence and revision | Inspect a saved answer, repeat a question or compare revisions | [Native commands](notation.md#inspect-and-revise-a-result) |
 | Agent interface | Guide, protected mode and evaluation with existing harnesses | Proposed in [Agent interface](agent-interface-specification.md) |
 | Agent harness of the project | Context selection, workflow state and recorded feedback beyond what existing harnesses offer | Idea, decided after experience with the interface |
@@ -61,6 +62,7 @@ Invalid input, unsupported or undefined operations, absent evidence and valid re
 | `view` | Which interpretations and alternatives count for whom |
 | `evaluate` | What follows from interpretations taken to hold, with reasons and contradictions |
 | `select` | Collects what can affect a question with the help of the indexes |
+| `session` | Owns an open store and keeps the inputs and results of named questions in memory. It checks dependencies after a confirmed commit and renders evidence at the current revision. |
 | `answer` | What matters for a question, the combinations of alternatives, and their summary |
 | `evidence` | Resolve reported grounds to their records, preserve the request and compare a saved report with a fresh evaluation |
 | `revision` | Check an append against the open revision and compare two answers in the same perspective |

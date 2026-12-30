@@ -30,6 +30,7 @@ pub mod record;
 pub mod revision;
 pub mod script;
 mod select;
+pub mod session;
 pub mod state;
 pub mod store;
 pub mod temporal;

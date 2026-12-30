@@ -142,7 +142,7 @@ pub fn ask_everything(view: &View, question: &Question) -> Result<Answer, Refusa
     answer(view, question, &Selection::everything(view))
 }
 
-fn check(view: &View, question: &Question) -> Result<(), Refusal> {
+pub(crate) fn check(view: &View, question: &Question) -> Result<(), Refusal> {
     let state = view.state();
     let mut bound = BTreeSet::new();
     if let Some(id) = view.unknown() {
@@ -158,7 +158,40 @@ fn check(view: &View, question: &Question) -> Result<(), Refusal> {
 }
 
 fn answer(view: &View, question: &Question, selection: &Selection) -> Result<Answer, Refusal> {
-    let state = view.state();
+    let reach = reach(view.state(), selection, question)?;
+    exact(view, question, selection, reach, &mut BTreeMap::new())
+}
+
+/// Gap suppression is the one lookup outside the selected interpretations.
+/// Remember its result even when the answer no longer shows the gap.
+pub(crate) fn calendar_elsewhere(view: &View, relevant: &BTreeSet<Id>, style: &Id) -> bool {
+    let calendar = Pattern {
+        property: Some(CALENDAR.into()),
+        subject: Some(style.clone()),
+        ..Pattern::default()
+    };
+    view.state()
+        .statements(&calendar)
+        .into_iter()
+        .any(|(id, _)| !relevant.contains(&id) && view.unusable(&id).is_none())
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static EVALUATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(crate) struct Reach {
+    pub relevant: BTreeSet<Id>,
+    pub choices: Vec<Choice>,
+    pub search: usize,
+}
+
+pub(crate) fn reach(
+    state: &State,
+    selection: &Selection,
+    question: &Question,
+) -> Result<Reach, Refusal> {
     let (relevant, choices, search) = relevant(state, selection, question)?;
     // Whatever is only looked at has not been followed any further. If it matters, the
     // search has overlooked how, and may have missed something else.
@@ -168,21 +201,39 @@ fn answer(view: &View, question: &Question, selection: &Selection) -> Result<Ans
         "of {relevant:?} only {:?} were accepted",
         selection.accepted
     );
+    Ok(Reach {
+        relevant,
+        choices,
+        search: selection.steps + search,
+    })
+}
+
+pub(crate) fn exact(
+    view: &View,
+    question: &Question,
+    selection: &Selection,
+    reach: Reach,
+    calendars: &mut BTreeMap<Id, bool>,
+) -> Result<Answer, Refusal> {
+    #[cfg(test)]
+    EVALUATIONS.set(EVALUATIONS.get() + 1);
+    let state = view.state();
+    let Reach {
+        relevant,
+        choices,
+        search,
+    } = reach;
     let mut effort = Effort {
         selected: selection.usable.len(),
         combinations: 0,
-        search: selection.steps + search,
+        search,
         steps: 0,
     };
     // Somebody says something about this style of dating that does not matter here.
-    let left_out = |style: &Id| {
-        let calendar = Pattern {
-            property: Some(CALENDAR.into()),
-            subject: Some(style.clone()),
-            ..Pattern::default()
-        };
-        let mut stated = state.statements(&calendar).into_iter();
-        stated.any(|(id, _)| !relevant.contains(&id) && view.unusable(&id).is_none())
+    let mut left_out = |style: &Id| {
+        *calendars
+            .entry(style.clone())
+            .or_insert_with(|| calendar_elsewhere(view, &relevant, style))
     };
     let mut combinations: Vec<(Vec<Option<Id>>, Part)> = Vec::new();
     let mut conflicts = BTreeSet::new();

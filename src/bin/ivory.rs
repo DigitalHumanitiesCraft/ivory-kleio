@@ -1,7 +1,7 @@
 //! Command line of the database.
 
 use std::collections::BTreeSet;
-use std::io::{self, Write};
+use std::io::{self, BufRead, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -9,16 +9,19 @@ use ivory_kleio::answer::{ask, ask_everything};
 use ivory_kleio::index::{Pattern, Use};
 use ivory_kleio::record::{Claim, Id, Origin, Record, Statement, TraceKind, Verdict};
 use ivory_kleio::script;
+use ivory_kleio::session::Session;
 use ivory_kleio::state::State;
 use ivory_kleio::store::Store;
 use ivory_kleio::text::{parse_claim, parse_question, show_answer, show_claim};
 use ivory_kleio::value::Value;
 use ivory_kleio::view::{Perspective, View};
+use serde::Deserialize;
 use serde_json::json;
 
 const USAGE: &str = "Usage:
   ivory check SCRIPT...                      ask the questions of scripts and compare the answers
   ivory load SCRIPT DATABASE                 create a database from the records of a script
+  ivory session DATABASE                     watch, report, append or forget via JSON lines
   ivory append DATABASE SCRIPT --at N        add one commit if the latest revision is N
   ivory compare DATABASE FROM TO QUESTION [--as AGENT]
                                              compare findings and their grounds as JSON
@@ -71,6 +74,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             script.store(&mut store)?;
             println!("{} revisions", store.revision());
         }
+        ["session", database] => run_session(open(database)?)?,
         ["append", database, file, "--at", revision] => {
             let expected = revision.parse()?;
             let input = std::fs::read_to_string(file)?;
@@ -266,6 +270,77 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
         _ => return Err(USAGE.into()),
     }
     Ok(true)
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
+enum Request {
+    Watch {
+        name: String,
+        question: String,
+        #[serde(rename = "as")]
+        viewer: Option<String>,
+        by: Option<String>,
+        #[serde(default)]
+        without: Vec<String>,
+    },
+    Report {
+        name: String,
+    },
+    Append {
+        script: String,
+        at: usize,
+    },
+    Forget {
+        name: String,
+    },
+}
+
+fn request(session: &mut Session, line: &[u8]) -> Result<serde_json::Value, String> {
+    let command = serde_json::from_slice(line).map_err(|error| error.to_string())?;
+    match command {
+        Request::Watch {
+            name,
+            question,
+            viewer,
+            by,
+            without,
+        } => {
+            let perspective =
+                viewer.map_or(Perspective::Open, |id| Perspective::AdoptedBy(id.into()));
+            let excluded = without.into_iter().map(Id::from).collect();
+            session.watch(&name, &question, perspective, excluded, by.map(Id::from))?;
+            Ok(json!({"name":name}))
+        }
+        Request::Report { name } => {
+            let mut reply = json!({"name":name});
+            reply["report"] = session.report(&name)?;
+            Ok(reply)
+        }
+        Request::Append { script, at } => session.append(&script, at),
+        Request::Forget { name } => {
+            session.forget(&name)?;
+            Ok(json!({"name":name}))
+        }
+    }
+}
+
+fn run_session(store: Store) -> Result<(), Failure> {
+    let mut session = Session::new(store);
+    // Handle bad input one line at a time. Stop on transport failure so no
+    // further commits can be made after a reply fails to reach the caller.
+    for line in io::stdin().lock().split(b'\n') {
+        let mut reply = match request(&mut session, &line?) {
+            Ok(mut value) => {
+                value["ok"] = json!(true);
+                value
+            }
+            Err(message) => json!({"ok":false,"error":message}),
+        };
+        reply["revision"] = json!(session.revision());
+        write_json(&reply)?;
+    }
+    Ok(())
 }
 
 fn write_json(value: &serde_json::Value) -> Result<(), Failure> {

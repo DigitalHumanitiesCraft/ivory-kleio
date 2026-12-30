@@ -43,6 +43,32 @@ Read each finding's `grounds` as alternatives. All interpretation IDs within one
 
 In a comparison, `findings` tests the union of answers. For findings present on both sides, `supports` compares the displayed grounds and `conditional_supports` their assignment to combinations. A matching truncated prefix gives `null` if no other difference settles the comparison. `alternatives` compares the combinations and their outcomes, `choice_records` the choices and releases shown in the reports. Gaps, conflicts and relevant interpretations have separate fields. A refused side makes substantive comparisons unavailable. A query refusal has exit code 2 and a JSON reason in JSON mode. File and command errors go to standard error.
 
+## Keep questions open
+
+Load [basic-persons.ivory](../cases/basic-persons.ivory) into a new database with `ivory load cases/basic-persons.ivory people.db`. Start `ivory session people.db`. Each input line is a JSON object. The following example changes the database.
+
+```jsonl
+{"op":"watch","name":"closure","question":"find ?when where workshop closed ?when"}
+{"op":"report","name":"closure"}
+{"op":"append","at":2,"script":"on 2026-12-30\nwithdraw DeathAfter1705 by ScholarA because \"Reconsider the letter\"\ncommit \"review\""}
+{"op":"report","name":"closure"}
+{"op":"forget","name":"closure"}
+```
+
+Withdrawing a reading about a death changes the inferred date of the workshop closure. The initial interval spans 1705 to 1724. The remaining reading gives 1702 to 1704. Save the first `report` object to reproduce it later.
+
+Each reply gives `ok` and the current `revision`. A malformed request or stale edit returns `ok: false` and an error. A valid question can have a refusal in its report and become answerable later. Each name is unique while registered. Optional fields on `watch` are `as` for the perspective, `by` for a declared requester and `without` for an array of excluded IDs. The caller has direct write access. Names supplied by the caller are unauthenticated.
+
+The reply to a successful `append` gives sorted lists of question names.
+
+- `rechecked` names changed refusals detected by validation alone.
+- `reselected` names repeated searches. A limit reached in the first pass can change a refusal before exact evaluation.
+- `recomputed` names questions that entered exact evaluation.
+- `changed` names differences in findings, displayed grounds per combination, relevant readings, gaps, contradictions or refusal. A change to attribution, enumeration order or effort alone does not count.
+- `uncertain_grounds` names recomputed pairs of answers where either side has a shortened list of grounds. Further changes can be hidden even if the name is absent from `changed`.
+
+The current report includes updated decisions and evidence even when the answer was reused. End of input releases the file lock and discards the question names. Confirmed edits remain in the database.
+
 ## Entries
 
 ```

@@ -227,6 +227,43 @@ pub fn query(
         &earlier
     };
     let view = View::without(state, perspective, without);
+    let evaluate = if whole { ask_everything } else { ask };
+    match parse_question(question) {
+        Err(message) => render(
+            &view,
+            revision,
+            question,
+            whole,
+            requested_by,
+            Err(("syntax", message)),
+        ),
+        Ok(parsed) => {
+            let result = evaluate(&view, &parsed);
+            render(
+                &view,
+                revision,
+                question,
+                whole,
+                requested_by,
+                result
+                    .as_ref()
+                    .map(|answer| (&parsed, answer))
+                    .map_err(|error| (error.kind(), error.to_string())),
+            )
+        }
+    }
+}
+
+/// Evidence includes current decisions and search context even when a session
+/// can reuse the evaluation. Never reuse the previous revision's JSON.
+pub(crate) fn render(
+    view: &View,
+    revision: usize,
+    question: &str,
+    whole: bool,
+    requested_by: Option<&Id>,
+    result: Result<(&Question, &Answer), (&str, String)>,
+) -> Result<Value, String> {
     let requester = requested_by
         .map(|id| {
             view.state()
@@ -246,13 +283,9 @@ pub fn query(
             "refusal":{"kind":kind,"text":message},
         })
     };
-    let evaluate = if whole { ask_everything } else { ask };
-    let mut result = match parse_question(question) {
-        Err(message) => refuse("syntax", message),
-        Ok(parsed) => match evaluate(&view, &parsed) {
-            Ok(answer) => report(&view, revision, question, &parsed, &answer),
-            Err(error) => refuse(error.kind(), error.to_string()),
-        },
+    let mut result = match result {
+        Err((kind, message)) => refuse(kind, message),
+        Ok((parsed, answer)) => report(view, revision, question, parsed, answer),
     };
     result["evaluation"] = json!(if whole { "whole" } else { "selection" });
     result["engine"] = json!({"name":env!("CARGO_PKG_NAME"),"version":env!("CARGO_PKG_VERSION")});
