@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::evaluate::{
-    CALENDAR, Endless, Evaluator, Fact, Gap, Reasons, Row, SumCauses, Support, WitnessOrder,
-    opposite,
+    CALENDAR, Diagnostics, Endless, Evaluator, Fact, Gap, Reasons, Row, Subtotals, SumCauses,
+    Support, WitnessOrder, opposite,
 };
 use crate::extent::Holds;
 use crate::index::{self, Pattern};
@@ -92,6 +92,8 @@ pub struct Outcome {
     /// has no answer, which says nothing about the past.
     pub found: Vec<(Found, Reasons)>,
     pub gaps: BTreeSet<Gap>,
+    /// One set for each combination, including those without a subtotal.
+    pub subtotals: Vec<Subtotals>,
     /// A refusal to add these operands under this combination of readings.
     pub sum_refusal: SumCauses,
 }
@@ -316,6 +318,7 @@ pub(crate) fn exact(
             Ok(mut part) => {
                 // What was left out as irrelevant is no gap.
                 part.1
+                    .gaps
                     .retain(|gap| !matches!(gap, Gap::StyleOfDating(style) if left_out(style)));
                 combinations.push((picks, part));
             }
@@ -332,7 +335,7 @@ pub(crate) fn exact(
     })
 }
 
-type Part = (Vec<(Found, Reasons)>, BTreeSet<Gap>, SumCauses);
+type Part = (Vec<(Found, Reasons)>, Diagnostics, SumCauses);
 
 /// Everything that follows if exactly these interpretations hold, or the
 /// interpretations behind a contradiction.
@@ -355,7 +358,7 @@ fn evaluate(
     steps: &mut usize,
     order: WitnessOrder,
 ) -> Result<Result<Part, Support>, Refusal> {
-    let mut gaps = BTreeSet::new();
+    let mut gaps = Diagnostics::default();
     let reported = selection.reported.as_ref();
     let model = Evaluator::new(state, active, reported, true)?.derive_in(&mut gaps, order)?;
     if let Some(conflict) = model.conflicts.first() {
@@ -377,11 +380,11 @@ fn evaluate(
                 .into_iter()
                 .collect()
         } else if keep_failed {
-            let (mut rows, undecided) = model.decide(&conditions, start.clone(), &mut gaps);
+            let (mut rows, undecided) = model.decide_with(&conditions, start.clone(), &mut gaps);
             rows.retain(|row| row.holds != Holds::No || !undecided);
             rows
         } else {
-            model.solve(&conditions, start.clone(), &mut gaps)
+            model.solve_with(&conditions, start.clone(), &mut gaps)
         };
         rows.extend(found.into_iter().map(|row| (denied, row)));
     }
@@ -638,7 +641,7 @@ fn smallest(
 fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> Vec<Outcome> {
     let same = |a: &Part, b: &Part| {
         a.2 == b.2
-            && a.1 == b.1
+            && a.1.gaps == b.1.gaps
             && a.0.len() == b.0.len()
             && a.0.iter().zip(&b.0).all(|(x, y)| x.0 == y.0)
     };
@@ -667,7 +670,7 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
         let all: BTreeSet<Pick> = (0..choices.len()).map(|at| named(&picks, at)).collect();
         let known = outcomes.iter_mut().find(|outcome| {
             outcome.sum_refusal == part.2
-                && outcome.gaps == part.1
+                && outcome.gaps == part.1.gaps
                 && outcome.found.len() == part.0.len()
                 && outcome.found.iter().zip(&part.0).all(|(x, y)| x.0 == y.0)
         });
@@ -677,7 +680,8 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
                 combinations: vec![all],
                 by_combination: Vec::new(),
                 found: part.0,
-                gaps: part.1,
+                gaps: part.1.gaps,
+                subtotals: vec![part.1.subtotals],
                 sum_refusal: part.2,
             }),
             Some(outcome) => {
@@ -693,6 +697,7 @@ fn summarise(choices: &[Choice], combinations: Vec<(Vec<Option<Id>>, Part)>) -> 
                     outcome.by_combination.push(grounds(&outcome.found));
                 }
                 outcome.by_combination.push(grounds(&part.0));
+                outcome.subtotals.push(part.1.subtotals);
                 outcome.combinations.push(all);
                 for ((_, reasons), (_, more)) in outcome.found.iter_mut().zip(&part.0) {
                     *reasons = reasons.or(more);

@@ -61,6 +61,7 @@ pub(crate) enum Calculation {
     InUnit(Value, Id, Value),
     Compare(Comparison, Value, Value, Holds),
     Sum(Vec<(Id, Value)>, Value),
+    Subtotal(Vec<(Id, Value)>, Value),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -299,6 +300,47 @@ pub enum Gap {
         sum: Option<Value>,
         missing: BTreeSet<Id>,
     },
+}
+
+/// A subtotal describes only the usable entries. Its outer bindings
+/// distinguish, for example, two pages with the same missing entry.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Subtotal {
+    pub property: String,
+    pub bindings: BTreeMap<String, Value>,
+    pub within: BTreeSet<Id>,
+    pub holds: Holds,
+    pub sum: Value,
+    pub missing: BTreeSet<Id>,
+    pub rule: Option<(Id, usize)>,
+}
+
+pub type Subtotals = BTreeMap<Subtotal, Reasons>;
+
+/// Discard provisional calculations with the gaps of an unfinished round.
+#[derive(Default)]
+pub(crate) struct Diagnostics {
+    pub gaps: BTreeSet<Gap>,
+    pub subtotals: Subtotals,
+}
+
+impl Diagnostics {
+    fn insert(&mut self, gap: Gap) {
+        self.gaps.insert(gap);
+    }
+
+    fn extend(&mut self, other: Self) {
+        self.gaps.extend(other.gaps);
+        self.subtotals.extend(other.subtotals);
+    }
+
+    // Keep the public low-level API for callers collecting gaps alone.
+    fn plain<T>(gaps: &mut BTreeSet<Gap>, run: impl FnOnce(&mut Self) -> T) -> T {
+        let mut diagnostics = Self::default();
+        let result = run(&mut diagnostics);
+        gaps.extend(diagnostics.gaps);
+        result
+    }
 }
 
 /// Reasons to refuse an addition under a particular reading.
@@ -540,17 +582,17 @@ impl<'a> Evaluator<'a> {
     }
 
     pub fn derive(&self, gaps: &mut BTreeSet<Gap>) -> Result<Model<'a>, Endless> {
-        self.derive_in(gaps, WitnessOrder::First)
+        Diagnostics::plain(gaps, |d| self.derive_in(d, WitnessOrder::First))
     }
 
     pub(crate) fn derive_in(
         &self,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
         order: WitnessOrder,
     ) -> Result<Model<'a>, Endless> {
         // Gaps of an unfinished round can close in a later one, so only those of the
         // last round count.
-        let mut unread = BTreeSet::new();
+        let mut unread = Diagnostics::default();
         let mut settled = self.base.clone();
         let mut steps = 0;
         let mut model = self.build(settled.clone(), &mut unread);
@@ -560,7 +602,7 @@ impl<'a> Evaluator<'a> {
                 if !model.conflicts.is_empty() && self.exact {
                     return Ok(model);
                 }
-                let mut open = BTreeSet::new();
+                let mut open = Diagnostics::default();
                 let mut next = merged(self.exact, self.apply_rules(level, &model, &mut open));
                 // Ways found before remain valid. Dropping them could make rules
                 // that refer to each other alternate between two explanations.
@@ -599,7 +641,7 @@ impl<'a> Evaluator<'a> {
                     return Err(Endless::Rules);
                 }
                 derived = next;
-                unread.clear();
+                unread = Diagnostics::default();
                 let facts = settled.iter().chain(&derived).cloned().collect();
                 model = self.build(facts, &mut unread);
                 model.earlier = steps;
@@ -610,7 +652,7 @@ impl<'a> Evaluator<'a> {
         Ok(model)
     }
 
-    fn apply_rules(&self, level: usize, model: &Model, gaps: &mut BTreeSet<Gap>) -> Vec<Fact> {
+    fn apply_rules(&self, level: usize, model: &Model, gaps: &mut Diagnostics) -> Vec<Fact> {
         let mut found = Vec::new();
         for (rule, reasons, at) in &self.rules {
             if *at != level {
@@ -627,7 +669,7 @@ impl<'a> Evaluator<'a> {
                 reasons: reasons.clone(),
                 shown: Arc::default(),
             };
-            for mut row in model.solve(&rule.conditions, start, gaps) {
+            for mut row in model.solve_with(&rule.conditions, start, gaps) {
                 let conclusion = model.settle(&rule.value, &mut row);
                 let (Some(Value::Thing(subject)), Some(value)) = (
                     model.term(&rule.subject, &row),
@@ -650,7 +692,7 @@ impl<'a> Evaluator<'a> {
         found
     }
 
-    fn build(&self, facts: Vec<Fact>, gaps: &mut BTreeSet<Gap>) -> Model<'a> {
+    fn build(&self, facts: Vec<Fact>, gaps: &mut Diagnostics) -> Model<'a> {
         let mut model = Model {
             state: self.state,
             complete: self.complete.clone(),
@@ -772,7 +814,7 @@ impl<'a> Evaluator<'a> {
     }
 
     /// If a property has one value, several ranges for one thing narrow each other.
-    fn narrow(&self, facts: Vec<Fact>, model: &mut Model, gaps: &mut BTreeSet<Gap>) -> Vec<Fact> {
+    fn narrow(&self, facts: Vec<Fact>, model: &mut Model, gaps: &mut Diagnostics) -> Vec<Fact> {
         let groups = self.single_valued(&facts);
         let mut found: Vec<Fact> = Vec::new();
         for fact in &facts {
@@ -1105,6 +1147,15 @@ impl Model<'_> {
         start: Row,
         gaps: &mut BTreeSet<Gap>,
     ) -> Vec<Row> {
+        Diagnostics::plain(gaps, |d| self.solve_with(conditions, start, d))
+    }
+
+    pub(crate) fn solve_with(
+        &self,
+        conditions: &[Condition],
+        start: Row,
+        gaps: &mut Diagnostics,
+    ) -> Vec<Row> {
         self.run(conditions, start, None, gaps)
     }
 
@@ -1118,6 +1169,15 @@ impl Model<'_> {
         start: Row,
         gaps: &mut BTreeSet<Gap>,
     ) -> (Vec<Row>, bool) {
+        Diagnostics::plain(gaps, |d| self.decide_with(conditions, start, d))
+    }
+
+    pub(crate) fn decide_with(
+        &self,
+        conditions: &[Condition],
+        start: Row,
+        gaps: &mut Diagnostics,
+    ) -> (Vec<Row>, bool) {
         let mut undecided = false;
         let rows = self.run(conditions, start, Some(&mut undecided), gaps);
         (rows, undecided)
@@ -1128,7 +1188,7 @@ impl Model<'_> {
         conditions: &[Condition],
         start: Row,
         mut undecided: Option<&mut bool>,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
     ) -> Vec<Row> {
         let keep_failed = undecided.is_some();
         let mut rows = vec![start];
@@ -1166,7 +1226,7 @@ impl Model<'_> {
         condition: &Condition,
         row: &Row,
         keep_failed: bool,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
         next: &mut Vec<Row>,
     ) {
         for mut row in self.bind_units(condition, row) {
@@ -1307,13 +1367,7 @@ impl Model<'_> {
             .collect()
     }
 
-    fn find(
-        &self,
-        condition: &Condition,
-        row: &Row,
-        gaps: &mut BTreeSet<Gap>,
-        found: &mut Vec<Row>,
-    ) {
+    fn find(&self, condition: &Condition, row: &Row, gaps: &mut Diagnostics, found: &mut Vec<Row>) {
         let Condition::Stated {
             subject,
             property,
@@ -1383,7 +1437,7 @@ impl Model<'_> {
                 // answers for every value in it.
                 if self.exact
                     && !matches!(value, Expression::Term(Term::Variable(_)))
-                    && let Some(asked) = self.compute(value, &row, &mut BTreeSet::new())
+                    && let Some(asked) = self.compute(value, &row, &mut Diagnostics::default())
                     && (if *denied {
                         asked.lies_in(&fact.value)
                     } else {
@@ -1430,7 +1484,7 @@ impl Model<'_> {
         &self,
         condition: &Condition,
         row: &Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
         found: &mut Vec<Row>,
     ) {
         let Condition::Stated { subject, value, .. } = condition else {
@@ -1439,7 +1493,9 @@ impl Model<'_> {
         let bound = match value {
             Expression::Term(term) => self.term(term, row).is_some(),
             // Everything else is calculated from values that are known here.
-            _ => self.compute(value, row, &mut BTreeSet::new()).is_some(),
+            _ => self
+                .compute(value, row, &mut Diagnostics::default())
+                .is_some(),
         };
         let thing = matches!(self.term(subject, row), Some(Value::Thing(_)));
         if !thing || !bound {
@@ -1517,7 +1573,7 @@ impl Model<'_> {
         let mut candidate = row.clone();
         let (Some(Value::Thing(id)), Some(wanted)) = (
             &subject,
-            self.computed(value, &mut candidate, &mut BTreeSet::new()),
+            self.computed(value, &mut candidate, &mut Diagnostics::default()),
         ) else {
             return;
         };
@@ -1590,7 +1646,7 @@ impl Model<'_> {
     /// Whether something is recorded that cannot be compared with what is looked
     /// for, such as a date of unknown style or an amount in another unit. It might
     /// be the same, so completeness does not deny it.
-    fn unlike_any(&self, condition: &Condition, row: &Row, gaps: &mut BTreeSet<Gap>) -> bool {
+    fn unlike_any(&self, condition: &Condition, row: &Row, gaps: &mut Diagnostics) -> bool {
         let Condition::Stated {
             subject,
             property,
@@ -1604,7 +1660,7 @@ impl Model<'_> {
         if !self.exact {
             return false;
         }
-        let wanted = self.compute(value, row, &mut BTreeSet::new());
+        let wanted = self.compute(value, row, &mut Diagnostics::default());
         let unit = match value {
             Expression::InUnit(_, unit) => self.term(unit, row),
             _ => None,
@@ -1662,7 +1718,7 @@ impl Model<'_> {
         // the calculated filter to that proof only if a list covers it.
         let mut filter = row.clone();
         filter.reasons = Reasons::one(Support::new());
-        let wanted = self.computed(value, &mut filter, &mut BTreeSet::new());
+        let wanted = self.computed(value, &mut filter, &mut Diagnostics::default());
         let claims = self.complete.iter().filter_map(|complete| {
             if complete.property != property {
                 return None;
@@ -1690,7 +1746,7 @@ impl Model<'_> {
     }
 
     /// Notes why a date as written cannot be used. Returns whether it is one.
-    pub(crate) fn note_undated(&self, value: &Value, gaps: &mut BTreeSet<Gap>) -> bool {
+    pub(crate) fn note_undated(&self, value: &Value, gaps: &mut Diagnostics) -> bool {
         let Value::Dates { style, .. } = value else {
             return false;
         };
@@ -1790,7 +1846,7 @@ impl Model<'_> {
         term: &Term,
         value: &Value,
         mut row: Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
     ) -> Option<Row> {
         let known = match term {
             Term::Fixed(fixed) => fixed.clone(),
@@ -1831,7 +1887,7 @@ impl Model<'_> {
         expression: &Expression,
         value: &Value,
         row: Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
     ) -> Option<Row> {
         match expression {
             Expression::Term(term) => self.unify(term, value, row, gaps),
@@ -1867,12 +1923,7 @@ impl Model<'_> {
     }
 
     // Probes for missing values never become evidence of a derivation.
-    fn compute(
-        &self,
-        expression: &Expression,
-        row: &Row,
-        gaps: &mut BTreeSet<Gap>,
-    ) -> Option<Value> {
+    fn compute(&self, expression: &Expression, row: &Row, gaps: &mut Diagnostics) -> Option<Value> {
         self.expression_value(expression, row, gaps, &mut |_| {})
     }
 
@@ -1880,7 +1931,7 @@ impl Model<'_> {
         &self,
         expression: &Expression,
         row: &mut Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
     ) -> Option<Value> {
         if !self.exact || matches!(expression, Expression::Term(_)) {
             return self.compute(expression, row, gaps);
@@ -1898,7 +1949,7 @@ impl Model<'_> {
         &self,
         expression: &Expression,
         row: &Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
         record: &mut impl FnMut(Calculation),
     ) -> Option<Value> {
         match expression {
@@ -1965,7 +2016,7 @@ impl Model<'_> {
         right: &Expression,
         row: &Row,
         keep_failed: bool,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
     ) -> Option<Row> {
         let mut row = row.clone();
         let mut a = self.computed(left, &mut row, gaps)?;
@@ -2073,13 +2124,13 @@ impl Model<'_> {
         counted: &Term,
         of: &[Condition],
         row: &Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
     ) -> Option<Row> {
         let inner = Row {
             shown: Arc::default(),
             ..row.apart()
         };
-        let (found, undecided) = self.decide(of, inner, gaps);
+        let (found, undecided) = self.decide_with(of, inner, gaps);
         let (failed, mut found): (Vec<Row>, Vec<Row>) = found
             .into_iter()
             .partition(|item| self.exact && item.holds == Holds::No);
@@ -2171,7 +2222,7 @@ impl Model<'_> {
         &self,
         condition: &Condition,
         row: &Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
         check: Option<(&str, &mut SumCauses)>,
     ) -> Option<Row> {
         let Condition::Sum {
@@ -2194,7 +2245,10 @@ impl Model<'_> {
             shown: Arc::default(),
             ..row.apart()
         };
-        let mut rows = self.solve(of, inner, gaps);
+        let mut rows = self.solve_with(of, inner, gaps);
+        if self.exact {
+            keep_general_proofs(self.state, &mut rows);
+        }
         if check.is_some() {
             rows.sort_by_key(|r| (Reverse(r.holds), r.within.len()));
         }
@@ -2252,6 +2306,9 @@ impl Model<'_> {
         let mut incompatible_units = BTreeSet::new();
         let mut operands = BTreeMap::new();
         let mut amounts = Vec::new();
+        // All amounts face the same membership constraints. An earlier
+        // operand cannot make a later one disappear from this reading.
+        let membership = out.within.clone();
         for id in items {
             let name = "\0amount".to_string();
             let wanted = Condition::Stated {
@@ -2263,9 +2320,14 @@ impl Model<'_> {
             };
             let start = Row {
                 values: BTreeMap::new(),
+                within: if self.exact {
+                    membership.clone()
+                } else {
+                    out.within.clone()
+                },
                 ..out.apart()
             };
-            let mut values = self.solve(&[wanted], start, gaps);
+            let mut values = self.solve_with(&[wanted], start, gaps);
             if !self.exact {
                 for found in values {
                     out.within.extend(found.within.iter().cloned());
@@ -2273,9 +2335,7 @@ impl Model<'_> {
                 }
                 continue;
             }
-            if check.is_some() {
-                keep_general_proofs(&mut values);
-            }
+            keep_general_proofs(self.state, &mut values);
             let found = match values.as_slice() {
                 [found] if found.holds == Holds::Yes && found.values[&name].is_range() => found,
                 _ => {
@@ -2296,7 +2356,7 @@ impl Model<'_> {
                     // This operand is evidence for a failed addition too.
                     if check.is_some() {
                         out.reasons = found.reasons.clone();
-                        out.within = found.within.clone();
+                        out.within.extend(found.within.iter().cloned());
                     }
                     match (previous, value) {
                         (Value::Quantity { unit: a, .. }, Value::Quantity { unit: b, .. })
@@ -2316,12 +2376,18 @@ impl Model<'_> {
                 sum = Some(value.clone());
             }
             out.reasons = found.reasons.clone();
-            out.within = found.within.clone();
+            out.within.extend(found.within.iter().cloned());
         }
         if !self.exact {
+            if let Some(apart) = self.never_together(&out.within, &out.within) {
+                out.reasons = out.reasons.beside(&apart);
+            }
             return Some(out.with(result, Value::Unknown));
         }
-        if let Some((key, causes)) = check {
+        if self.never_together(&out.within, &out.within).is_some() {
+            gaps.insert(Gap::DisjointContexts(out.within.clone()));
+            complete = false;
+        } else if let Some((key, causes)) = check {
             if !incompatible_units.is_empty() {
                 causes.insert(
                     SumCause::IncompatibleUnits {
@@ -2342,6 +2408,22 @@ impl Model<'_> {
         }
         let sum = sum.filter(|_| complete);
         if !missing.is_empty() {
+            if let Some(value) = &sum {
+                out.record(Calculation::Subtotal(amounts, value.clone()));
+                let key = Subtotal {
+                    property: property.clone(),
+                    bindings: row.values.clone(),
+                    within: out.within,
+                    holds: out.holds,
+                    sum: value.clone(),
+                    missing: missing.clone(),
+                    rule: row.rule.clone(),
+                };
+                gaps.subtotals
+                    .entry(key)
+                    .and_modify(|r| *r = r.or(&out.reasons))
+                    .or_insert(out.reasons);
+            }
             gaps.insert(Gap::Incomplete { sum, missing });
             return None;
         }
@@ -2356,13 +2438,16 @@ impl Model<'_> {
         property: &str,
         members: BTreeMap<Id, Reasons>,
         out: &mut Row,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
         causes: &mut SumCauses,
     ) -> bool {
         let mut targets: Vec<(Id, Id, Reasons)> = Vec::new();
         let mut complete = true;
+        // A link cannot decide which of another entry's links to examine.
+        // Check the combined context only after all choices are resolved.
+        let scope = out.within.clone();
         for (entry, membership) in members {
-            let Some((target, link)) = self.reference(&entry, property, &out.within, gaps) else {
+            let Some((target, link)) = self.reference(&entry, property, &scope, gaps) else {
                 gaps.insert(Gap::UnresolvedReference(entry));
                 complete = false;
                 continue;
@@ -2414,7 +2499,7 @@ impl Model<'_> {
         entry: &Id,
         property: &str,
         within: &BTreeSet<Id>,
-        gaps: &mut BTreeSet<Gap>,
+        gaps: &mut Diagnostics,
     ) -> Option<(Id, Row)> {
         let lookup = Condition::Stated {
             subject: Term::Fixed(Value::Thing(entry.clone())),
@@ -2427,8 +2512,8 @@ impl Model<'_> {
             within: within.clone(),
             ..Row::showing(&[])
         };
-        let mut matches = self.solve(&[lookup], start, gaps);
-        keep_general_proofs(&mut matches);
+        let mut matches = self.solve_with(&[lookup], start, gaps);
+        keep_general_proofs(self.state, &mut matches);
         let mut rows = matches.into_iter();
         let mut first = rows.next()?;
         let Value::Thing(target) = first.values.get("target")?.clone() else {
@@ -2527,20 +2612,26 @@ fn any_amount(unit: Option<Id>) -> Value {
 
 /// A claim repeated in a narrower context adds no constraint to a sum.
 /// Keep incomparable scopes and different values visible to the caller.
-fn keep_general_proofs(rows: &mut Vec<Row>) {
+fn keep_general_proofs(state: &State, rows: &mut Vec<Row>) {
     if rows.len() < 2 {
         return;
     }
-    rows.sort_by_key(|r| (r.within.len(), Reverse(r.holds)));
-    let mut general: Vec<Row> = Vec::new();
+    // The exact solver groups equal bindings together. Only compare
+    // proofs in the current group, even for a long list of entries.
+    let covers = |a: &Row, b: &Row| a.holds >= b.holds && state.applies(&a.within, &b.within);
+    let mut kept = Vec::new();
+    let mut group: Vec<Row> = Vec::new();
     for row in rows.drain(..) {
-        if !general.iter().any(|r| {
-            r.values == row.values && r.holds >= row.holds && r.within.is_subset(&row.within)
-        }) {
-            general.push(row);
+        if group.first().is_some_and(|r| r.values != row.values) {
+            kept.append(&mut group);
+        }
+        if !group.iter().any(|r| covers(r, &row)) {
+            group.retain(|r| !covers(&row, r));
+            group.push(row);
         }
     }
-    *rows = general;
+    kept.append(&mut group);
+    *rows = kept;
 }
 
 fn is_identity(fact: &Fact, denied: bool) -> bool {

@@ -128,6 +128,10 @@ In a [sum checked against a reference](notation.md#one-amount-per-reference), th
 
 If a value is absent, a gap may show the subtotal of the remaining items, including a genuine zero. If membership or identity is uncertain, no subtotal is safe. If the quantities use different units, the answer names the units and gives no subtotal, regardless of record order. A bare number has no unit and cannot silently acquire one. A failed calculation gives no subtotal either. These checks also apply when another item lacks a value.
 
+The [subtotal evidence](notation.md#follow-a-derivation) distinguishes membership from contribution. Suppose a page lists two entries and only one has a recorded price of 5. The subtotal is 5. A later reading of zero for the other entry would establish a total of 5. The numerical value has stayed the same while the answer to the question has changed.
+
+An amount repeated in a narrower context still counts once. Amounts restricted to mutually exclusive contexts cannot establish a subtotal together. The same membership constraints apply to every amount. The kernel checks each reference against the joint scope of the entries and amounts before combining the scopes of the chosen links.
+
 ## Cases
 
 [The case files](../cases/) contain records, questions and expected answers in the notation. The files beginning with `basic-` hold the first ten cases, among them the [Stagville currency case](../research-artefacts/cases/stagville-currency.md), whose entries no person has verified. [One file](../cases/stories.ivory) shows how far the user stories are met. The others implement the case catalogue. All but the Stagville case are invented and marked as synthetic. A comment `Not covered` in a case file marks what the kernel cannot express, and why.

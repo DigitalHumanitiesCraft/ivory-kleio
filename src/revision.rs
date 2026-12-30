@@ -6,7 +6,7 @@ use std::fmt;
 use serde_json::{Value, json};
 
 use crate::answer::{Answer, Found, Pick, ask};
-use crate::evaluate::{Gap, SumCause, Support, Witness};
+use crate::evaluate::{Gap, Subtotal, SumCause, Support, Witness};
 use crate::evidence::report;
 use crate::record::Id;
 use crate::script::{self, ScriptError};
@@ -164,6 +164,8 @@ struct Membership<'a> {
 
 #[derive(Default, PartialEq, Eq)]
 struct Summary<'a> {
+    subtotals: BTreeMap<(&'a BTreeSet<Pick>, &'a Subtotal), Reported<'a>>,
+    subtotal_witnesses: BTreeSet<(&'a BTreeSet<Pick>, &'a Subtotal, &'a [Witness])>,
     refusals: BTreeMap<(&'a BTreeSet<Pick>, &'a SumCause), Reported<'a>>,
     refusal_witnesses: BTreeSet<(&'a BTreeSet<Pick>, &'a SumCause, &'a [Witness])>,
     findings: BTreeMap<&'a Found, BTreeSet<Reported<'a>>>,
@@ -176,6 +178,16 @@ struct Summary<'a> {
 fn summary(answer: &Answer) -> Summary<'_> {
     let mut result = Summary::default();
     for outcome in &answer.outcomes {
+        for (picks, branch) in outcome.combinations.iter().zip(&outcome.subtotals) {
+            for (subtotal, reasons) in branch {
+                result
+                    .subtotals
+                    .insert((picks, subtotal), (reasons.supports(), reasons.truncated()));
+                result
+                    .subtotal_witnesses
+                    .insert((picks, subtotal, reasons.witnesses()));
+            }
+        }
         for (cause, reasons) in &outcome.sum_refusal {
             for picks in &outcome.combinations {
                 result
@@ -247,10 +259,7 @@ fn changes(a: &Answer, b: &Answer) -> Value {
             conditional = None;
         }
     }
-    for (key, ways) in &before.refusals {
-        let Some(other) = after.refusals.get(key) else {
-            continue;
-        };
+    let mut compare_grounds = |ways: Reported<'_>, other: Reported<'_>, has_choices: bool| {
         let compare = |changed: &mut Option<bool>| {
             if ways != other {
                 *changed = Some(true);
@@ -259,15 +268,25 @@ fn changes(a: &Answer, b: &Answer) -> Value {
             }
         };
         compare(&mut supports);
-        if !key.0.is_empty() {
+        if has_choices {
             compare(&mut conditional);
+        }
+    };
+    for (key, ways) in &before.refusals {
+        if let Some(other) = after.refusals.get(key) {
+            compare_grounds(*ways, *other, !key.0.is_empty());
+        }
+    }
+    for (key, ways) in &before.subtotals {
+        if let Some(other) = after.subtotals.get(key) {
+            compare_grounds(*ways, *other, !key.0.is_empty());
         }
     }
     json!({
         "refusal": !before.refusals.keys().eq(after.refusals.keys()),
         "findings": !before.findings.keys().eq(after.findings.keys()),
         "supports": supports,
-        "witnesses": before.witnesses != after.witnesses || before.refusal_witnesses != after.refusal_witnesses,
+        "witnesses": before.witnesses != after.witnesses || before.refusal_witnesses != after.refusal_witnesses || before.subtotal_witnesses != after.subtotal_witnesses,
         "conditional_supports": conditional,
         "alternatives": before.alternatives != after.alternatives,
         "gaps": before.gaps != after.gaps,

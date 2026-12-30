@@ -43,6 +43,26 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Evidence for incomplete sums
+
+The [subtotal checks](../tests/subtotals.rs) exposed three failures. Prices of 5 and 7 in mutually exclusive contexts produced 5 or 7 depending on the order of the entries. Equal subtotals lost their distinct calculations, both for two pages and for two readings of one page. A different reported price statement could supply the same 5 without a recorded change of witness. The [version 4 report](notation.md#follow-a-derivation) separates each contribution from membership, retains the outer bindings and identifies the rule or question at which the calculation stopped. The database format stays the same.
+
+Further review found that a second proof of a price in a narrower context could hide that price and even a conflict of units. Repeated membership could also hide another price. The evaluator now checks the context hierarchy for repeated proofs. A separate example showed that the first entry's reference could eliminate a competing reference for the next entry. The evaluator checks the links independently under the common constraints of membership and amounts. Renaming the first entry to sort last leaves the ambiguity visible.
+
+A temporary check enumerated all 384 combinations of three distinct entries, four amounts per entry (absent, zero, 5 or 7) and six orders. Both search modes agreed with the expected total, subtotal and missing IDs or absence of any usable amount. A [withdrawal test](../tests/subtotals.rs) checks 31, 32, 33 and 64 grounds in both orders. Beyond 32 the session marks the comparison as uncertain even when it detects the loss of a visible witness. The [dispute tests](../tests/disputes.rs) separately check whether an omitted path changes the answer.
+
+All 471 version 3 reports produced by `64252fc` reproduced, including two refusals. The [fixed report](../tests/fixtures/subtotal-v3.json) fails verification after a change of subtotal. A temporary calculation over the version 4 catalogue checked 2,109 displayed steps, including repeated witnesses. All 54 additions over lists agreed with the amounts shown, including 11 subtotals. Arithmetic alone cannot verify the historical interpretation of the entries. Restoring the [ledger questions](../cases/basic-money.ivory) after a missed reply and export and reload recovered the three changed questions. All 30 reports across both revisions agreed with fresh evaluations.
+
+The [revision check](../tests/session_changes.rs) ran 960 generated sequences with seed `0x3031_2026`. Across 16,510 commits and 1,702 refusals the registered reports matched fresh queries. The session recomputed 9,290 answers.
+
+The run took 560 seconds in the local debug build. A diagnostic replay in eight groups isolated a slow case in round 540 (zero based). Seven groups finished within five seconds each. The diagnostic group containing that round reached its 90 second time limit. In the generated collection after commit 18, a rule derives another date by adding one year. Asking for all dates with `find ?x, ?d where ?x date ?d` reached `evaluation_limit` in about 42 seconds in both the current and preceding builds. Excluding `I13`, the interpretation containing that rule, returned an answer in under one second in both. The timings are diagnostic. The full run checks agreement even on refusals.
+
+The [complete delivery](testing.md#complete-delivery) retained all 41,348 source occurrences after all 37,778 candidate links were withdrawn. In a separate copy the withdrawal of twelve links changed exactly 24 of 75,532 locality and date reports. Their fields and grounds agreed with the CSV comparison at both revisions. Restoring the checkpoint reproduced the event and the ordered report stream. The original revision, saved report and re-export survived the respective replay checks. These questions test links and their evidence. They do not adjudicate the ambiguous references or test the arithmetic of subtotals.
+
+Rust 1.98.1 under WSL passed formatting, Clippy, 247 tests, the doc test command and the temporal round trip. The [mutation audit](../scripts/planted_faults.py) detected 95 faults in the main run and the additional fault that hides shortened grounds in the withdrawal test. Ruff, the website tests, build and link checks passed locally. The native Windows build and hosted workflows remain untested.
+
+A missing entry lacks a unique usable amount under the reading. The report does not explain every cause of absence or enumerate proofs beyond the display limit. The older report formats lack subtotal witnesses. A report that depended on an erroneous answer can fail reproduction.
+
 ### 2026-12-30 Calculations in derivation witnesses
 
 The [calculation checks](../tests/calculations.rs) first failed because the report listed operations in the rule but lacked operands and intermediate results. In the [rye case](../cases/quantities-5-rye.ivory) the converted total changes from 88 to 280/3. The two entries contribute once each. Including the third purchase leaves the same number as a subtotal in a gap. In the [plague case](../cases/quantities-6-plague.ivory) successive comparisons start at 0 and 270 respectively. The final bounds alone would lose the evidence for the first comparison.

@@ -69,7 +69,12 @@ fn conclusion(report: &Value) -> Value {
             }
             branches.insert(
                 picks.to_string(),
-                json!([found, outcome["gaps"], outcome["refusal"]]),
+                json!([
+                    found,
+                    outcome["gaps"],
+                    outcome["refusal"],
+                    outcome["subtotals"][index]
+                ]),
             );
         }
     }

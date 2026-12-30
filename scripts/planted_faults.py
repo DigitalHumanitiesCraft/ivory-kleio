@@ -37,6 +37,62 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "shortened subtotal grounds appear complete after withdrawal",
+        "src/session.rs",
+        ".flat_map(|branch| branch.values())",
+        ".flat_map(|branch| branch.values()).take(0)",
+        "subtotals",
+    ),
+    Fault(
+        "a prior link settles an ambiguous reference",
+        "src/evaluate.rs",
+        "self.reference(&entry, property, &scope, gaps)",
+        "self.reference(&entry, property, &out.within, gaps)",
+        "subtotals",
+    ),
+    Fault(
+        "a repeated price appears to be missing",
+        "src/evaluate.rs",
+        "keep_general_proofs(self.state, &mut values);",
+        "",
+        "subtotals",
+    ),
+    Fault(
+        "selection omits mutually exclusive price contexts",
+        "src/select/names.rs",
+        "self.meet_part(claim, true);",
+        "",
+        "subtotals",
+    ),
+    Fault(
+        "the first price hides a conflicting context",
+        "src/evaluate.rs",
+        "membership.clone()",
+        "out.within.clone()",
+        "subtotals",
+    ),
+    Fault(
+        "equal gaps lose the alternative subtotal",
+        "src/answer.rs",
+        "outcome.subtotals.push(part.1.subtotals);",
+        "",
+        "subtotals",
+    ),
+    Fault(
+        "the subtotal loses its operands",
+        "src/evaluate.rs",
+        "Calculation::Subtotal(amounts, value.clone())",
+        "Calculation::Subtotal(Vec::new(), value.clone())",
+        "subtotals",
+    ),
+    Fault(
+        "a change of subtotal witness goes unreported",
+        "src/revision.rs",
+        " || before.subtotal_witnesses != after.subtotal_witnesses",
+        "",
+        "subtotals",
+    ),
+    Fault(
         "the calculated filter of a proven zero is lost",
         "src/evaluate.rs",
         ".map(|reasons| reasons.and(&filter.reasons))",
@@ -137,8 +193,8 @@ FAULTS = [
     Fault(
         "the projection leaks into sum membership",
         "src/evaluate.rs",
-        "let mut rows = self.solve(of, inner, gaps);",
-        "let mut rows = self.solve(of, row.apart(), gaps);",
+        "let mut rows = self.solve_with(of, inner, gaps);",
+        "let mut rows = self.solve_with(of, row.apart(), gaps);",
         "reference_sums",
     ),
     Fault(
@@ -151,7 +207,7 @@ FAULTS = [
     Fault(
         "a repeated reference narrows the scope",
         "src/evaluate.rs",
-        "keep_general_proofs(&mut matches);",
+        "keep_general_proofs(self.state, &mut matches);",
         "",
         "reference_sums",
     ),
@@ -179,7 +235,7 @@ FAULTS = [
     Fault(
         "a reference outside the context is allowed",
         "src/evaluate.rs",
-        "self.reference(&entry, property, &out.within, gaps)",
+        "self.reference(&entry, property, &scope, gaps)",
         "self.reference(&entry, property, &BTreeSet::new(), gaps)",
         "reference_sums",
     ),

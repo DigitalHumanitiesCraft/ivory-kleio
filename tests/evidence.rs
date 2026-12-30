@@ -1,5 +1,6 @@
 //! Expectations concern the evidence a reader can recover from the report alone.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -496,6 +497,50 @@ fn all_case_reports_reproduce_at_their_recorded_revision() {
                 }
                 let gaps = part["gaps"].as_array().unwrap();
                 assert_eq!(gaps.len(), native.gaps.len(), "{at}");
+                let subtotals = part.get("subtotals").and_then(Value::as_array);
+                let mut covered = BTreeSet::new();
+                if let Some(branches) = subtotals {
+                    assert_eq!(branches.len(), native.combinations.len(), "{at}");
+                    for branch in branches {
+                        for proof in branch.as_array().unwrap() {
+                            check_witnesses(&data, proof, &at);
+                            let number = proof["sum"].as_str().unwrap();
+                            let missing = proof["missing"].as_array().unwrap();
+                            assert!(!missing.is_empty(), "{at}");
+                            let index = gaps
+                                .iter()
+                                .position(|g| {
+                                    g["kind"] == "incomplete"
+                                        && g["sum"] == number
+                                        && g["missing"] == proof["missing"]
+                                })
+                                .expect("no corresponding gap");
+                            covered.insert(index);
+                            for w in proof["witnesses"].as_array().unwrap() {
+                                let step = w["calculations"].as_array().unwrap().last().unwrap();
+                                assert_eq!(step["operation"], "subtotal", "{at}");
+                                assert_eq!(step["result"], number, "{at}");
+                                let items = step["items"].as_array().unwrap();
+                                assert!(
+                                    !items.is_empty() && items.iter().all(|i| !missing.contains(i)),
+                                    "{at}"
+                                );
+                                assert_eq!(
+                                    items.len(),
+                                    step["operands"].as_array().unwrap().len(),
+                                    "{at}"
+                                );
+                            }
+                        }
+                    }
+                }
+                for (i, gap) in gaps.iter().enumerate() {
+                    assert_eq!(
+                        covered.contains(&i),
+                        gap["kind"] == "incomplete" && gap["sum"].is_string(),
+                        "{at}"
+                    );
+                }
                 for (gap, reason) in gaps.iter().zip(&native.gaps) {
                     assert_eq!(gap["text"], show_gap(reason), "{at}");
                 }

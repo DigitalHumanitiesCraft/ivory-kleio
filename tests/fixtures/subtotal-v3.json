@@ -1,0 +1,134 @@
+{
+    "agents": {
+        "A": {
+            "kind": "person",
+            "name": "Editor"
+        },
+        "M": {
+            "kind": "machine",
+            "name": "Reader"
+        }
+    },
+    "alternatives": {},
+    "contexts": {},
+    "contradictions": [],
+    "decisions": [],
+    "effort": {
+        "combinations": 1,
+        "search": 28,
+        "selected": 2,
+        "steps": 6
+    },
+    "engine": {
+        "name": "ivory-kleio",
+        "version": "0.1.0"
+    },
+    "evaluation": "selection",
+    "interpretations": {
+        "Amount": {
+            "agent": "A",
+            "assumed": false,
+            "claims": [
+                {
+                    "kind": "statement",
+                    "text": "a cost 5"
+                }
+            ],
+            "exclusion": null,
+            "grounds": "Recorded amount",
+            "made_on": "2026-12-30",
+            "premises": [],
+            "supersedes": null,
+            "traces": [
+                "t"
+            ]
+        },
+        "List": {
+            "agent": "M",
+            "assumed": false,
+            "claims": [
+                {
+                    "kind": "statement",
+                    "text": "a in page"
+                },
+                {
+                    "kind": "statement",
+                    "text": "b in page"
+                },
+                {
+                    "kind": "distinct",
+                    "text": "distinct a, b"
+                }
+            ],
+            "exclusion": null,
+            "grounds": "Entries",
+            "made_on": "2026-12-30",
+            "premises": [],
+            "supersedes": null,
+            "traces": [
+                "t"
+            ]
+        }
+    },
+    "operations": [
+        "sum",
+        "statement"
+    ],
+    "outcomes": [
+        {
+            "combinations": [
+                []
+            ],
+            "findings": [],
+            "gaps": [
+                {
+                    "kind": "incomplete",
+                    "missing": [
+                        "b"
+                    ],
+                    "sum": "5",
+                    "text": "5 without b"
+                }
+            ],
+            "under": [
+                []
+            ]
+        }
+    ],
+    "question": "find ?n where ?n := sum ?i cost of (?i in page)",
+    "releases": [],
+    "relevant": [
+        "Amount",
+        "List"
+    ],
+    "reported": {},
+    "requested_by": null,
+    "revision": 1,
+    "search": {
+        "candidate_rules": [],
+        "candidates_truncated": false,
+        "excluded_candidates": [],
+        "limit_reached": false
+    },
+    "sources": {
+        "S": {
+            "origin": "synthetic",
+            "title": "Ledger"
+        }
+    },
+    "text": "always: nothing\ngap: 5 without b\n",
+    "traces": {
+        "t": {
+            "content": "a 5, b",
+            "kind": "wording",
+            "locator": "page",
+            "source": "S"
+        }
+    },
+    "version": 3,
+    "view": {
+        "agent": null,
+        "kind": "open",
+        "without": []
+    }
+}
