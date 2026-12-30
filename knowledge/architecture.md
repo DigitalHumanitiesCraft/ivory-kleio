@@ -115,6 +115,7 @@ Shared Astro components and a custom stylesheet implement the specification layo
 | `research-artefacts/` | Corpus, proposal, reading notes and acceptance cases |
 | `src/` | Rust kernel prototype and temporal reference model |
 | `src/bin/ivory.rs` | Command line of the prototype |
+| `src/bin/ivory/explain.rs` | Follow the [evidence of a saved finding](notation.md#explain-a-saved-finding) after strict reproduction |
 | `examples/measure.rs` | Large invented collections, how long they take and how much of them is selected |
 | `scripts/csv_to_ivory.py` | Prepare one delivery for the native loader using Python's standard library |
 | `scripts/check_csv_reader.py`, `scripts/check_regesta.py` | Check the converter on synthetic boundary cases and both complete local exports. Optionally keep the [year study](notation.md#inspect-year-searches) as a native database. |

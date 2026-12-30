@@ -43,6 +43,18 @@ Entries record substantive transitions and the evidence behind them. The [archiv
 
 ## Entries
 
+### 2026-12-30 Explanations of saved findings
+
+The [explanation command](notation.md#explain-a-saved-finding) reproduces the complete version 8 report before applying any display filter. It follows the original claim positions for each combination, including qualifications. The evaluator, database format and saved reports are unchanged.
+
+I checked the [year study](#2026-12-30-competing-year-searches-in-the-register) against both complete CSVs. Counting a finding each time it appeared in a combination gave 756 instances across the eight original combinations and 326 each in the preview and the trial revision. I checked the triples, sets of grounds, claim positions, rule applications, bindings, interpretation authors, row contents and selected passages. I.6525 led to 1167 in all eight combinations. Four used the literal end date and four the editorial correction. Only the latter four survived in each trial. The actual revision alone named the withdrawal decision.
+
+The reviewer had seen earlier coordination messages on M3. I reproduced both remaining objections. With three overlapping pairwise choices there was no compatible combination, and an explanation of a replacement omitted its original choice. The [tests](../tests/explain.rs) now distinguish incompatible choices from evaluated contradictions and follow replacements to their declarations. They also check withdrawal of the other member, repeated adoptions, nested reported statements and a changed trace outside the filter.
+
+I repeated the requests of 471 older reports on 36 case files and checked the explanations of the newly generated version 8 reports against their structured evidence. The comparison covered 15,688 lines of findings, conditions, inputs and operations, including the proofs of contradictions, subtotals and refused sums. It checks the rendering. The historical conclusions remain open to review.
+
+The first planted substitution of merged grounds for branch evidence survived the test. I added checks that exclude the other branch's claims and require exactly one set in each branch of this example. All three targeted faults then failed their tests. The Rust suite passed 297 tests. The two command line suites passed again after strengthening the assertions. Formatting, Clippy, documentation tests, the temporal round trip, Ruff and the website checks passed. The build again warned about the competing route for `/404`.
+
 ### 2026-12-30 Individual findings after a withdrawal
 
 The [impact command](notation.md#inspect-individual-changes) lists the findings lost, gained or retained on different displayed grounds. It also shows retained findings with shortened lists. The revision comparison and the evidence format are unchanged.

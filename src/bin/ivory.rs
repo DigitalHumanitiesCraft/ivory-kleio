@@ -19,6 +19,9 @@ use ivory_kleio::view::{Perspective, View};
 use serde::Deserialize;
 use serde_json::json;
 
+#[path = "ivory/explain.rs"]
+mod explain;
+
 const USAGE: &str = "Usage:
   ivory check SCRIPT...                      ask the questions of scripts and compare the answers
   ivory load SCRIPT DATABASE                 create a database from the records of a script
@@ -34,6 +37,8 @@ const USAGE: &str = "Usage:
       --json [--by AGENT]                    include evidence, revision and optional requester
       --everything                           evaluate the whole database, to check an answer
   ivory reproduce DATABASE REPORT            repeat an ask report and compare every field
+  ivory explain DATABASE REPORT [--match VARIABLE VALUE]...
+                                             verify the report and follow its derivations
   ivory verify DATABASE                      check every byte and every record of a database
   ivory export DATABASE                      write all records in the notation
   ivory why DATABASE INTERPRETATION          show who claims something, and on what grounds
@@ -166,6 +171,7 @@ fn run(arguments: &[&str]) -> Result<bool, Failure> {
             println!("intact: {} revisions, {records} records", store.revision());
         }
         ["export", database] => print!("{}", script::write(open(database)?.commits())),
+        ["explain", database, path, options @ ..] => explain::run(database, path, options)?,
         ["reproduce", database, path] => {
             let saved = serde_json::from_slice(&std::fs::read(path)?)?;
             ivory_kleio::evidence::reproduce(&open(database)?, &saved)?;

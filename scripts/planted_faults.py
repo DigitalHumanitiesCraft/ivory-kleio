@@ -37,6 +37,20 @@ class Fault(NamedTuple):
 
 FAULTS = [
     Fault(
+        "explanation cites a merged witness in every combination",
+        "src/bin/ivory/explain.rs",
+        'finding["by_combination"].get(j).unwrap_or(finding)',
+        "finding",
+        "explain",
+    ),
+    Fault(
+        "explanation accepts an unverified answer",
+        "src/bin/ivory/explain.rs",
+        "ivory_kleio::evidence::reproduce(&store, &report)?;",
+        "let _ = &store;",
+        "explain",
+    ),
+    Fault(
         "impact uses only merged grounds",
         "src/text.rs",
         "item.ways.extend(local.supports());",

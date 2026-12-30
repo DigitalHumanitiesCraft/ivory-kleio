@@ -36,6 +36,7 @@ The machine interpretation `Read.NAME.2` asserts membership and exposes each non
 | `ivory traces DB [--at N]` | One JSON line per source occurrence with its `revision` and zero-based `position` in commit order, even after every identification has been withdrawn. |
 | `ivory ask DB QUESTION --json [--by AGENT]` | A report under the same options as a text query. The declared requester must exist at the revision. Omit it for an unknown requester. The perspective selected by `--as` is independent. |
 | `ivory reproduce DB REPORT` | Read a saved JSON answer or query refusal, repeat its request and check every field. A different version, changed evidence or different effort can fail this strict check. |
+| `ivory explain DB REPORT [--match VARIABLE VALUE]...` | Reproduce a version 8 answer and [follow its derivations](#explain-a-saved-finding). |
 | `ivory append DB SCRIPT --at N` | Add one commit to the current revision N. Refuse stale input, questions or multiple commits. |
 | `ivory compare DB FROM TO QUESTION [--as AGENT]` | Evaluate twice. Return both reports and the differences described below. |
 | `ivory impact DB QUESTION [--at N] [--as AGENT]` | Add either `--to M` for another revision or one or more `--without ID` options for a preview. [Inspect individual findings](#inspect-individual-changes). |
@@ -84,6 +85,23 @@ ivory impact DATABASE "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r"
 In the last question, the 1177 key disappears. Follow the remaining 1167 findings for R.1750 through `Reading.R.1750` to `Passage.R.1750` and the complete row. A year is a retrieval key under the selected policy. Several keys can lead to the same occurrence. The preview leaves the choices open. An empty answer outside the three regesta says nothing about their dates.
 
 For the [trial withdrawal](journal.md#2026-12-30-individual-findings-after-a-withdrawal) on a copy, replace `--without Columns.R.1750` in the last command with `--to 4`. Look for I.6525 at both years. I.6512 has the same printed register ID and refers to a different regest. Its grounds stay the same.
+
+### Explain a saved finding
+
+The [year search](#inspect-year-searches) gives two reasons for retrieving I.6525 under 1167. Save the original question with all its results. Select a finding for inspection after reproducing that report.
+
+```sh
+ivory ask DATABASE "find ?i, ?r, ?y where ?r search_year ?y, ?i candidate ?r" --at 3 --json > years.json
+ivory explain DATABASE years.json --match i I.6525 --match y 1167
+```
+
+In the combinations using `Columns.R.1750`, claim 1 uses the end date. In the others, claim 0 of `Reading.R.1750` uses the wording and the row identifier. Both proofs use the same link. Its declared premises identify the two extracted rows. The occurrence I.6512 shares the printed ID with I.6525 and has a separate link.
+
+Use the variable name without `?` and the exact string from the finding's `values`. Text values include their quotation marks. All filters must match. A match can occur under several combinations or in several contexts. The original query stays intact, including any calculations and disputes. Outcome, combination, finding and claim numbers count from zero. Each combination shows its own reported sets of grounds and one witness per set. A qualification limits a result. An assumption can enter a derivation without a source trace.
+
+An unfiltered explanation includes gaps, partial sums, refused sums and contradictions. If the choices admit no combination, the explanation says so. A refused question has its own explanation. With filters, only matching findings appear. A missing match, a filter on a refused question or a failed reproduction stops the command with exit code 2.
+
+Follow the numbered claims to the interpretations, premises, traces, sources and recorded agents below the findings. Reported statements can cite other reported statements. Decisions, releases, original choices and the other conditions of a combination describe the view in which the result holds. Their presence implies no endorsement by the requester. The context dictionary covers the original report. A trace can include a whole source row, even in filtered output. Keep the report and explanation with the local research material. Use `reproduce` for older versions.
 
 ### Follow a derivation
 
