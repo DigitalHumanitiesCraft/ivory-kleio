@@ -25,7 +25,7 @@ This plan leads to the first native Rust engine for historical information, whos
 
 The order agreed on 2026-12-30 governs the work. Milestone numbers identify technical checks and remain stable.
 
-1. Review the [core model](core-model.md) together. Start with the [definition of historical information](project.md) and ask what a researcher can dispute independently. For each distinction, record a source example, a counterexample and the answer expected before inspecting the code. Check how a trace, a reading, an inference and a scholarly decision can each be revised.
+1. Review the [core model](core-model.md) together. Compare the [dissertation starting point](project.md) with the [source derivation criterion](interpretation-result.md#definition-and-evidence). Examine the role of context in direct and indirect derivations. For each distinction, record a source example, a counterexample and the answer expected before inspecting the code. Check which production links, grounds and decisions change when a reading is corrected.
 2. Complete [Stagville](../research-artefacts/cases/stagville-currency.md) in M6. Check the image, the proposed readings and all five questions, including the two independent changes in Q5. Distinguish two records of one transaction from two transactions of equal value.
 3. Give agents access in M5. Check natural language translation separately from execution and scholarly adoption.
 4. Implement M4. When a reading changes, check both the value and its grounds. An independent derivation may preserve the value.

@@ -19,17 +19,23 @@ related: [project, requirements-integration, core-model, research-methodology]
 
 # Historical information as an interpretation result
 
-This research variant tests a definition for source-critical historical inquiry. The [core model](core-model.md) remains the reference for the running program. No implementation or adoption of this variant is implied.
+The project owner decided the criterion for historical information on 2026-12-30. This variant proposes how to represent it. The [core model](core-model.md) remains the reference for the running program.
 
 ## Definition and evidence
 
-Historical information is a revisable result in which people reconstruct some aspect of the past through context-sensitive, critical interpretation of traces or earlier interpretations, accounting for material uncertainty and competing readings.
+Historical information is a result whose content derives directly or indirectly from a historical source, whether humans, AI systems or both produce it.
+
+The criterion applies before any review or adoption. A historical source can be a manuscript, an oral account, wear on a threshold or a digital record. The inquiry determines what serves as a source. An unreviewed AI transcription of a ledger page and a date extracted from that transcription are both historical information. Each has its own provenance. Either may be wrong.
+
+### Earlier definition
+
+The earlier working definition in this variant was “Historical information is a revisable result in which people reconstruct some aspect of the past through context-sensitive, critical interpretation of traces or earlier interpretations, accounting for material uncertainty and competing readings.” It made human critical judgement a condition of membership. The decision above supersedes that condition.
 
 The [dissertation](https://unipub.uni-graz.at/obvugrhs/download/pdf/12127700), §3.6, p. 55, describes “contextualised interpretations of past events, conditions or states”. The full definition also specifies human agency, critical analysis of fragmentary sources, temporal, cultural and social contexts, uncertainty, multiple perspectives, provisionality and the power of sources to invalidate unsupported interpretations. Page 54 treats the infological equation as an abstraction. The [dissertation reading](../research-artefacts/reading-notes/dissertation-requirements.md) identifies the representation. The definition on p. 55, the close of p. 54 and the opening of p. 56 were checked again against the same PDF.
 
-In this reconstruction interpretation is an activity, and information is one result of it. Context and critical judgement are constitutive. A surviving identifier, a known author, an exact date, an explicit confidence score and a database entry are documentation conditions only where a specific task requires them. The historical object may itself be an interpretation. A finding about present evidence has to be distinguished from a reconstruction of past possibilities.
+The new criterion extends the dissertation's account. Source criticism, context, uncertainty and alternative readings matter when assessing a result and deciding how to use it. A missing identifier, an unknown author or an incomplete production record may limit what we can establish about its origin.
 
-The extension to unintended traces, the treatment of mediated computation and the following calculus are project hypotheses. The [source review](../research-artefacts/reading-notes/initial-source-record.md#model-review) motivates the distinction between signs, readings and further uses. It supplies no proof of the calculus.
+The [source review](../research-artefacts/reading-notes/initial-source-record.md#model-review) motivates the distinction between signs, readings and further uses. The formalisation below is a project proposal.
 
 ## A finite representation
 
@@ -39,11 +45,19 @@ Each h ∈ U has act(h) ∈ E and content(h) ∈ Y. One act may yield several re
 
 For recorded input descriptions X = D × K × C × A × M × T, the components describe evidence used, prior knowledge, context, participating agents, method and temporal context. D consists of finite sets of role-labelled references into B ⊔ U. Record a partial map origin: U ⇀ X for the input description at production of each result. Require a strict partial order ≺ on production acts. If origin(h) uses an earlier result u as an input, act(u) ≺ act(h). This condition applies to all production dependencies, including those recorded as background knowledge. Joint outputs may share inputs, but cannot be each other's production inputs. If order cannot be established, leave the dependency unresolved. A reference in the content is not a production dependency. A later justification cannot change that history. Distinguish the time described, production of the evidence, interpretation and database revision. Unknowns in the description do not require invented values. R = {(origin(h), content(h)) | h ∈ dom(origin)} ⊆ X × Y associates descriptions with observed contents. F(x) = {y ∈ Y | (x,y) ∈ R} is equivalent to R. This projection forgets occurrences, joint compatibility and grounds. F(x) = ∅ means that no assignment of an output to x is recorded. An output with unknown origin may still exist. It cannot establish historical absence. Deterministic execution under fixed rules is a separate operation.
 
-## Admission and support
+## Source derivation
 
-The subset H ⊆ U records results meeting the definition at production. Admission requires a past-directed reconstruction, a critically warranted connection to evidence, and human responsibility for the interpretation and its scope. It must mark relevant uncertainty and competing readings identifiable at that stage. Trace the evidential connection through a finite chain to an observation, including a critically assessed surviving report of a lost source. A bare assertion, its repetition or a declared assumption alone never qualifies. A source may be evidence for the occurrence of an assertion while giving poor grounds for its content. A later discovery can defeat support without erasing the earlier act. An undocumented act may have qualified even if we cannot establish that today. Record unresolved classifications separately from known exclusions.
+For a given inquiry, H ⊆ U comprises the results whose content derives from a historical source. For an indirect derivation, trace the particular contribution used at each step back to the source. A result can serve as input to further interpretation. Its different components can have different origins.
 
-If two calendars were equally well supported, silently issuing one date as certain fails the uncertainty condition. A conditional result can qualify. This test concerns the handling of known underdetermination, not infallibility. H is a scholarly classification supplied to the model. The calculus below tests support among candidates including auxiliary hypotheses, so membership in its output cannot confer historical status.
+For example, a calendar conversion draws on a recorded date and an assumed calendar. The converted date derives from the entry under that assumption. Extracting the calendar name alone reproduces only the assumption. The source contribution to the date does not extend to the calendar name.
+
+The order of production constrains possible derivations. Establishing one requires a connection between the contents at each step. If documentation is incomplete, the origin may remain unresolved.
+
+### Provenance, validity and adoption
+
+- Provenance records how a result came about. For each production act record the participants and their roles where known. A researcher may select a page, an AI system transcribe it, a second system extract dates and a researcher correct one reading. Preserve the earlier outputs. Human Agency and AI participation can coexist in one act. Whether AI participation warrants the term *AI Agency* remains a theoretical hypothesis.
+- Validity concerns what the evidence warrants in a given view and revision. Mistaking a faded digit for another digit still yields a source-derived reading. Evidence may rule it out. The consequences for a calculation depend on whether it has other grounds.
+- Adoption records who accepted which result, when and on what grounds. A review may end without adoption. A change of adoption can change a researcher's view. Neither adoption nor rejection changes the origin of a result.
 
 ## Support under revision
 
@@ -66,13 +80,13 @@ Give a conditional reconstruction its own content type. For example, “if Julia
 ## Boundary tests
 
 - Wear on a threshold may support a former route in the light of building phases. Neither the wear nor a present measurement alone supplies that reconstruction. Communicative intent is unnecessary. A map can express the route without a sentence.
-- A present practice can have a documented past phase. A current weather measurement without a retrospective interpretation falls outside the definition. The temporal criterion concerns the object under investigation, not the age of a file.
-- A mistaken but critically argued date remains an attributable result. A fabricated date without evidential reasoning fails the definition. Its appearance in a forgery can become evidence of historical deception when the forgery and the intent have independent support.
+- A current weather reading used only for a forecast has no historical source role in that task. The same record may later serve as a source in a history of climate observation.
+- A mistaken reading derives from the source. A hallucinated detail has no such derivation. Supplying the source as input cannot establish the link, and missing documentation alone cannot disprove it.
 - A failed search first describes a retrieval attempt. To infer an absent register entry, assess coverage and retrieval. To infer that an event did not occur, also justify expected registration and survival. Without those warrants the event stays open.
-- Two calendars can yield two conditional dates. A justified procedure may compute each when the inputs and applicability conditions have been critically assessed. Unreviewed extraction remains a proposal. A correct conversion alone cannot decide which calendar a writer used.
+- An AI system reads a date, extracts its year and converts it under an assumed calendar. All three source-derived results qualify before review. Presenting one possible calendar as certain may be unwarranted. A correct conversion alone cannot decide which calendar a writer used.
 - Compatible roles of one person can coexist. Exclusive birth dates under a single-date rule require separate views. Two scholars can independently support the same date. Defeating one argument leaves the other available.
 - A document may describe a journey that never happened. Reporting what it describes, accepting the itinerary and attributing an intention to deceive are three different judgements.
 
 ## Open boundary
 
-Should human source criticism of a rule, its scope and the assignment of inputs suffice for a computed historical result without individual endorsement? This variant proposes yes for licensed applications, retaining the conditions and distinguishing later endorsement. A complete semantics for narrative form, the choice of admissible views, probabilistic dependence and the adequacy of the traces in any particular inquiry remain outside the finite support calculation.
+What role does context play in deriving historical information? In particular, when does it contribute to the meaning of the result, and when does it only help evaluate that result?
