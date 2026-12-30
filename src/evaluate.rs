@@ -337,6 +337,8 @@ pub type Subtotals = BTreeMap<Subtotal, Reasons>;
 pub(crate) struct Diagnostics {
     pub gaps: BTreeSet<Gap>,
     pub subtotals: Subtotals,
+    // A scoped count can depend on an otherwise matching entry being excluded.
+    blocked: Option<Vec<Reasons>>,
 }
 
 impl Diagnostics {
@@ -1072,6 +1074,50 @@ impl<'a> Evaluator<'a> {
 }
 
 impl Model<'_> {
+    // The full evaluation stops on a contradiction. A different rule may
+    // already be applicable there, even though its conclusion was never
+    // materialised. Check the bindings and conclusion before citing it.
+    pub(crate) fn permits_reduction(&self, trial: &Self, smaller: &Conflict) -> bool {
+        let before = &self
+            .first_conflict
+            .as_ref()
+            .expect("original conflict")
+            .witness;
+        let bindings = |model: &Self, rule: &Rule| {
+            let mut start = Row::showing(&[]);
+            start.within.clone_from(&rule.within);
+            let mut gaps = Diagnostics::default();
+            model
+                .solve_with(&rule.conditions, start, &mut gaps)
+                .into_iter()
+                .filter_map(|mut row| {
+                    let expression = model.settle(&rule.value, &mut row);
+                    let value = model.computed(&expression, &mut row, &mut gaps)?;
+                    Some((row.values, row.within, row.holds, value))
+                })
+                .collect::<BTreeSet<_>>()
+        };
+        let used = &smaller.witness;
+        for input in used.inputs.iter().chain(&used.qualified_by) {
+            if before.inputs.contains(input) || before.qualified_by.contains(input) {
+                continue;
+            }
+            if let Input::Claim(id, at) = input
+                && let Claim::Rule(rule) = &self.state.interpretation(id).unwrap().claims[*at]
+            {
+                let expected = bindings(trial, rule);
+                if expected.is_empty()
+                    || !expected.is_subset(&bindings(self, rule))
+                    || self.exhausted()
+                    || trial.exhausted()
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     /// Records that these cannot all hold. What only makes them exclude each other
     /// is no side of its own.
     fn clash(&mut self, kind: ConflictKind, sides: &[&Reasons], background: Option<&Reasons>) {
@@ -1336,7 +1382,16 @@ impl Model<'_> {
                     counted,
                     of,
                 } => {
-                    next.extend(self.count(result, counted, of, row, gaps));
+                    for count in self.count(result, counted, of, row, gaps) {
+                        // Reach needs the union to discover incompatible scopes,
+                        // but a later condition may name just one usable scope.
+                        if !self.exact && count.within != row.within {
+                            let mut possible = count.clone();
+                            possible.within.clone_from(&row.within);
+                            next.push(possible);
+                        }
+                        next.push(count);
+                    }
                 }
                 Condition::Sum { .. } => {
                     next.extend(self.sum(condition, row, gaps, None));
@@ -1481,6 +1536,16 @@ impl Model<'_> {
                 && let Some(reasons) = self.never_together(&row.within, &fact.within)
             {
                 if self.exact {
+                    if let Some(blocked) = &mut gaps.blocked {
+                        let mut probe = Diagnostics::default();
+                        let name = Value::Thing(fact.subject.clone());
+                        if let Some(hit) = self.unify(subject, &name, row, &mut probe)
+                            && let Some(hit) =
+                                self.unify_expression(value, &fact.value, hit, &mut probe)
+                        {
+                            blocked.push(hit.reasons.and(&fact.reasons).and(&reasons));
+                        }
+                    }
                     continue;
                 }
                 row.reasons = row.reasons.beside(&reasons);
@@ -2189,6 +2254,56 @@ impl Model<'_> {
         (equal.unwrap_or(Holds::Possibly), None)
     }
 
+    // Each item needs one proof. Keep incomparable scopes for subsequent
+    // rules and denials. A broader proof subsumes a narrower duplicate.
+    fn count_scopes<'r, K: Ord>(
+        &self,
+        rows: &'r [Row],
+        key: impl Fn(&'r Row) -> K,
+        gaps: &mut Diagnostics,
+    ) -> Vec<BTreeSet<Id>> {
+        let all: BTreeSet<_> = rows.iter().flat_map(|r| r.within.iter().cloned()).collect();
+        if all.is_empty() {
+            return vec![all];
+        }
+        let mut groups = BTreeMap::<K, Vec<&Row>>::new();
+        for row in rows {
+            let group = groups.entry(key(row)).or_default();
+            // The strongest evidence comes first.
+            if group.first().is_none_or(|first| first.holds == row.holds) {
+                group.push(row);
+            }
+        }
+        let mut groups: Vec<_> = groups.into_values().collect();
+        groups.sort_by_key(Vec::len);
+        let mut scopes = vec![BTreeSet::new()];
+        for group in groups {
+            let mut next = Vec::new();
+            for previous in &scopes {
+                for candidate in &group {
+                    let scope = previous | &candidate.within;
+                    self.steps.set(self.steps.get() + next.len() + 1);
+                    if self.exhausted() {
+                        return Vec::new();
+                    }
+                    if self.never_together(&scope, &scope).is_some()
+                        || next.iter().any(|known| self.state.applies(known, &scope))
+                    {
+                        continue;
+                    }
+                    next.retain(|known| !self.state.applies(&scope, known));
+                    next.push(scope);
+                }
+            }
+            if next.is_empty() {
+                gaps.insert(Gap::DisjointContexts(all));
+                return next;
+            }
+            scopes = next;
+        }
+        scopes
+    }
+
     fn count(
         &self,
         result: &str,
@@ -2196,92 +2311,92 @@ impl Model<'_> {
         of: &[Condition],
         row: &Row,
         gaps: &mut Diagnostics,
-    ) -> Option<Row> {
+    ) -> Vec<Row> {
         let inner = Row {
             shown: Arc::default(),
             ..row.apart()
         };
-        let (found, undecided) = self.decide_with(of, inner, gaps);
+        let mut local = Diagnostics::default();
+        if self.exact && !self.disjoint.is_empty() {
+            local.blocked = Some(Vec::new());
+        }
+        let (found, undecided) = self.decide_with(of, inner, &mut local);
+        let blocked = local.blocked.take().unwrap_or_default();
+        gaps.extend(local);
         let (failed, mut found): (Vec<Row>, Vec<Row>) = found
             .into_iter()
             .partition(|item| self.exact && item.holds == Holds::No);
-        // What is certain, applies most widely and rests on least comes first, so
-        // that the answer is not limited more than it needs to be.
         found.sort_by_key(|item| {
             let least = item.reasons.first().len();
             (Reverse(item.holds), item.within.len(), least)
         });
         let mut out = row.clone();
-        // One name stands for each thing found, with whether it certainly belongs.
+        for excluded in &blocked {
+            out.reasons = self.also(&out.reasons, excluded);
+        }
+        // A shared name or an established identification gives alternative
+        // proofs for a single item. Keep the identity in the explanation.
         let mut things: Vec<(Value, Holds)> = Vec::new();
-        // All names under which they were found.
-        let mut counted_names: Vec<(Value, Holds)> = Vec::new();
+        let mut names = BTreeMap::new();
         for item in &found {
-            if self.exact
-                && let Some(value) = self.term(counted, item)
-                && counted_names
-                    .iter()
-                    .any(|(name, holds)| *name == value && *holds >= item.holds)
-            {
-                // The thing is counted already. That it was found again explains the
-                // number, but must not limit it to a context.
-                if item.within.is_subset(&out.within) {
-                    out.reasons = self.also(&out.reasons, &item.reasons);
-                }
-                continue;
+            if !self.exact {
+                out.within.extend(item.within.iter().cloned());
+                out.reasons = self.also(&out.reasons, &item.reasons);
             }
-            out.within.extend(item.within.iter().cloned());
-            out.reasons = self.also(&out.reasons, &item.reasons);
-            // In a reach evaluation, conditions without a match leave this open.
             let Some(value) = self.term(counted, item) else {
                 continue;
             };
-            counted_names.push((value.clone(), item.holds));
-            let mut known = false;
-            for (thing, holds) in &mut things {
+            if self.exact && names.contains_key(&value) {
+                continue;
+            }
+            let mut known = None;
+            for (index, (thing, holds)) in things.iter_mut().enumerate() {
                 let (one, reasons) = self.relation(thing, &value);
                 if let Some(reasons) = &reasons {
                     out.reasons = self.also(&out.reasons, reasons);
                 }
                 if one == Holds::Yes {
-                    known = true;
+                    known = Some(index);
                     *holds = item.holds.max(*holds);
                 }
             }
-            if !known {
+            names.insert(value.clone(), known.unwrap_or(things.len()));
+            if known.is_none() {
                 things.push((value, item.holds));
             }
-        }
-        if let Some(apart) = self.never_together(&out.within, &out.within) {
-            if self.exact {
-                gaps.insert(Gap::DisjointContexts(out.within));
-                return None;
-            }
-            out.reasons = out.reasons.beside(&apart);
         }
         let complete = match of {
             [only] if !self.unlike_any(only, row, gaps) => self.recorded_completely(only, row),
             _ => None,
         };
         if !self.exact {
+            if let Some(apart) = self.never_together(&out.within, &out.within) {
+                out.reasons = out.reasons.beside(&apart);
+            }
             if let Some(reasons) = &complete {
                 out.reasons = out.reasons.beside(reasons);
                 if let [only] = of {
                     out.reasons = self.beside_all(out.reasons, only, row);
                 }
             }
-            return Some(out.with(result, Value::Unknown));
+            return vec![out.with(result, Value::Unknown)];
         }
-        if things.is_empty() {
-            // Zero needs a reason: everything that came into question is excluded, or
-            // the record is complete.
-            if (failed.is_empty() || undecided) && complete.is_none() {
-                gaps.insert(Gap::NothingFound);
-                return None;
-            }
-            for reasons in failed.iter().map(|item| &item.reasons).chain(&complete) {
-                out.reasons = self.also(&out.reasons, reasons);
-            }
+        let (proofs, scopes) = if !things.is_empty() {
+            let item = |r: &Row| self.term(counted, r).map(|name| names[&name]);
+            let scopes = self.count_scopes(&found, item, gaps);
+            (found, scopes)
+        } else if let Some(reasons) = &complete {
+            out.reasons = self.also(&out.reasons, reasons);
+            (Vec::new(), vec![BTreeSet::new()])
+        } else if !failed.is_empty() && !undecided {
+            let scopes = self.count_scopes(&failed, |r| &r.values, gaps);
+            (failed, scopes)
+        } else {
+            gaps.insert(Gap::NothingFound);
+            return Vec::new();
+        };
+        if scopes.is_empty() {
+            return Vec::new();
         }
         let certain: Vec<&Value> = things
             .iter()
@@ -2291,9 +2406,23 @@ impl Model<'_> {
         let apart = largest_group(certain.len(), |a, b| {
             self.relation(certain[a], certain[b]).0 == Holds::No
         });
-        let number = |count: usize| Some(Number::from_integer(count as i64));
-        let number = Extent::between(number(apart), number(things.len()))?;
-        Some(out.with(result, Value::Quantity { number, unit: None }))
+        let bound = |count: usize| Some(Number::from_integer(count as i64));
+        let number =
+            Extent::between(bound(apart), bound(things.len())).expect("ordered count bounds");
+        let value = Value::Quantity { number, unit: None };
+        scopes
+            .into_iter()
+            .map(|scope| {
+                let mut answer = out.with(result, value.clone());
+                answer.within.extend(scope);
+                for item in &proofs {
+                    if self.state.applies(&item.within, &answer.within) {
+                        answer.reasons = self.also(&answer.reasons, &item.reasons);
+                    }
+                }
+                answer
+            })
+            .collect()
     }
 
     pub(crate) fn sum(

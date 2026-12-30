@@ -322,7 +322,7 @@ Context. Measurements recorded in the [journal](journal.md) showed that deriving
 
 Choice. The indexes select the interpretations that can affect a question, and the evaluation runs on them. The evaluation of everything remains as the measure and can be called with `--everything`.
 
-Justification. Both have to give the same answer, so every answer can be checked. The owner agreed on 2026-12-27, including one difference. A question that exceeds the limits on the whole collection may be answered on the selection. A [second possible difference](engine-architecture.md#what-is-known-and-what-may-differ) was found later and is open.
+Justification. Both have to give the same answer, so every answer can be checked. The owner agreed on 2026-12-27, including one difference. A question that exceeds the limits on the whole collection may be answered on the selection. The [later disagreement](journal.md#2026-12-30-disputes-beyond-the-displayed-grounds) over shared premises was an error. The [boundary checks](../tests/disputes.rs) require agreement even when some grounds are omitted from display.
 
 Effect. A question about one person in an invented register costs the same whatever the size of the register. In small, closely connected case files most of the content is selected. The [conditions for giving up](engine-architecture.md#points-at-which-the-design-is-given-up) await real data.
 

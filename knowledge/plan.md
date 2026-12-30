@@ -64,7 +64,7 @@ The first native prototype is finished when
 | Growth | M7 One pass | open choices that do not affect each other no longer multiply the work |
 | Growth | M8 Size | measured decision about the next step |
 
-The first native prototype consists of M0 to M6. M0 to M3 passed their recorded checks. A [later boundary test](journal.md#2026-12-30-disputes-beyond-the-displayed-grounds) found a case outside the original M3 comparisons. [Engine architecture](engine-architecture.md#checks) defines the checks for M4 and M7.
+The first native prototype consists of M0 to M6. M0 to M3 passed their recorded checks. A [later boundary test](journal.md#2026-12-30-disputes-beyond-the-displayed-grounds) found and corrected a discrepancy outside the original M3 comparisons. [Engine architecture](engine-architecture.md#checks) defines the checks for M4 and M7.
 
 ### M0 to M3, finished
 
@@ -82,6 +82,8 @@ Entry condition. M3.
 The [session](notation.md#keep-questions-open) keeps answers with the places searched for them. It lists the registered questions affected by a withdrawal or replacement. A [comparison](engine-architecture.md#changes) can identify a changed answer even when its value is unchanged. Check shortened lists of grounds separately.
 
 Exit condition. After every step of random changes, kept answers equal new ones, and counters show that unaffected answers were not computed again.
+
+The [revision and scope checks](journal.md#2026-12-30-counts-and-conflict-proofs-after-revision) distinguish the loss of a visible proof from an unknown change behind the display limit. The comparison covers registered questions. The delivery experiment measures reuse for a specific edit. Other changes can trigger conservative recomputation.
 
 ### M5 Agents
 

@@ -647,12 +647,15 @@ fn smallest<'a>(
         let model = Evaluator::new(state, &without, reported, true)?
             .keep_context_limits(original)
             .derive(&mut BTreeSet::new())?;
-        *steps += model.effort();
-        if let Some(reduced) = model.first_conflict {
-            // Removing a claim can expose a different kind of conflict.
-            conflict = reduced;
-            conflict.grounds = without;
+        // A trial can make a date usable or widen a narrowed range. Only
+        // a proof that also held before the trial explains this exclusion.
+        let prior = original.effort();
+        if let Some(reduced) = &model.first_conflict
+            && original.permits_reduction(&model, reduced)
+        {
+            conflict = reduced.clone();
         }
+        *steps += model.effort() + (original.effort() - prior);
     }
     Ok(conflict)
 }

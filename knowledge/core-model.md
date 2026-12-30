@@ -109,6 +109,10 @@ The prototype combines compatible contexts when a rule joins several inputs. It 
 
 A count that relies on a common context fails when its entries require mutually exclusive contexts. For example, two entries in disjoint scopes cannot prove a count of two in their intersection. A separate denial of two remains available. A comparison that explicitly names the contexts of its inputs asks another question.
 
+A zero inferred by exclusion inherits the contexts of the evidence excluding each candidate. A complete list can establish zero independently. A repeated observation of the same item may supply an alternative context. If there is a compatible selection of proofs of the same certainty for all counted items, their order or the spelling of a context must not turn the count into a gap. Each independently sufficient scope must remain available to a rule or denial. Two names identified as one thing can supply alternative proofs. Evidence for the identification and for a separation that excludes an otherwise matching entry belongs in the explanation. A claim of disjointness can be withdrawn. Repeating the question at an earlier revision must recover the earlier scope and grounds.
+
+A smaller explanation of a conflict must remain possible in the original combination. In particular, removing a competing calendar or beginning of the year must not let a rule use a date that was unresolved there. A wider range in a trial can still prove a contradiction, but a new rule that works only with the wider range cannot explain the original exclusion.
+
 A dispute affects an answer if what the answer rests on leads to a disputed fact. Merely sharing a premise with a dispute does not affect it, because two scholars can draw opposite conclusions from one document without doubting the document.
 
 ## Answers

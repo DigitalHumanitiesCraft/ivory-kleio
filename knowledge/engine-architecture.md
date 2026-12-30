@@ -171,6 +171,10 @@ The [first pass](../src/answer.rs) keeps at most 32 explicit paths per conclusio
 
 An aggregate can still widen the scope. Suppose R asserts a statement and defines a rule that sums purchases. U supplies one purchase at price 1. A third interpretation denies that the total is 1. Asking about the statement in R also brings in the disputed sum. The first pass treats the contributors as background. The exact evaluation uses U and finds the contradiction. With U omitted there is no sum and the statement stands. The [boundary tests](../tests/disputes.rs) check the effect of shortening paths. They cannot establish that the scope of every aggregate matches the historian's intention.
 
+For a count the first pass retains the union of possible contexts to find constraints. It also checks the scope before counting so a question that names one context can reach the rule. In exact evaluation the [count](../src/evaluate.rs) groups proofs by identified item, or by failed binding when exclusion establishes zero. It combines one scope per group, dropping incompatible unions and unions covered by a more general one. The work limit applies during this search. If no joint scope is possible, the result records a gap. A claim of completeness can independently establish zero.
+
+A trial removal can change a range or resolve an ambiguous date. The [reduction](../src/answer.rs) retains the original disjointness constraints. For a rule newly cited in a smaller proof it checks that the trial bindings, scopes, certainty and computed values are available in the original model. If the check fails, the current proof stands. A wider trial range may still suffice for a contradiction using the same rules. The reported calculation then belongs to the sufficient subset. This check can retain a longer proof when only some of the new rule's bindings remain possible.
+
 Units recorded exactly are an exception to the unknown numbers, for the reason given in [ADR-04](specification.md#adr-04-a-recorded-unit-survives-the-first-pass).
 
 ## Changes
